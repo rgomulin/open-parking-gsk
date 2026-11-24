@@ -11,6 +11,7 @@ datasource db {
 
 enum UserRole {
   USER
+  BOARD_MEMBER
   ADMIN
   SECURITY
 }
@@ -39,8 +40,8 @@ model SystemSettings {
   voteWeightMode      VoteWeightMode @default(BY_AREA)
   baseTariffKopecks   Int            @default(0) // База или ставка за 1 м² в копейках
   fixedPartKopecks    Int            @default(0) // Для режима HYBRID
-  electricityT1Kopecks Int            @default(0)
-  electricityT2Kopecks Int            @default(0)
+  electricityT1Kopecks Int           @default(0)
+  electricityT2Kopecks Int           @default(0)
   updatedAt           DateTime       @updatedAt
 }
 
@@ -51,8 +52,8 @@ model User {
   passwordHash           String?
   fullName               String
   role                   UserRole  @default(USER)
-  isMember               Boolean   @default(true) // true = член ГСК, false = собственник-нечлен
-  egrnDetails            String?   // Реквизиты выписки ЕГРН для протоколов 338-ФЗ
+  isMember               Boolean   @default(true) // true = член ГСК, false = собственник-нечлен (BOARD_MEMBER требует true)
+  egrnDetails            String?   // Опционально: реквизиты выписки ЕГРН для протоколов 338-ФЗ
   maxChatId              String?   @unique // ID чата в мессенджере MAX
   webPushSubs            Json?     // Массив подписок Web Push
   pdnConsentAt           DateTime? // Фиксация согласия по 152-ФЗ
@@ -79,7 +80,7 @@ model NotificationPreference {
   remindInvoices      Boolean @default(true) // Новые квитанции и долги
   remindPolls         Boolean @default(true) // Новые и завершающиеся голосования
   notifyTickets       Boolean @default(true) // Статус заявок
-  notifyVehicleBlock  Boolean @default(true) // «Мешает выехать» (не рекомендуется отключать)
+  notifyVehicleBlock  Boolean @default(true) // «Мешает выехать»
   channelInApp        Boolean @default(true) // Колокольчик в ЛК
   channelMax          Boolean @default(true) // Бот в MAX
   channelWebPush      Boolean @default(true) // Push в PWA
@@ -199,7 +200,7 @@ model ProxyDocument {
   agent       User      @relation("AgentUser", fields: [agentId], references: [id])
   fileUrl     String    // Скан доверенности
   validUntil  DateTime
-  isApproved  Boolean   @default(false) // Подтверждено правлением
+  isApproved  Boolean   @default(false) // Подтверждено правлением/админом
   createdAt   DateTime  @default(now())
 }
 
