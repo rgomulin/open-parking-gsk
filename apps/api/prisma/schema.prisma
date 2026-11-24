@@ -1,0 +1,329 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== ПОЛЬЗОВАТЕЛИ И НАСТРОЙКИ ====================
+
+enum UserRole {
+  USER
+  ADMIN
+  SECURITY
+}
+
+enum FeeCalcMode {
+  FIXED_PER_SPOT
+  PER_SQM
+  HYBRID
+}
+
+enum VoteWeightMode {
+  BY_AREA
+  BY_SPOT
+}
+
+model SystemSettings {
+  id                  Int            @id @default(1)
+  gskName             String
+  inn                 String
+  kpp                 String?
+  bankAccount         String
+  bankName            String
+  bik                 String
+  corrAccount         String
+  feeCalcMode         FeeCalcMode    @default(PER_SQM)
+  voteWeightMode      VoteWeightMode @default(BY_AREA)
+  baseTariffKopecks   Int            @default(0) // База или ставка за 1 м² в копейках
+  fixedPartKopecks    Int            @default(0) // Для режима HYBRID
+  electricityT1Kopecks Int            @default(0)
+  electricityT2Kopecks Int            @default(0)
+  updatedAt           DateTime       @updatedAt
+}
+
+model User {
+  id                     String    @id @default(uuid())
+  phone                  String?   @unique
+  email                  String?   @unique
+  passwordHash           String?
+  fullName               String
+  role                   UserRole  @default(USER)
+  isMember               Boolean   @default(true) // true = член ГСК, false = собственник-нечлен
+  egrnDetails            String?   // Реквизиты выписки ЕГРН для протоколов 338-ФЗ
+  maxChatId              String?   @unique // ID чата в мессенджере MAX
+  webPushSubs            Json?     // Массив подписок Web Push
+  pdnConsentAt           DateTime? // Фиксация согласия по 152-ФЗ
+  isActive               Boolean   @default(true)
+  createdAt              DateTime  @default(now())
+
+  spots                  ParkingSpot[]
+  vehicles               Vehicle[]
+  tickets                Ticket[]
+  votesCast              Vote[]          @relation("VoterUser")
+  votesRepresented       Vote[]          @relation("OwnerUser")
+  proxiesGiven           ProxyDocument[] @relation("PrincipalUser")
+  proxiesReceived        ProxyDocument[] @relation("AgentUser")
+  ads                    ClassifiedAd[]
+  notifications          Notification[]
+  notifPrefs             NotificationPreference?
+  maintenanceLogs        MaintenanceLog[]
+}
+
+model NotificationPreference {
+  userId              String  @id
+  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  remindMeters        Boolean @default(true) // Напоминание о счётчиках
+  remindInvoices      Boolean @default(true) // Новые квитанции и долги
+  remindPolls         Boolean @default(true) // Новые и завершающиеся голосования
+  notifyTickets       Boolean @default(true) // Статус заявок
+  notifyVehicleBlock  Boolean @default(true) // «Мешает выехать» (не рекомендуется отключать)
+  channelInApp        Boolean @default(true) // Колокольчик в ЛК
+  channelMax          Boolean @default(true) // Бот в MAX
+  channelWebPush      Boolean @default(true) // Push в PWA
+}
+
+// ==================== МАШИНО-МЕСТА, АВТО И СЧЁТЧИКИ ====================
+
+model ParkingSpot {
+  id          String   @id @default(uuid())
+  number      String   @unique
+  level       String?
+  areaSqm     Decimal  @db.Decimal(10, 2)
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id])
+  
+  meters      Meter[]
+  invoices    Invoice[]
+  tickets     Ticket[]
+  votes       Vote[]
+}
+
+model Vehicle {
+  id          String   @id @default(uuid())
+  plateNumber String   // Хранить в верхнем регистре без пробелов: А123ВС777
+  model       String?
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([plateNumber])
+}
+
+model Meter {
+  id           String         @id @default(uuid())
+  spotId       String
+  spot         ParkingSpot    @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  serialNumber String
+  isTwoTariff  Boolean        @default(false)
+  readings     MeterReading[]
+}
+
+model MeterReading {
+  id          String   @id @default(uuid())
+  meterId     String
+  meter       Meter    @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  period      String   // Формат "YYYY-MM"
+  valueT1     Decimal  @db.Decimal(10, 2)
+  valueT2     Decimal? @db.Decimal(10, 2)
+  photoUrl    String?
+  submittedAt DateTime @default(now())
+
+  @@unique([meterId, period])
+}
+
+// ==================== ВЗНОСЫ, ФОНДЫ И ДОКУМЕНТЫ ГСК ====================
+
+enum InvoiceStatus {
+  UNPAID
+  VERIFYING // Пользователь нажал «Я оплатил»
+  PAID
+  OVERDUE
+}
+
+model Invoice {
+  id                 String        @id @default(uuid())
+  spotId             String
+  spot               ParkingSpot   @relation(fields: [spotId], references: [id])
+  period             String        // "YYYY-MM"
+  baseFeeKopecks     Int           // Членский взнос или плата за содержание
+  targetFeeKopecks   Int           @default(0)
+  electricityKopecks Int           @default(0)
+  totalKopecks       Int
+  purposeText        String        // Автоматически по статусу isMember
+  status             InvoiceStatus @default(UNPAID)
+  paidAt             DateTime?
+  createdAt          DateTime      @default(now())
+
+  @@unique([spotId, period])
+}
+
+model TargetFund {
+  id            String   @id @default(uuid())
+  title         String   // Например: «Замена привода ворот №2»
+  description   String?
+  goalKopecks   Int
+  raisedKopecks Int      @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
+
+model GskDocument {
+  id          String   @id @default(uuid())
+  title       String   // Устав, Смета 2026, Протокол ОС №4
+  category    String   // CHARTER, BUDGET, PROTOCOL, OTHER
+  fileUrl     String
+  publishedAt DateTime @default(now())
+}
+
+// ==================== ГОЛОСОВАНИЯ (338-ФЗ) И ДОВЕРЕННОСТИ ====================
+
+enum VoterScope {
+  ALL_OWNERS   // Общее имущество, смета (члены + нечлены)
+  MEMBERS_ONLY // Внутренние дела ГСК, выборы правления (только члены)
+}
+
+enum PollStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+model ProxyDocument {
+  id          String    @id @default(uuid())
+  principalId String    // Кто выдал доверенность (собственник)
+  principal   User      @relation("PrincipalUser", fields: [principalId], references: [id])
+  agentId     String    // Кому выдана доверенность (представитель)
+  agent       User      @relation("AgentUser", fields: [agentId], references: [id])
+  fileUrl     String    // Скан доверенности
+  validUntil  DateTime
+  isApproved  Boolean   @default(false) // Подтверждено правлением
+  createdAt   DateTime  @default(now())
+}
+
+model Poll {
+  id            String         @id @default(uuid())
+  title         String
+  description   String?
+  voterScope    VoterScope     @default(ALL_OWNERS)
+  quorumPercent Decimal        @default(50.01) @db.Decimal(5, 2)
+  status        PollStatus     @default(DRAFT)
+  startsAt      DateTime
+  endsAt        DateTime
+  questions     PollQuestion[]
+  votes         Vote[]
+  createdAt     DateTime       @default(now())
+}
+
+model PollQuestion {
+  id      String       @id @default(uuid())
+  pollId  String
+  poll    Poll         @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  text    String
+  order   Int
+  options PollOption[]
+  votes   Vote[]
+}
+
+model PollOption {
+  id         String       @id @default(uuid())
+  questionId String
+  question   PollQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String       // За / Против / Воздержался
+  votes      Vote[]
+}
+
+model Vote {
+  id             String       @id @default(uuid())
+  pollId         String
+  poll           Poll         @relation(fields: [pollId], references: [id])
+  questionId     String
+  question       PollQuestion @relation(fields: [questionId], references: [id])
+  optionId       String
+  option         PollOption   @relation(fields: [optionId], references: [id])
+  spotId         String
+  spot           ParkingSpot  @relation(fields: [spotId], references: [id])
+  ownerId        String       // Собственник места
+  owner          User         @relation("OwnerUser", fields: [ownerId], references: [id])
+  voterId        String       // Кто физически нажал кнопку (сам владелец или доверенное лицо)
+  voter          User         @relation("VoterUser", fields: [voterId], references: [id])
+  proxyId        String?      // Ссылка на доверенность, если голосовал представитель
+  weightSnapshot Decimal      @db.Decimal(10, 2) // Зафиксированная площадь или 1
+  ipAddress      String?
+  votedAt        DateTime     @default(now())
+
+  @@unique([questionId, spotId]) // 1 место = 1 голос по каждому вопросу
+}
+
+// ==================== ЗАЯВКИ, ОБЪЯВЛЕНИЯ И УВЕДОМЛЕНИЯ ====================
+
+enum TicketStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+model Ticket {
+  id           String       @id @default(uuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id])
+  spotId       String?
+  spot         ParkingSpot? @relation(fields: [spotId], references: [id])
+  category     String       // GATES, ELECTRICITY, LEAK, CLEANING, OTHER
+  description  String
+  photoUrls    String[]
+  status       TicketStatus @default(NEW)
+  adminComment String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model ClassifiedAd {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    String   // RENT_OUT, RENT_WANTED, SELL, BUY, LOST_FOUND
+  title       String
+  description String
+  priceText   String?
+  contactInfo String   // Контакт, который пользователь сам решил указать
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // METER_REMINDER, INVOICE, POLL, TICKET, VEHICLE_BLOCK
+  title     String
+  body      String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// ==================== ЗАДЕЛ НА 2-Й ЭТАП: ОБХОДЫ И ППР ====================
+
+model MaintenanceTask {
+  id          String           @id @default(uuid())
+  title       String           // Например: «Проверка дренажного приямка №1»
+  schedule    String           // DAILY, WEEKLY, MONTHLY
+  isActive    Boolean          @default(true)
+  logs        MaintenanceLog[]
+}
+
+model MaintenanceLog {
+  id          String          @id @default(uuid())
+  taskId      String
+  task        MaintenanceTask @relation(fields: [taskId], references: [id])
+  performerId String
+  performer   User            @relation(fields: [performerId], references: [id])
+  status      String          // OK, ISSUE_FOUND
+  comment     String?
+  photoUrl    String?
+  completedAt DateTime        @default(now())
+}
