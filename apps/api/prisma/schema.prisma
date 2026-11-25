@@ -52,8 +52,8 @@ model User {
   passwordHash           String?
   fullName               String
   role                   UserRole  @default(USER)
-  isMember               Boolean   @default(true) // true = член ГСК, false = собственник-нечлен (BOARD_MEMBER требует true)
-  egrnDetails            String?   // Опционально: реквизиты выписки ЕГРН для протоколов 338-ФЗ
+  isMember               Boolean   @default(true) // true = член ГСК, false = собственник-нечлен
+  egrnDetails            String?   // Опционально: реквизиты выписки ЕГРН (если собственность оформлена)
   maxChatId              String?   @unique // ID чата в мессенджере MAX
   webPushSubs            Json?     // Массив подписок Web Push
   pdnConsentAt           DateTime? // Фиксация согласия по 152-ФЗ
@@ -139,7 +139,7 @@ model MeterReading {
 
 enum InvoiceStatus {
   UNPAID
-  VERIFYING // Пользователь нажал «Я оплатил»
+  VERIFYING
   PAID
   OVERDUE
 }
@@ -163,7 +163,7 @@ model Invoice {
 
 model TargetFund {
   id            String   @id @default(uuid())
-  title         String   // Например: «Замена привода ворот №2»
+  title         String
   description   String?
   goalKopecks   Int
   raisedKopecks Int      @default(0)
@@ -173,7 +173,7 @@ model TargetFund {
 
 model GskDocument {
   id          String   @id @default(uuid())
-  title       String   // Устав, Смета 2026, Протокол ОС №4
+  title       String
   category    String   // CHARTER, BUDGET, PROTOCOL, OTHER
   fileUrl     String
   publishedAt DateTime @default(now())
@@ -194,13 +194,13 @@ enum PollStatus {
 
 model ProxyDocument {
   id          String    @id @default(uuid())
-  principalId String    // Кто выдал доверенность (собственник)
+  principalId String
   principal   User      @relation("PrincipalUser", fields: [principalId], references: [id])
-  agentId     String    // Кому выдана доверенность (представитель)
+  agentId     String
   agent       User      @relation("AgentUser", fields: [agentId], references: [id])
-  fileUrl     String    // Скан доверенности
+  fileUrl     String
   validUntil  DateTime
-  isApproved  Boolean   @default(false) // Подтверждено правлением/админом
+  isApproved  Boolean   @default(false)
   createdAt   DateTime  @default(now())
 }
 
@@ -232,7 +232,7 @@ model PollOption {
   id         String       @id @default(uuid())
   questionId String
   question   PollQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  text       String       // За / Против / Воздержался
+  text       String
   votes      Vote[]
 }
 
@@ -246,16 +246,16 @@ model Vote {
   option         PollOption   @relation(fields: [optionId], references: [id])
   spotId         String
   spot           ParkingSpot  @relation(fields: [spotId], references: [id])
-  ownerId        String       // Собственник места
+  ownerId        String
   owner          User         @relation("OwnerUser", fields: [ownerId], references: [id])
-  voterId        String       // Кто физически нажал кнопку (сам владелец или доверенное лицо)
+  voterId        String
   voter          User         @relation("VoterUser", fields: [voterId], references: [id])
-  proxyId        String?      // Ссылка на доверенность, если голосовал представитель
-  weightSnapshot Decimal      @db.Decimal(10, 2) // Зафиксированная площадь или 1
+  proxyId        String?
+  weightSnapshot Decimal      @db.Decimal(10, 2)
   ipAddress      String?
   votedAt        DateTime     @default(now())
 
-  @@unique([questionId, spotId]) // 1 место = 1 голос по каждому вопросу
+  @@unique([questionId, spotId])
 }
 
 // ==================== ЗАЯВКИ, ОБЪЯВЛЕНИЯ И УВЕДОМЛЕНИЯ ====================
@@ -290,7 +290,7 @@ model ClassifiedAd {
   title       String
   description String
   priceText   String?
-  contactInfo String   // Контакт, который пользователь сам решил указать
+  contactInfo String
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
 }
@@ -311,7 +311,7 @@ model Notification {
 
 model MaintenanceTask {
   id          String           @id @default(uuid())
-  title       String           // Например: «Проверка дренажного приямка №1»
+  title       String
   schedule    String           // DAILY, WEEKLY, MONTHLY
   isActive    Boolean          @default(true)
   logs        MaintenanceLog[]
