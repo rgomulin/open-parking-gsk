@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { MeetingEvidenceActions } from '../components/MeetingEvidenceActions';
 import { EmptyState, ErrorBox, formatDate, Loading, PageHeader } from '../components/ui';
 import { useApi } from '../hooks/useApi';
-import type { BoardMeeting } from '../types';
+import type { BoardMeeting, RegistryUser } from '../types';
 
 function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return '';
@@ -16,6 +16,7 @@ function toLocalInput(iso: string | null | undefined): string {
 
 const statusLabels: Record<string, string> = {
   SCHEDULING: 'Согласование',
+  AGREED: 'Согласовано — ждёт дату и место',
   SCHEDULED: 'Назначено',
   HELD: 'Состоялось',
   CANCELLED: 'Отменено',
@@ -24,6 +25,7 @@ const statusLabels: Record<string, string> = {
 export function MeetingsPage() {
   const { user } = useAuth();
   const meetings = useApi<BoardMeeting[]>('/board-meetings');
+  const users = useApi<RegistryUser[]>('/users');
   const [createOpen, setCreateOpen] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -45,8 +47,7 @@ export function MeetingsPage() {
 
   const create = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    const data = new FormData(event.currentTarget);
     const proposedAt = String(data.get('proposedAt') ?? '');
     void perform('create', '/board-meetings', {
       title: String(data.get('title') ?? ''),
@@ -55,9 +56,15 @@ export function MeetingsPage() {
     }).then(() => setCreateOpen(false));
   };
 
-  const respond = (meeting: BoardMeeting, type: 'CONFIRM' | 'PROPOSE_DATE', proposedAt?: string) =>
+  const respond = (
+    meeting: BoardMeeting,
+    type: 'CONFIRM' | 'PROPOSE_DATE',
+    agreedToAt?: string | null,
+    proposedAt?: string,
+  ) =>
     perform(`response-${meeting.id}`, `/board-meetings/${meeting.id}/responses`, {
       type,
+      agreedToAt: agreedToAt ? new Date(agreedToAt).toISOString() : null,
       proposedAt: proposedAt ? new Date(proposedAt).toISOString() : null,
       comment: null,
     });
@@ -71,11 +78,23 @@ export function MeetingsPage() {
     });
   };
 
+  const appointSecretary = (meeting: BoardMeeting, userId: string) =>
+    perform(`secretary-${meeting.id}`, `/board-meetings/${meeting.id}/secretary`, { userId });
+
+  const uploadDocument = (event: FormEvent<HTMLFormElement>, meeting: BoardMeeting) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void perform(`doc-${meeting.id}`, `/board-meetings/${meeting.id}/documents`, {
+      title: String(data.get('title') ?? ''),
+      fileUrl: String(data.get('fileUrl') ?? ''),
+    });
+  };
+
   return (
     <div>
       <PageHeader
         title="Заседания правления"
-        subtitle="Созыв, согласование даты и фиксация места проведения"
+        subtitle="Созыв, согласование даты, секретарь и документы заседания"
         action={
           canConvene && (
             <button type="button" className="btn" onClick={() => setCreateOpen(!createOpen)}>
@@ -87,9 +106,9 @@ export function MeetingsPage() {
 
       {errorText && <div className="mb-4"><ErrorBox message={errorText} /></div>}
       <p className="mb-4 text-xs text-slate-500">
-        Созвать заседание может председатель или член правления. Остальные участники
-        подтверждают участие или предлагают другую дату. После согласования инициатор фиксирует
-        время и место — данные попадают в пакет доказательств.
+        Созвать заседание может председатель или член правления. Участник подтверждает
+        согласованную дату или предлагает свою. Когда все согласны, заседание переходит в статус
+        «Согласовано» и инициатор фиксирует дату и место.
       </p>
 
       {createOpen && canConvene && (
@@ -119,12 +138,12 @@ export function MeetingsPage() {
       <div className="space-y-3">
         {meetings.data?.map((meeting) => {
           const myResponse = meeting.responses.find((item) => item.userId === user?.id);
-          const allAnswered = meeting.responses.length >= meeting.participants.length;
+          const isParticipant = meeting.participants.some((item) => item.userId === user?.id);
           const isConvener = meeting.createdById === user?.id;
-          const proposedDates = meeting.responses
-            .filter((item) => item.proposedAt)
-            .map((item) => item.proposedAt as string);
-          const firstOption = meeting.proposedAt ?? proposedDates[0];
+          const isChairman = user?.role === UserRole.CHAIRMAN;
+          const canAppoint = isChairman || isConvener;
+          const canUpload = meeting.secretaryId === user?.id && meeting.status === 'HELD';
+          const candidate = meeting.currentCandidateAt ?? meeting.consensusDate;
 
           return (
             <div key={meeting.id} className="card">
@@ -142,9 +161,15 @@ export function MeetingsPage() {
               </div>
 
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                {meeting.proposedAt && (
-                  <span className="badge bg-brand-50 text-brand-700">
-                    предложено: {formatDate(meeting.proposedAt)}
+                <span className="badge bg-brand-50 text-brand-700">
+                  ответили {meeting.respondedCount}/{meeting.participantCount}
+                </span>
+                <span className="badge bg-emerald-100 text-emerald-800">
+                  согласились {meeting.agreedCount}/{meeting.participantCount}
+                </span>
+                {candidate && (
+                  <span className="badge bg-slate-100 text-slate-700">
+                    дата: {formatDate(candidate)}
                   </span>
                 )}
                 {meeting.scheduledAt && (
@@ -152,25 +177,23 @@ export function MeetingsPage() {
                     {formatDate(meeting.scheduledAt)} · {meeting.place}
                   </span>
                 )}
-                <span className="badge bg-slate-100 text-slate-600">
-                  ответили {meeting.responses.length}/{meeting.participants.length}
-                </span>
               </div>
 
               <div className="mt-3 border-t border-slate-100 pt-3">
-                <p className="mb-2 text-xs font-semibold text-slate-500">Участники</p>
+                <p className="mb-2 text-xs font-semibold text-slate-500">Участники и ответы</p>
                 <div className="space-y-1">
                   {meeting.participants.map((participant) => {
                     const response = meeting.responses.find((item) => item.userId === participant.userId);
+                    const agreed = response?.type === 'CONFIRM';
                     return (
                       <div key={participant.userId} className="flex justify-between gap-2 text-sm">
                         <span>{participant.user.fullName}</span>
-                        <span className="text-xs text-slate-500">
-                          {response
-                            ? response.type === 'CONFIRM'
-                              ? 'подтвердил'
-                              : `предложил ${formatDate(response.proposedAt)}`
-                            : 'ожидаем ответа'}
+                        <span className={`text-xs ${agreed ? 'text-emerald-700' : 'text-slate-500'}`}>
+                          {!response
+                            ? 'ожидаем ответа'
+                            : agreed
+                              ? `согласен${response.agreedToAt ? ` на ${formatDate(response.agreedToAt)}` : ''}`
+                              : `предложил ${formatDate(response.proposedAt)}`}
                         </span>
                       </div>
                     );
@@ -178,21 +201,23 @@ export function MeetingsPage() {
                 </div>
               </div>
 
-              {meeting.status === 'SCHEDULING' && (
+              {meeting.status === 'SCHEDULING' && isParticipant && (
                 <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
                   <button
                     type="button"
-                    className="btn-secondary !px-3 !py-2 text-xs"
-                    disabled={busy === `response-${meeting.id}`}
-                    onClick={() => void respond(meeting, 'CONFIRM')}
+                    className="btn !px-3 !py-2 text-xs"
+                    disabled={busy === `response-${meeting.id}` || !candidate}
+                    onClick={() => void respond(meeting, 'CONFIRM', candidate)}
                   >
-                    {myResponse?.type === 'CONFIRM' ? 'Вы подтвердили' : 'Подтвердить участие'}
+                    {myResponse?.type === 'CONFIRM'
+                      ? 'Вы согласны — подтвердить ещё раз'
+                      : `Согласиться${candidate ? ` на ${formatDate(candidate)}` : ''}`}
                   </button>
                   <input
                     type="datetime-local"
                     aria-label="Предложить другую дату"
                     className="input max-w-56 !py-2 text-xs"
-                    defaultValue={toLocalInput(meeting.proposedAt)}
+                    defaultValue={toLocalInput(candidate)}
                     id={`proposal-${meeting.id}`}
                   />
                   <button
@@ -201,7 +226,7 @@ export function MeetingsPage() {
                     disabled={busy === `response-${meeting.id}`}
                     onClick={() => {
                       const input = document.getElementById(`proposal-${meeting.id}`) as HTMLInputElement;
-                      if (input?.value) void respond(meeting, 'PROPOSE_DATE', input.value);
+                      if (input?.value) void respond(meeting, 'PROPOSE_DATE', null, input.value);
                     }}
                   >
                     Предложить дату
@@ -209,28 +234,47 @@ export function MeetingsPage() {
                 </div>
               )}
 
-              {meeting.status === 'SCHEDULING' && allAnswered && isConvener && (
-                <form onSubmit={(event) => schedule(event, meeting)} className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
-                  <p className="text-xs font-semibold text-slate-600">Зафиксировать дату и место</p>
-                  {proposedDates.length > 0 && (
-                    <p className="text-[11px] text-slate-500">
-                      Предложенные даты: {proposedDates.map((date) => formatDate(date)).join(', ')}
-                    </p>
-                  )}
+              {meeting.status === 'AGREED' && isConvener && (
+                <form onSubmit={(event) => schedule(event, meeting)} className="mt-3 space-y-2 rounded-xl bg-emerald-50 p-3">
+                  <p className="text-xs font-semibold text-emerald-800">
+                    Дата согласована — зафиксируйте время и место
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     <input
                       name="scheduledAt"
                       type="datetime-local"
                       className="input max-w-56 !py-2 text-xs"
-                      defaultValue={toLocalInput(firstOption)}
+                      defaultValue={toLocalInput(meeting.consensusDate)}
                       required
                     />
                     <input name="place" className="input flex-1 !py-2 text-xs" placeholder="Место проведения" required minLength={2} />
                     <button type="submit" className="btn !px-3 !py-2 text-xs" disabled={busy === `schedule-${meeting.id}`}>
-                      Сохранить
+                      Зафиксировать
                     </button>
                   </div>
                 </form>
+              )}
+
+              {(meeting.status === 'AGREED' || meeting.status === 'SCHEDULED' || meeting.status === 'HELD') && canAppoint && (
+                <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+                  <div className="min-w-48 flex-1">
+                    <label className="label" htmlFor={`secretary-${meeting.id}`}>Секретарь заседания</label>
+                    <select
+                      id={`secretary-${meeting.id}`}
+                      className="input"
+                      value={meeting.secretaryId ?? ''}
+                      onChange={(event) => void appointSecretary(meeting, event.target.value)}
+                    >
+                      <option value="">Не назначен</option>
+                      {users.data?.map((item) => (
+                        <option key={item.id} value={item.id}>{item.fullName}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {meeting.secretary && (
+                    <span className="pb-2.5 text-xs text-slate-600">Назначен: {meeting.secretary.fullName}</span>
+                  )}
+                </div>
               )}
 
               {meeting.status === 'SCHEDULED' && isConvener && (
@@ -243,7 +287,32 @@ export function MeetingsPage() {
                 </button>
               )}
 
-              {(meeting.status === 'SCHEDULED' || meeting.status === 'HELD') && (
+              {canUpload && (
+                <form onSubmit={(event) => uploadDocument(event, meeting)} className="mt-3 space-y-2 rounded-xl bg-amber-50 p-3">
+                  <p className="text-xs font-semibold text-amber-800">Вы назначены секретарём — загрузите протокол и сканы</p>
+                  <div className="flex flex-wrap gap-2">
+                    <input name="title" className="input flex-1 !py-2 text-xs" placeholder="Название документа" required minLength={2} />
+                    <input name="fileUrl" className="input flex-1 !py-2 text-xs" placeholder="Ссылка на файл (s3://...)" required minLength={3} />
+                    <button type="submit" className="btn !px-3 !py-2 text-xs" disabled={busy === `doc-${meeting.id}`}>
+                      Добавить
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {meeting.documents.length > 0 && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  <p className="mb-1 text-xs font-semibold text-slate-500">Документы заседания</p>
+                  {meeting.documents.map((document) => (
+                    <div key={document.id} className="flex justify-between gap-2 text-xs text-slate-600">
+                      <span>{document.title} · {document.uploadedBy.fullName}</span>
+                      <span className="truncate font-mono">{document.fileUrl}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {(meeting.status === 'AGREED' || meeting.status === 'SCHEDULED' || meeting.status === 'HELD') && (
                 <MeetingEvidenceActions meetingId={meeting.id} />
               )}
             </div>

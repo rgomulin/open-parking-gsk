@@ -2,15 +2,19 @@ import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import {
   BOARD_MEETING_CONVENER_ROLES,
   BOARD_MEETING_ROLES,
+  appointSecretarySchema,
   boardMeetingResponseSchema,
   createBoardMeetingSchema,
   scheduleBoardMeetingSchema,
+  uploadMeetingDocumentSchema,
 } from '@gsk/shared';
 import type {
+  AppointSecretaryDto,
   BoardMeetingEvidencePackage,
   BoardMeetingResponseDto,
   CreateBoardMeetingDto,
   ScheduleBoardMeetingDto,
+  UploadMeetingDocumentDto,
 } from '@gsk/shared';
 import { CurrentUser, RequestUser } from '../common/current-user.decorator';
 import { Roles } from '../common/roles.decorator';
@@ -28,6 +32,12 @@ export class MeetingsController {
     @Body(new ZodPipe(createBoardMeetingSchema)) dto: CreateBoardMeetingDto,
   ) {
     return this.meetings.create(user.sub, dto);
+  }
+
+  @Get('pending-count')
+  @Roles(...BOARD_MEETING_ROLES)
+  pending(@CurrentUser() user: RequestUser) {
+    return this.meetings.pendingForUser(user.sub);
   }
 
   @Get()
@@ -66,6 +76,26 @@ export class MeetingsController {
   @Roles(...BOARD_MEETING_CONVENER_ROLES)
   hold(@Param('id') id: string) {
     return this.meetings.hold(id);
+  }
+
+  @Post(':id/secretary')
+  @Roles(...BOARD_MEETING_CONVENER_ROLES)
+  appointSecretary(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body(new ZodPipe(appointSecretarySchema)) dto: AppointSecretaryDto,
+  ) {
+    return this.meetings.appointSecretary(id, user.sub, user.role, dto);
+  }
+
+  @Post(':id/documents')
+  @Roles(...BOARD_MEETING_ROLES)
+  addDocument(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body(new ZodPipe(uploadMeetingDocumentSchema)) dto: UploadMeetingDocumentDto,
+  ) {
+    return this.meetings.addDocument(id, user.sub, dto);
   }
 
   @Get(':id/evidence')

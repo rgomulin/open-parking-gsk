@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ConsentModal } from './ConsentModal';
 import { Icon } from './Icon';
 import { RolePill } from './ui';
+import { useApi } from '../hooks/useApi';
 
 const tabs = [
   { to: '/', label: 'Главная', icon: 'home', end: true },
@@ -18,6 +19,12 @@ const tabs = [
 export function AppLayout() {
   const { user, ready, logout } = useAuth();
   const location = useLocation();
+  const meetingsAvailable = Boolean(
+    user?.pdnConsentAt && BOARD_MEETING_ROLES.includes(user.role as UserRole),
+  );
+  const pending = useApi<{ count: number }>(
+    meetingsAvailable ? '/board-meetings/pending-count' : null,
+  );
 
   if (!ready) {
     return (
@@ -31,11 +38,17 @@ export function AppLayout() {
 
   const inAdmin = location.pathname.startsWith('/admin');
   const canAdmin = ADMIN_PANEL_ROLES.includes(user.role as UserRole);
-  const canMeetings = BOARD_MEETING_ROLES.includes(user.role as UserRole);
+  const canMeetings = meetingsAvailable;
   const visibleTabs = canMeetings
     ? [
         ...tabs.slice(0, 4),
-        { to: '/meetings', label: 'Заседания', icon: 'shield', end: false },
+        {
+          to: '/meetings',
+          label: 'Заседания',
+          icon: 'shield',
+          end: false,
+          badge: pending.data?.count ?? 0,
+        },
         ...tabs.slice(4),
       ]
     : tabs;
@@ -104,12 +117,14 @@ function TabLink({
   icon,
   end,
   mobile = false,
+  badge = 0,
 }: {
   to: string;
   label: string;
   icon: string;
   end: boolean;
   mobile?: boolean;
+  badge?: number;
 }) {
   return (
     <NavLink
@@ -127,7 +142,14 @@ function TabLink({
             }`
       }
     >
-      <Icon name={icon} size={mobile ? 20 : 16} />
+      <span className="relative">
+        <Icon name={icon} size={mobile ? 20 : 16} />
+        {badge > 0 && (
+          <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+            {badge}
+          </span>
+        )}
+      </span>
       <span>{label}</span>
     </NavLink>
   );

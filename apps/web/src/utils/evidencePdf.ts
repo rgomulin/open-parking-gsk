@@ -235,14 +235,28 @@ export function boardMeetingEvidencePdf(pkg: BoardMeetingEvidencePackage): TDocu
         ['Повестка', pkg.meeting.agenda],
         ['Инициатор', pkg.meeting.createdBy],
         ['Предложенная дата', pkg.meeting.proposedAt ? date(pkg.meeting.proposedAt) : '—'],
+        ['Дата, достигнутая согласием', pkg.meeting.consensusDate ? date(pkg.meeting.consensusDate) : '—'],
         ['Согласованное время', pkg.meeting.scheduledAt ? date(pkg.meeting.scheduledAt) : '—'],
         ['Место', pkg.meeting.place ?? '—'],
+        ['Секретарь', pkg.meeting.secretary ?? 'не назначен'],
         ['Статус', pkg.meeting.status],
         ['Сформирован', date(pkg.generatedAt)],
       ],
     ),
     { text: 'Участники и ответы', style: 'h2' },
     table(['ФИО', 'Роль', 'Членство', 'Ответ'], rows),
+    { text: 'Документы заседания', style: 'h2' },
+    pkg.documents.length
+      ? table(
+          ['Документ', 'Загрузил', 'Ссылка', 'Дата'],
+          pkg.documents.map((document) => [
+            document.title,
+            document.uploadedBy,
+            short(document.fileUrl, 40),
+            date(document.createdAt),
+          ]),
+        )
+      : { text: 'Документы ещё не загружены.', style: 'small' },
     { text: 'Проект протокола', style: 'h2' },
     { text: pkg.protocolText, style: 'small' },
   ];

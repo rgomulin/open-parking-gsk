@@ -2,15 +2,30 @@ export interface BoardMeeting {
   id: string;
   title: string;
   agenda: string;
-  status: 'SCHEDULING' | 'SCHEDULED' | 'HELD' | 'CANCELLED';
+  status: 'SCHEDULING' | 'AGREED' | 'SCHEDULED' | 'HELD' | 'CANCELLED';
   proposedAt: string | null;
+  currentCandidateAt: string | null;
+  consensusDate: string | null;
   scheduledAt: string | null;
   place: string | null;
   agreedAt: string | null;
   heldAt: string | null;
+  respondedCount: number;
+  participantCount: number;
+  agreedCount: number;
   createdAt: string;
   createdById: string;
   createdBy: { fullName: string };
+  secretaryId: string | null;
+  secretary: { fullName: string } | null;
+  documents: Array<{
+    id: string;
+    title: string;
+    fileUrl: string;
+    uploadedById: string;
+    uploadedBy: { fullName: string };
+    createdAt: string;
+  }>;
   participants: Array<{
     userId: string;
     user: { fullName: string; role: string };
@@ -19,6 +34,7 @@ export interface BoardMeeting {
     id: string;
     userId: string;
     type: 'CONFIRM' | 'PROPOSE_DATE';
+    agreedToAt: string | null;
     proposedAt: string | null;
     comment: string | null;
     createdAt: string;

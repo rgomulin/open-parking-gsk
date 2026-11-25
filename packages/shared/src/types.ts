@@ -51,17 +51,26 @@ export interface BoardMeetingEvidencePackage {
     createdAt: string;
     createdBy: string;
     proposedAt: string | null;
+    consensusDate: string | null;
+    agreedAt: string | null;
     scheduledAt: string | null;
     place: string | null;
-    agreedAt: string | null;
     heldAt: string | null;
+    secretary: string | null;
   };
+  documents: Array<{
+    title: string;
+    fileUrl: string;
+    uploadedBy: string;
+    createdAt: string;
+  }>;
   participants: Array<{
     fullName: string;
     role: string;
     isMember: boolean;
     response: {
       type: 'CONFIRM' | 'PROPOSE_DATE';
+      agreedToAt: string | null;
       proposedAt: string | null;
       comment: string | null;
       createdAt: string;

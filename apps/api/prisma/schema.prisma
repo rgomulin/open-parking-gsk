@@ -74,8 +74,10 @@ model User {
   maintenanceLogs        MaintenanceLog[]
   voteAuditLogs          VoteAuditLog[]
   boardMeetingsCreated   BoardMeeting[]          @relation("BoardMeetingCreator")
+  boardMeetingsSecretary BoardMeeting[]          @relation("BoardMeetingSecretary")
   boardMeetingPartners   BoardMeetingParticipant[]
   boardMeetingResponses  BoardMeetingResponse[]
+  boardMeetingDocuments  BoardMeetingDocument[]
 }
 
 model NotificationPreference {
@@ -261,6 +263,7 @@ enum VoteAuditAction {
 
 enum BoardMeetingStatus {
   SCHEDULING
+  AGREED
   SCHEDULED
   HELD
   CANCELLED
@@ -279,14 +282,30 @@ model BoardMeeting {
   createdById String
   createdBy   User                    @relation("BoardMeetingCreator", fields: [createdById], references: [id])
   status      BoardMeetingStatus      @default(SCHEDULING)
-  scheduledAt DateTime?
-  place       String?
-  agreedAt    DateTime?
-  heldAt      DateTime?
-  createdAt   DateTime                @default(now())
+  scheduledAt    DateTime?
+  place          String?
+  /** Время достижения согласия по дате (не путать с фиксацией даты и места). */
+  agreedAt       DateTime?
+  consensusDate  DateTime?
+  heldAt         DateTime?
+  secretaryId    String?
+  secretary      User?                   @relation("BoardMeetingSecretary", fields: [secretaryId], references: [id])
+  createdAt      DateTime                @default(now())
 
-  participants BoardMeetingParticipant[]
-  responses    BoardMeetingResponse[]
+  participants   BoardMeetingParticipant[]
+  responses      BoardMeetingResponse[]
+  documents      BoardMeetingDocument[]
+}
+
+model BoardMeetingDocument {
+  id          String       @id @default(uuid())
+  meetingId   String
+  meeting     BoardMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy  User         @relation(fields: [uploadedById], references: [id])
+  title       String
+  fileUrl     String
+  createdAt   DateTime     @default(now())
 }
 
 model BoardMeetingParticipant {
@@ -305,6 +324,8 @@ model BoardMeetingResponse {
   userId     String
   user       User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
   type       BoardMeetingResponseType
+  /** Дата, с которой участник согласен (для CONFIRM). */
+  agreedToAt DateTime?
   proposedAt DateTime?
   comment    String?
   createdAt  DateTime                  @default(now())
