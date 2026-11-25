@@ -242,7 +242,13 @@ export class VotingService {
    * Пакет для обычного пайщика: обезличенные итоги + только его собственные бюллетени.
    * Никаких чужих ФИО, СНИЛС, подписей, IP и User-Agent в ответ не попадает.
    */
-  async memberEvidencePackage(pollId: string, userId: string): Promise<MemberEvidencePackage> {
+  async memberEvidencePackage(
+    pollId: string,
+    targetUserId: string,
+    requestedBy: string = targetUserId,
+  ): Promise<MemberEvidencePackage> {
+    const target = await this.prisma.user.findUnique({ where: { id: targetUserId } });
+    if (!target) throw new NotFoundException('Пайщик не найден');
     const poll = await this.prisma.poll.findUnique({
       where: { id: pollId },
       include: {
@@ -284,7 +290,7 @@ export class VotingService {
     }));
 
     const myVotes = poll.votes.filter(
-      (vote) => vote.voterId === userId || vote.ownerId === userId,
+      (vote) => vote.voterId === targetUserId || vote.ownerId === targetUserId,
     );
     const myBallots = myVotes
       .filter((vote) => vote.signature)
@@ -308,16 +314,19 @@ export class VotingService {
         };
       });
 
-    await this.audit(pollId, userId, VoteAuditAction.EVIDENCE_EXPORTED, {
-      detail: `Обезличенный пакет для пайщика: ${myBallots.length} собственных бюллетеней`,
+    await this.audit(pollId, requestedBy, VoteAuditAction.EVIDENCE_EXPORTED, {
+      detail:
+        requestedBy === targetUserId
+          ? `Обезличенный пакет для пайщика: ${myBallots.length} собственных бюллетеней`
+          : `Пакет подготовлен для пайщика ${target.fullName}: ${myBallots.length} бюллетеней`,
     });
 
     const hasMock = myBallots.some((ballot) => ballot.verificationMode === 'MOCK');
     return {
       generatedAt: new Date().toISOString(),
       disclaimer: hasMock
-        ? 'ДЕМО: ваша подпись проверена мок-верификатором и не имеет юридической силы.'
-        : 'Итоги голосования и ваш бюллетень. Полный пакет с подписями доступен правлению.',
+        ? 'ДЕМО: подпись проверена мок-верификатором и не имеет юридической силы.'
+        : 'Итоги голосования и бюллетень пайщика. Полный пакет доступен правлению и администратору.',
       poll: {
         id: poll.id,
         title: poll.title,

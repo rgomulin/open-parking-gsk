@@ -6,6 +6,7 @@
 export const UserRole = {
   USER: 'USER',
   BOARD_MEMBER: 'BOARD_MEMBER',
+  CHAIRMAN: 'CHAIRMAN',
   ADMIN: 'ADMIN',
   SECURITY: 'SECURITY',
 } as const;
@@ -15,16 +16,28 @@ export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 export const USER_ROLES = Object.values(UserRole);
 
 /** Роли, которым доступна панель управления (в разных объёмах). */
-export const ADMIN_PANEL_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.BOARD_MEMBER];
+export const ADMIN_PANEL_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
 
-/** Роли, которые могут назначать роли другим пользователям. */
+/** Роли, которые могут назначать роли другим пользователям. Только ADMIN — полный доступ. */
 export const ROLE_MANAGER_ROLES: UserRole[] = [UserRole.ADMIN];
 
 /** Роли, работающие с заявками (просмотр и обработка). */
 export const TICKET_MODERATOR_ROLES: UserRole[] = [
   UserRole.ADMIN,
+  UserRole.CHAIRMAN,
   UserRole.BOARD_MEMBER,
   UserRole.SECURITY,
+];
+
+/** Роли, которые могут готовить пакеты документов для выбранного пайщика. */
+export const EVIDENCE_ISSUER_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
 ];
 
 export const FeeCalcMode = {
@@ -48,5 +61,8 @@ export type VoterScope = (typeof VoterScope)[keyof typeof VoterScope];
 
 /** 338-ФЗ: члена правления можно назначить только члену ГСК. */
 export function canAssignRole(role: UserRole, isMember: boolean): boolean {
-  return !(role === UserRole.BOARD_MEMBER && !isMember);
+  if ((role === UserRole.BOARD_MEMBER || role === UserRole.CHAIRMAN) && !isMember) {
+    return false;
+  }
+  return true;
 }

@@ -55,7 +55,7 @@ export class UsersService {
   }
 
   /**
-   * 338-ФЗ: BOARD_MEMBER назначается только пользователю с isMember = true.
+   * 338-ФЗ: BOARD_MEMBER и CHAIRMAN назначаются только пользователям с isMember = true.
    * Проверка дублирует Zod-схему updateRoleSchema на случай прямых вызовов API.
    */
   async updateRole(adminId: string, userId: string, dto: UpdateRoleDto) {
@@ -64,7 +64,7 @@ export class UsersService {
 
     if (!canAssignRole(dto.role, dto.isMember)) {
       throw new ForbiddenException(
-        'Членом правления можно назначить только члена ГСК (isMember = true)',
+        'Членом правления или председателем можно назначить только члена ГСК (isMember = true)',
       );
     }
     if (target.id === adminId && dto.role !== 'ADMIN') {

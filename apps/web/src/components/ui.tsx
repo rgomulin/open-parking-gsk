@@ -102,6 +102,7 @@ export function RolePill({ role }: { role: string }) {
   const labels: Record<string, string> = {
     USER: 'Пайщик',
     BOARD_MEMBER: 'Правление',
+    CHAIRMAN: 'Председатель',
     ADMIN: 'Администратор',
     SECURITY: 'Охрана',
   };

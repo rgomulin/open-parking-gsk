@@ -12,6 +12,7 @@ datasource db {
 enum UserRole {
   USER
   BOARD_MEMBER
+  CHAIRMAN
   ADMIN
   SECURITY
 }

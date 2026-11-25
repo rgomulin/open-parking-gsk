@@ -3,6 +3,7 @@ import { UserRole } from '@gsk/shared';
 import type { FeeCalcMode, VoteWeightMode } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { EvidenceActions } from '../components/EvidenceActions';
 import {
   ErrorBox,
   formatDate,
@@ -13,7 +14,7 @@ import {
   SuccessNote,
 } from '../components/ui';
 import { useApi } from '../hooks/useApi';
-import type { GskDoc, MeterSummary, ProxyDoc, RegistryUser, SystemSettings } from '../types';
+import type { GskDoc, MeterSummary, Poll, ProxyDoc, RegistryUser, SystemSettings } from '../types';
 
 interface RoleDraft {
   role: RegistryUser['role'];
@@ -28,7 +29,10 @@ export function AdminPage() {
   const documents = useApi<GskDoc[]>('/admin/documents');
   const meterSummary = useApi<MeterSummary[]>('/admin/meters-summary');
   const settings = useApi<SystemSettings>(isAdmin ? '/settings' : null);
+  const polls = useApi<Poll[]>('/portal/polls');
 
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [selectedPollId, setSelectedPollId] = useState('');
   const [drafts, setDrafts] = useState<Record<string, RoleDraft>>({});
   const [roleError, setRoleError] = useState<string | null>(null);
   const [roleSaved, setRoleSaved] = useState<string | null>(null);
@@ -48,6 +52,14 @@ export function AdminPage() {
   useEffect(() => {
     if (settings.data) setSettingsDraft(settings.data);
   }, [settings.data]);
+
+  useEffect(() => {
+    if (users.data?.length && !selectedUserId) setSelectedUserId(users.data[0].id);
+  }, [users.data, selectedUserId]);
+
+  useEffect(() => {
+    if (polls.data?.length && !selectedPollId) setSelectedPollId(polls.data[0].id);
+  }, [polls.data, selectedPollId]);
 
   const saveRole = async (id: string) => {
     const draft = drafts[id];
@@ -90,7 +102,13 @@ export function AdminPage() {
     <div>
       <PageHeader
         title="Панель управления"
-        subtitle={isAdmin ? 'Настройки ГСК, финансы и роли' : 'Разделы правления ГСК'}
+        subtitle={
+          isAdmin
+            ? 'Настройки ГСК, финансы и роли'
+            : user?.role === UserRole.CHAIRMAN
+              ? 'Разделы председателя: без настроек сайта, хостинга и ролей'
+              : 'Разделы правления ГСК'
+        }
       />
 
       {!isAdmin && (
@@ -270,6 +288,53 @@ export function AdminPage() {
           })}
         </div>
         {roleError && <div className="mt-3"><ErrorBox message={roleError} /></div>}
+      </section>
+
+      <section className="card mb-5">
+        <h2 className="mb-1 text-lg font-bold">Пакеты документов пайщиков</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Подготовьте пакет для выбранного пайщика и передайте его ему, если пайщик не может
+          скачать самостоятельно. В пакет входят только его бюллетени и обезличенные итоги.
+        </p>
+        {users.loading && <Loading />}
+        {polls.loading && <Loading />}
+        {users.error && <ErrorBox message={users.error} onRetry={users.reload} />}
+        {polls.error && <ErrorBox message={polls.error} onRetry={polls.reload} />}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="package-user">Пайщик</label>
+            <select
+              id="package-user"
+              className="input"
+              value={selectedUserId}
+              onChange={(event) => setSelectedUserId(event.target.value)}
+            >
+              {users.data?.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.fullName} · {item.role}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="package-poll">Голосование</label>
+            <select
+              id="package-poll"
+              className="input"
+              value={selectedPollId}
+              onChange={(event) => setSelectedPollId(event.target.value)}
+            >
+              {polls.data?.map((poll) => (
+                <option key={poll.id} value={poll.id}>
+                  {poll.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {selectedUserId && selectedPollId && (
+          <EvidenceActions pollId={selectedPollId} targetUserId={selectedUserId} />
+        )}
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">

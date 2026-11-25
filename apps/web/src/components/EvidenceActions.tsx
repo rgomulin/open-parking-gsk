@@ -16,10 +16,12 @@ type AnyPackage = MemberEvidencePackage | EvidencePackage;
 interface Props {
   pollId: string;
   canSwitch?: boolean;
+  /** Если указан, пакет готовится для этого пайщика (-ами правления/администратором). */
+  targetUserId?: string;
 }
 
 /** Одна строка действий; для правления добавляется переключатель пакета. */
-export function EvidenceActions({ pollId, canSwitch = false }: Props) {
+export function EvidenceActions({ pollId, canSwitch = false, targetUserId }: Props) {
   const [kind, setKind] = useState<Kind>('member');
   const [cache, setCache] = useState<Record<Kind, AnyPackage | null>>({
     member: null,
@@ -28,11 +30,16 @@ export function EvidenceActions({ pollId, canSwitch = false }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const path =
-    kind === 'member'
+  const path = targetUserId
+    ? `/admin/polls/${pollId}/member-evidence?userId=${encodeURIComponent(targetUserId)}`
+    : kind === 'member'
       ? `/portal/polls/${pollId}/my-evidence`
       : `/admin/polls/${pollId}/evidence`;
-  const baseName = kind === 'member' ? `my-evidence-${pollId}` : `evidence-${pollId}`;
+  const baseName = targetUserId
+    ? `member-${targetUserId}-${pollId}`
+    : kind === 'member'
+      ? `my-evidence-${pollId}`
+      : `evidence-${pollId}`;
 
   const load = async (): Promise<AnyPackage> => {
     if (cache[kind]) return cache[kind]!;
@@ -65,7 +72,7 @@ export function EvidenceActions({ pollId, canSwitch = false }: Props) {
 
   return (
     <div className="mt-3 border-t border-slate-100 pt-3">
-      {canSwitch && (
+      {canSwitch && !targetUserId && (
         <div className="mb-2 flex gap-1 rounded-lg bg-slate-100 p-1">
           {(
             [

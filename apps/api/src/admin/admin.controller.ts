@@ -9,7 +9,7 @@ export class AdminController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('proxies')
-  @Roles(UserRole.ADMIN, UserRole.BOARD_MEMBER)
+  @Roles(UserRole.ADMIN, UserRole.CHAIRMAN, UserRole.BOARD_MEMBER)
   proxies() {
     return this.prisma.proxyDocument.findMany({
       include: {
@@ -21,13 +21,13 @@ export class AdminController {
   }
 
   @Get('documents')
-  @Roles(UserRole.ADMIN, UserRole.BOARD_MEMBER)
+  @Roles(UserRole.ADMIN, UserRole.CHAIRMAN, UserRole.BOARD_MEMBER)
   documents() {
     return this.prisma.gskDocument.findMany({ orderBy: { publishedAt: 'desc' } });
   }
 
   @Get('meters-summary')
-  @Roles(UserRole.ADMIN, UserRole.BOARD_MEMBER)
+  @Roles(UserRole.ADMIN, UserRole.CHAIRMAN, UserRole.BOARD_MEMBER)
   metersSummary() {
     return this.prisma.meter.findMany({
       include: {

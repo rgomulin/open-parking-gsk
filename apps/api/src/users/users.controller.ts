@@ -24,7 +24,7 @@ export class UsersController {
 
   /** Правление видит реестр пайщиков, но не может менять роли. */
   @Get()
-  @Roles(UserRole.ADMIN, UserRole.BOARD_MEMBER)
+  @Roles(UserRole.ADMIN, UserRole.CHAIRMAN, UserRole.BOARD_MEMBER)
   list() {
     return this.users.list();
   }

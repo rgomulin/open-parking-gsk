@@ -15,13 +15,15 @@ export const updateRoleSchema = z
     role: z.enum([
       UserRole.USER,
       UserRole.BOARD_MEMBER,
+      UserRole.CHAIRMAN,
       UserRole.ADMIN,
       UserRole.SECURITY,
     ]),
     isMember: z.boolean(),
   })
   .refine((data) => canAssignRole(data.role, data.isMember), {
-    message: 'Членом правления можно назначить только члена ГСК (isMember = true)',
+    message:
+      'Членом правления или председателем можно назначить только члена ГСК (isMember = true)',
     path: ['role'],
   });
 

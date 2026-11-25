@@ -6,6 +6,11 @@ export const ballotQuerySchema = z.object({
   optionId: z.string().uuid(),
 });
 
+/** Пакет для другого пайщика: запрашивается правлением/администратором. */
+export const memberEvidenceQuerySchema = z.object({
+  userId: z.string().uuid('Некорректный идентификатор пайщика'),
+});
+
 export const castVoteSchema = z.object({
   spotId: z.string().uuid(),
   questionId: z.string().uuid(),
@@ -21,5 +26,6 @@ export const castVoteSchema = z.object({
   signerName: z.string().nullable().optional(),
 });
 
+export type MemberEvidenceQueryDto = z.infer<typeof memberEvidenceQuerySchema>;
 export type BallotQueryDto = z.infer<typeof ballotQuerySchema>;
 export type CastVoteDto = z.infer<typeof castVoteSchema>;

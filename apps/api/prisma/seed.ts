@@ -12,7 +12,7 @@ const demoUsers = [
   {
     phone: '+79160000001',
     email: 'admin@gsk.local',
-    fullName: 'Иванов Иван Иванович (председатель)',
+    fullName: 'Иванов Иван Иванович (администратор)',
     role: 'ADMIN' as const,
     isMember: true,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-123 от 12.01.2024',
@@ -26,6 +26,15 @@ const demoUsers = [
     isMember: true,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-124 от 15.01.2024',
     consent: false, // демонстрация согласия по 152-ФЗ при первом входе
+  },
+  {
+    phone: '+79160000007',
+    email: 'chairman@gsk.local',
+    fullName: 'Соколов Сергей Сергеевич (председатель правления)',
+    role: 'CHAIRMAN' as const,
+    isMember: true,
+    egrnDetails: 'Выписка ЕГРН № 77/001/2024-130 от 18.01.2024',
+    consent: false,
   },
   {
     phone: '+79160000003',

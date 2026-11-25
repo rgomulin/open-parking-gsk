@@ -8,8 +8,9 @@ import { Icon } from '../components/Icon';
 type Mode = 'password' | 'flash';
 
 const demoUsers = [
-  { role: 'Председатель', login: 'admin@gsk.local', phone: '+79160000001' },
+  { role: 'Администратор', login: 'admin@gsk.local', phone: '+79160000001' },
   { role: 'Правление', login: 'board@gsk.local', phone: '+79160000002' },
+  { role: 'Председатель', login: 'chairman@gsk.local', phone: '+79160000007' },
   { role: 'Охрана', login: 'security@gsk.local', phone: '+79160000003' },
   { role: 'Пайщик (ЕГРН)', login: 'user1@gsk.local', phone: '+79160000004' },
   { role: 'Пайщик (без ЕГРН)', login: 'user2@gsk.local', phone: '+79160000005' },
