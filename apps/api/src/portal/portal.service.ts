@@ -111,15 +111,23 @@ export class PortalService {
     });
   }
 
-  polls(isMember: boolean) {
-    return this.prisma.poll.findMany({
+  async polls(isMember: boolean, userId: string) {
+    const polls = await this.prisma.poll.findMany({
       where: this.pollScope(isMember),
       include: {
         questions: { orderBy: { order: 'asc' }, include: { options: true } },
         _count: { select: { votes: true } },
+        votes: {
+          where: { OR: [{ voterId: userId }, { ownerId: userId }] },
+          select: { id: true },
+        },
       },
       orderBy: { endsAt: 'asc' },
     });
+    return polls.map(({ votes: ownVotes, ...poll }) => ({
+      ...poll,
+      hasVoted: ownVotes.length > 0,
+    }));
   }
 
   tickets(userId: string, role: UserRole) {

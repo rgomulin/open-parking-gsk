@@ -56,6 +56,7 @@ export interface Poll {
   endsAt: string;
   questions: PollQuestion[];
   _count: { votes: number };
+  hasVoted?: boolean;
 }
 
 export interface Ticket {

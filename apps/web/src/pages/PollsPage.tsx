@@ -1,12 +1,9 @@
 import { useState } from 'react';
-import {
-  ADMIN_PANEL_ROLES,
-  type BallotPreview,
-  type EvidencePackage,
-  type MemberEvidencePackage,
-} from '@gsk/shared';
+import { ADMIN_PANEL_ROLES, type BallotPreview } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { EvidenceActions } from '../components/EvidenceActions';
+import { MyVotingHistory } from '../components/MyVotingHistory';
 import { ErrorBox, formatDate, Loading, PageHeader, StatusBadge, SuccessNote } from '../components/ui';
 import { useApi } from '../hooks/useApi';
 import type { Poll, Spot } from '../types';
@@ -67,38 +64,6 @@ export function PollsPage() {
       setErrorText(errorMessage(err));
     } finally {
       setBusy(null);
-    }
-  };
-
-  const downloadJson = (filename: string, data: unknown) => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const downloadEvidence = async (pollId: string) => {
-    try {
-      downloadJson(
-        `evidence-${pollId}.json`,
-        await api<EvidencePackage>(`/admin/polls/${pollId}/evidence`),
-      );
-    } catch (err) {
-      setErrorText(errorMessage(err));
-    }
-  };
-
-  const downloadMyEvidence = async (pollId: string) => {
-    try {
-      downloadJson(
-        `my-evidence-${pollId}.json`,
-        await api<MemberEvidencePackage>(`/portal/polls/${pollId}/my-evidence`),
-      );
-    } catch (err) {
-      setErrorText(errorMessage(err));
     }
   };
 
@@ -169,24 +134,9 @@ export function PollsPage() {
                 </button>
               </div>
             ))}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn-secondary !px-3 !py-2 text-xs"
-                onClick={() => void downloadMyEvidence(poll.id)}
-              >
-                Мой пакет (JSON)
-              </button>
-              {canExport && (
-                <button
-                  type="button"
-                  className="btn-secondary !px-3 !py-2 text-xs"
-                  onClick={() => void downloadEvidence(poll.id)}
-                >
-                  Полный пакет доказательств (JSON)
-                </button>
-              )}
-            </div>
+            <MyVotingHistory pollId={poll.id} hasVoted={poll.hasVoted ?? false} />
+            <EvidenceActions pollId={poll.id} kind="member" />
+            {canExport && <EvidenceActions pollId={poll.id} kind="full" />}
           </div>
         ))}
       </div>

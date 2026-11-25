@@ -31,7 +31,7 @@ export class PortalController {
 
   @Get('polls')
   polls(@CurrentUser() user: RequestUser) {
-    return this.portal.polls(user.isMember);
+    return this.portal.polls(user.isMember, user.sub);
   }
 
   @Get('tickets')
