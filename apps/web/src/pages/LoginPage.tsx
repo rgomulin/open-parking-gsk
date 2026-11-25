@@ -5,7 +5,7 @@ import { errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/Icon';
 
-type Mode = 'phone' | 'email' | 'flash';
+type Mode = 'password' | 'flash';
 
 const demoUsers = [
   { role: 'Председатель', login: 'admin@gsk.local', phone: '+79160000001' },
@@ -19,9 +19,10 @@ const demoUsers = [
 export function LoginPage() {
   const { loginPhone, loginEmail, requestFlashCall, verifyFlashCall, user } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<Mode>('phone');
-  const [phone, setPhone] = useState('+79160000004');
-  const [email, setEmail] = useState('user1@gsk.local');
+  const [mode, setMode] = useState<Mode>('password');
+  // Одно поле: presence of '@' означает email, иначе это номер телефона.
+  const [identity, setIdentity] = useState('+79160000004');
+  const [flashPhone, setFlashPhone] = useState('+79160000004');
   const [password, setPassword] = useState('Password123!');
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(false);
@@ -43,12 +44,15 @@ export function LoginPage() {
     }
   };
 
+  const isEmail = identity.trim().includes('@');
+
   const submitPassword = (event: FormEvent) => {
     event.preventDefault();
-    if (mode === 'phone') {
-      void run(() => loginPhone({ phone, password }));
+    const value = identity.trim();
+    if (value.includes('@')) {
+      void run(() => loginEmail({ email: value, password }));
     } else {
-      void run(() => loginEmail({ email, password }));
+      void run(() => loginPhone({ phone: value, password }));
     }
   };
 
@@ -58,11 +62,11 @@ export function LoginPage() {
     setError(null);
     try {
       if (!challenge) {
-        const result = await requestFlashCall(phone);
+        const result = await requestFlashCall(flashPhone);
         setChallenge(true);
         setError(`Код отправлен звонком-сбросом, действует ${result.expiresInSeconds} сек.`);
       } else {
-        await verifyFlashCall(phone, code);
+        await verifyFlashCall(flashPhone, code);
         navigate('/', { replace: true });
       }
     } catch (err) {
@@ -84,12 +88,11 @@ export function LoginPage() {
         </div>
 
         <div className="card">
-          <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
             {(
               [
-                ['phone', 'Телефон'],
-                ['email', 'Email'],
-                ['flash', 'Звонок'],
+                ['password', 'Телефон или email'],
+                ['flash', 'Звонок-сброс'],
               ] as Array<[Mode, string]>
             ).map(([value, label]) => (
               <button
@@ -109,32 +112,25 @@ export function LoginPage() {
             ))}
           </div>
 
-          {mode !== 'flash' ? (
+          {mode === 'password' ? (
             <form onSubmit={submitPassword} className="space-y-4">
               <div>
-                <label className="label" htmlFor="login">
-                  {mode === 'phone' ? 'Номер телефона' : 'Email'}
-                </label>
-                {mode === 'phone' ? (
-                  <input
-                    id="login"
-                    className="input"
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                    placeholder="+79161234567"
-                    autoComplete="tel"
-                  />
-                ) : (
-                  <input
-                    id="login"
-                    className="input"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="name@example.ru"
-                    autoComplete="email"
-                  />
-                )}
+                <div className="flex items-center justify-between">
+                  <label className="label" htmlFor="login">
+                    Телефон или email
+                  </label>
+                  <span className="mb-1 rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700">
+                    {isEmail ? 'Email' : 'Телефон'}
+                  </span>
+                </div>
+                <input
+                  id="login"
+                  className="input"
+                  value={identity}
+                  onChange={(event) => setIdentity(event.target.value)}
+                  placeholder="+79161234567 или name@example.ru"
+                  autoComplete="username"
+                />
               </div>
               <div>
                 <label className="label" htmlFor="password">
@@ -166,8 +162,8 @@ export function LoginPage() {
                 <input
                   id="flash-phone"
                   className="input"
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
+                  value={flashPhone}
+                  onChange={(event) => setFlashPhone(event.target.value)}
                   placeholder="+79161234567"
                   disabled={challenge}
                 />
@@ -210,13 +206,15 @@ export function LoginPage() {
           </summary>
           <div className="mt-3 space-y-1 text-slate-600">
             {demoUsers.map((item) => (
-              <div key={item.login} className="flex justify-between gap-2">
+              <div key={item.login} className="flex flex-wrap justify-between gap-2">
                 <span>{item.role}</span>
-                <span className="font-mono text-[11px]">{item.login}</span>
+                <span className="font-mono text-[11px]">
+                  {item.login} · {item.phone}
+                </span>
               </div>
             ))}
             <p className="pt-2 text-slate-400">
-              Для входа по звонку-сбросу используйте номер из списка.
+              В первом поле можно ввести email или телефон; для звонка-сброса — телефон.
             </p>
           </div>
         </details>

@@ -60,6 +60,9 @@ pnpm dev            # API: http://localhost:3001/api  Web: http://localhost:5173
 
 ## Авторизация (152-ФЗ)
 
+В UI первая вкладка «Телефон или email» определяет способ входа по наличию `@` во введённом
+значении и вызывает нужный эндпоинт; вторая вкладка — звонок-сброс.
+
 1. Телефон + пароль — `POST /api/auth/login/phone`.
 2. Email + пароль — `POST /api/auth/login/email`.
 3. Звонок-сброс (Flash Call) — `POST /api/auth/flash-call/request` затем
