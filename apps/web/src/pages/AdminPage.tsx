@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UserRole } from '@gsk/shared';
-import type { FeeCalcMode, VoteWeightMode } from '@gsk/shared';
+import type { CreateUserDto, FeeCalcMode, VoteWeightMode } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { EvidenceActions } from '../components/EvidenceActions';
@@ -33,6 +33,18 @@ export function AdminPage() {
 
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedPollId, setSelectedPollId] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [newUser, setNewUser] = useState({
+    fullName: '',
+    phone: '',
+    email: '',
+    password: '',
+    role: UserRole.USER as RegistryUser['role'],
+    isMember: true,
+    egrnDetails: '',
+  });
   const [drafts, setDrafts] = useState<Record<string, RoleDraft>>({});
   const [roleError, setRoleError] = useState<string | null>(null);
   const [roleSaved, setRoleSaved] = useState<string | null>(null);
@@ -72,6 +84,38 @@ export function AdminPage() {
       users.reload();
     } catch (err) {
       setRoleError(errorMessage(err));
+    }
+  };
+
+  const createUser = async () => {
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const body: Record<string, unknown> = {
+        fullName: newUser.fullName,
+        password: newUser.password,
+        role: newUser.role,
+        isMember: newUser.isMember,
+        egrnDetails: newUser.egrnDetails || null,
+      };
+      if (newUser.phone) body.phone = newUser.phone;
+      if (newUser.email) body.email = newUser.email;
+      await api('/users', { method: 'POST', body: body as CreateUserDto });
+      setCreateOpen(false);
+      setNewUser({
+        fullName: '',
+        phone: '',
+        email: '',
+        password: '',
+        role: UserRole.USER,
+        isMember: true,
+        egrnDetails: '',
+      });
+      users.reload();
+    } catch (err) {
+      setCreateError(errorMessage(err));
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -210,6 +254,126 @@ export function AdminPage() {
         </section>
       )}
 
+      {isAdmin && (
+        <section className="card mb-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">Новый пользователь</h2>
+              <p className="text-sm text-slate-500">
+                В том числе сторонний председатель по трудовому договору
+              </p>
+            </div>
+            <button type="button" className="btn-secondary" onClick={() => setCreateOpen(!createOpen)}>
+              {createOpen ? 'Закрыть' : 'Добавить'}
+            </button>
+          </div>
+          {createOpen && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="new-name">ФИО</label>
+                <input
+                  id="new-name"
+                  className="input"
+                  value={newUser.fullName}
+                  onChange={(e) => setNewUser({ ...newUser, fullName: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="new-phone">Телефон</label>
+                <input
+                  id="new-phone"
+                  className="input"
+                  value={newUser.phone}
+                  onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })}
+                  placeholder="+79161234567"
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="new-email">Email</label>
+                <input
+                  id="new-email"
+                  className="input"
+                  value={newUser.email}
+                  onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                  placeholder="name@example.ru"
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="new-password">Пароль</label>
+                <input
+                  id="new-password"
+                  className="input"
+                  type="password"
+                  value={newUser.password}
+                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="new-role">Роль</label>
+                <select
+                  id="new-role"
+                  className="input"
+                  value={newUser.role}
+                  onChange={(e) => {
+                    const role = e.target.value as RegistryUser['role'];
+                    setNewUser({
+                      ...newUser,
+                      role,
+                      isMember: role === UserRole.CHAIRMAN ? false : newUser.isMember,
+                    });
+                  }}
+                >
+                  {Object.values(UserRole).map((role) => (
+                    <option key={role} value={role}>{role}</option>
+                  ))}
+                </select>
+              </div>
+              {newUser.role === UserRole.CHAIRMAN ? (
+                <div>
+                  <label className="label" htmlFor="new-chairman-type">Тип председателя</label>
+                  <select
+                    id="new-chairman-type"
+                    className="input"
+                    value={newUser.isMember ? 'member' : 'external'}
+                    onChange={(e) =>
+                      setNewUser({ ...newUser, isMember: e.target.value === 'member' })
+                    }
+                  >
+                    <option value="external">Сторонний (трудовой договор)</option>
+                    <option value="member">Член ГСК</option>
+                  </select>
+                </div>
+              ) : (
+                <label className="flex items-center gap-2 pt-6 text-sm text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={newUser.isMember}
+                    onChange={(e) => setNewUser({ ...newUser, isMember: e.target.checked })}
+                    className="h-4 w-4 accent-brand-600"
+                  />
+                  Член ГСК
+                </label>
+              )}
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="new-egrn">Реквизиты ЕГРН (необязательно)</label>
+                <input
+                  id="new-egrn"
+                  className="input"
+                  value={newUser.egrnDetails}
+                  onChange={(e) => setNewUser({ ...newUser, egrnDetails: e.target.value })}
+                />
+              </div>
+              {createError && <div className="sm:col-span-2"><ErrorBox message={createError} /></div>}
+              <div className="sm:col-span-2">
+                <button type="button" className="btn" disabled={creating} onClick={() => void createUser()}>
+                  {creating ? 'Создаём…' : 'Создать пользователя'}
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="card mb-5">
         <h2 className="mb-1 text-lg font-bold">Реестр пайщиков</h2>
         <p className="mb-4 text-sm text-slate-500">
@@ -239,12 +403,17 @@ export function AdminPage() {
                       <select
                         className="input"
                         value={draft.role}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const role = e.target.value as RegistryUser['role'];
                           setDrafts({
                             ...drafts,
-                            [item.id]: { ...draft, role: e.target.value as RegistryUser['role'] },
-                          })
-                        }
+                            [item.id]: {
+                              ...draft,
+                              role,
+                              isMember: role === UserRole.CHAIRMAN ? false : draft.isMember,
+                            },
+                          });
+                        }}
                       >
                         {Object.values(UserRole).map((role) => (
                           <option key={role} value={role}>
@@ -253,20 +422,39 @@ export function AdminPage() {
                         ))}
                       </select>
                     </div>
-                    <label className="flex items-center gap-2 pb-2.5 text-sm text-slate-600">
-                      <input
-                        type="checkbox"
-                        checked={draft.isMember}
-                        onChange={(e) =>
-                          setDrafts({
-                            ...drafts,
-                            [item.id]: { ...draft, isMember: e.target.checked },
-                          })
-                        }
-                        className="h-4 w-4 accent-brand-600"
-                      />
-                      Член ГСК
-                    </label>
+                    {draft.role === UserRole.CHAIRMAN ? (
+                      <div className="min-w-40 flex-1">
+                        <label className="label">Тип председателя</label>
+                        <select
+                          className="input"
+                          value={draft.isMember ? 'member' : 'external'}
+                          onChange={(e) =>
+                            setDrafts({
+                              ...drafts,
+                              [item.id]: { ...draft, isMember: e.target.value === 'member' },
+                            })
+                          }
+                        >
+                          <option value="external">Сторонний (трудовой договор)</option>
+                          <option value="member">Член ГСК</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <label className="flex items-center gap-2 pb-2.5 text-sm text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={draft.isMember}
+                          onChange={(e) =>
+                            setDrafts({
+                              ...drafts,
+                              [item.id]: { ...draft, isMember: e.target.checked },
+                            })
+                          }
+                          className="h-4 w-4 accent-brand-600"
+                        />
+                        Член ГСК
+                      </label>
+                    )}
                     <button
                       type="button"
                       className="btn !px-3 !py-2 text-xs"

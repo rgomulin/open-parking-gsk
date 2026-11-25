@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import { UserRole, updateProfileSchema, updateRoleSchema } from '@gsk/shared';
-import type { UpdateProfileDto, UpdateRoleDto } from '@gsk/shared';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { UserRole, createUserSchema, updateProfileSchema, updateRoleSchema } from '@gsk/shared';
+import type { CreateUserDto, UpdateProfileDto, UpdateRoleDto } from '@gsk/shared';
 import { Roles } from '../common/roles.decorator';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser, RequestUser } from '../common/current-user.decorator';
@@ -10,6 +10,13 @@ import { UsersService } from './users.service';
 @Controller('users')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
+
+  /** Создание пользователя, в том числе стороннего председателя. */
+  @Post()
+  @Roles(UserRole.ADMIN)
+  create(@Body(new ZodPipe(createUserSchema)) dto: CreateUserDto) {
+    return this.users.create(dto);
+  }
 
   @Get('me')
   @ConsentExempt()

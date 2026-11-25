@@ -30,9 +30,9 @@ const demoUsers = [
   {
     phone: '+79160000007',
     email: 'chairman@gsk.local',
-    fullName: 'Соколов Сергей Сергеевич (председатель правления)',
+    fullName: 'Соколов Сергей Сергеевич (председатель правления, сторонний)',
     role: 'CHAIRMAN' as const,
-    isMember: true,
+    isMember: false, // председатель по трудовому договору, не член ГСК
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-130 от 18.01.2024',
     consent: false,
   },

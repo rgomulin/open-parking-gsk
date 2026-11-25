@@ -95,7 +95,7 @@ export interface RegistryUser {
   fullName: string;
   phone: string | null;
   email: string | null;
-  role: 'USER' | 'BOARD_MEMBER' | 'ADMIN' | 'SECURITY';
+  role: 'USER' | 'BOARD_MEMBER' | 'CHAIRMAN' | 'ADMIN' | 'SECURITY';
   isMember: boolean;
   egrnDetails: string | null;
   isActive: boolean;

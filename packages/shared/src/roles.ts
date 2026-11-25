@@ -61,8 +61,7 @@ export type VoterScope = (typeof VoterScope)[keyof typeof VoterScope];
 
 /** 338-ФЗ: члена правления можно назначить только члену ГСК. */
 export function canAssignRole(role: UserRole, isMember: boolean): boolean {
-  if ((role === UserRole.BOARD_MEMBER || role === UserRole.CHAIRMAN) && !isMember) {
-    return false;
-  }
-  return true;
+  // Только BOARD_MEMBER ограничен 338-ФЗ. Председатель может быть сторонним
+  // (по трудовому договору), но при этом ведёт собрание правления.
+  return !(role === UserRole.BOARD_MEMBER && !isMember);
 }

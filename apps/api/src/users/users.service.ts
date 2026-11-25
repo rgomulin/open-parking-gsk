@@ -1,11 +1,46 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { canAssignRole } from '@gsk/shared';
-import type { UpdateProfileDto, UpdateRoleDto } from '@gsk/shared';
+import type { CreateUserDto, UpdateProfileDto, UpdateRoleDto } from '@gsk/shared';
+import { hash } from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async create(dto: CreateUserDto) {
+    if (!canAssignRole(dto.role, dto.isMember)) {
+      throw new ForbiddenException('Членом правления можно назначить только члена ГСК');
+    }
+    try {
+      return await this.prisma.user.create({
+        data: {
+          fullName: dto.fullName,
+          phone: dto.phone ?? null,
+          email: dto.email ?? null,
+          passwordHash: await hash(dto.password, 10),
+          role: dto.role as never,
+          isMember: dto.isMember,
+          egrnDetails: dto.egrnDetails ?? null,
+        },
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          email: true,
+          role: true,
+          isMember: true,
+          egrnDetails: true,
+        },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Пользователь с таким телефоном или email уже существует');
+      }
+      throw error;
+    }
+  }
 
   list() {
     return this.prisma.user.findMany({
@@ -55,7 +90,8 @@ export class UsersService {
   }
 
   /**
-   * 338-ФЗ: BOARD_MEMBER и CHAIRMAN назначаются только пользователям с isMember = true.
+   * 338-ФЗ: BOARD_MEMBER назначается только пользователям с isMember = true.
+   * CHAIRMAN может быть сторонним председателем по трудовому договору.
    * Проверка дублирует Zod-схему updateRoleSchema на случай прямых вызовов API.
    */
   async updateRole(adminId: string, userId: string, dto: UpdateRoleDto) {
@@ -64,7 +100,7 @@ export class UsersService {
 
     if (!canAssignRole(dto.role, dto.isMember)) {
       throw new ForbiddenException(
-        'Членом правления или председателем можно назначить только члена ГСК (isMember = true)',
+        'Членом правления можно назначить только члена ГСК (isMember = true)',
       );
     }
     if (target.id === adminId && dto.role !== 'ADMIN') {
