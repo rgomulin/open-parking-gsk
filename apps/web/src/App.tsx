@@ -13,10 +13,12 @@ import { AppLayout } from './components/AppLayout';
 import { ConsentModal } from './components/ConsentModal';
 import { AdsPage } from './pages/AdsPage';
 import { AdminPage } from './pages/AdminPage';
+import { ConsentPage } from './pages/ConsentPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { MeetingsPage } from './pages/MeetingsPage';
 import { MeterReportsPage } from './pages/MeterReportsPage';
 import { MetersPage } from './pages/MetersPage';
@@ -54,6 +56,9 @@ export function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          {/* Публичные документы по 152-ФЗ: доступны без входа и без согласия. */}
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/consent" element={<ConsentPage />} />
           <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
             <Route index element={<DashboardPage />} />
             <Route path="meters" element={<MetersPage />} />

@@ -3,6 +3,7 @@ import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, UserRole, type UserRole as Role
 import { useAuth } from '../auth/AuthContext';
 import { ConsentModal } from './ConsentModal';
 import { Icon } from './Icon';
+import { LegalLinks } from './LegalLinks';
 import { RolePill } from './ui';
 import { useApi } from '../hooks/useApi';
 
@@ -105,6 +106,10 @@ export function AppLayout() {
       <main className="mx-auto max-w-5xl px-4 pt-5">
         <Outlet />
       </main>
+
+      <footer className="mx-auto max-w-5xl px-4 pb-6 pt-8">
+        <LegalLinks />
+      </footer>
 
       <nav className="no-scrollbar fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-slate-200 bg-white px-2 pt-1 md:hidden">
         {visibleTabs.map((tab) => (

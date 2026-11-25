@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/Icon';
+import { LegalLinks } from '../components/LegalLinks';
 
 type Mode = 'password' | 'flash';
 
@@ -220,6 +221,14 @@ export function LoginPage() {
             </p>
           </div>
         </details>
+
+        <div className="mt-6 text-center">
+          <p className="mb-2 text-xs text-slate-400">
+            Обрабатываем только данные, необходимые для работы личного кабинета.
+            Метрики и сторонние сервисы не используются.
+          </p>
+          <LegalLinks />
+        </div>
       </div>
     </div>
   );
