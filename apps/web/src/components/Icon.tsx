@@ -14,6 +14,9 @@ const paths: Record<string, string[]> = {
   logout: ['M10 4H5v16h5', 'M14 8l4 4-4 4', 'M18 12H9'],
   check: ['M5 12l4 4L19 6'],
   close: ['M6 6l12 12', 'M18 6L6 18'],
+  copy: ['M8 8h11v12H8z', 'M16 8V4H5v12h3'],
+  download: ['M12 3v12', 'M8 11l4 4 4-4', 'M4 19h16'],
+  target: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8', 'M12 11v2'],
 };
 
 interface IconProps extends SVGProps<SVGSVGElement> {

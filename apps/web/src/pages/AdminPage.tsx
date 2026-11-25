@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { UserRole } from '@gsk/shared';
+import { kopecksToRubles, UserRole } from '@gsk/shared';
 import type {
   AdminInvoiceSummary,
   CreateUserDto,
@@ -33,7 +33,7 @@ export function AdminPage() {
   const isAdmin = user?.role === UserRole.ADMIN;
   const isAccountant = user?.role === UserRole.ACCOUNTANT;
   const isChairman = user?.role === UserRole.CHAIRMAN;
-  const canFullSettings = isAdmin || isAccountant; // тарифы, реквизиты, срок сдачи
+  const canFullSettings = isAdmin || isAccountant || isChairman; // тарифы, реквизиты, срок сдачи
   const canViewRegistry = !isAccountant;
   const users = useApi<RegistryUser[]>(canViewRegistry ? '/users' : null);
   const proxies = useApi<ProxyDoc[]>(canViewRegistry ? '/admin/proxies' : null);
@@ -147,37 +147,32 @@ export function AdminPage() {
       await api('/settings', {
         method: 'PATCH',
         body: {
+          gskName: settingsDraft.gskName,
+          inn: settingsDraft.inn,
+          kpp: settingsDraft.kpp,
+          bankAccount: settingsDraft.bankAccount,
+          bankName: settingsDraft.bankName,
+          bik: settingsDraft.bik,
+          corrAccount: settingsDraft.corrAccount,
           feeCalcMode: settingsDraft.feeCalcMode,
-          voteWeightMode: settingsDraft.voteWeightMode,
           baseTariffKopecks: Number(settingsDraft.baseTariffKopecks),
           fixedPartKopecks: Number(settingsDraft.fixedPartKopecks),
           electricityT1Kopecks: Number(settingsDraft.electricityT1Kopecks),
           electricityT2Kopecks: Number(settingsDraft.electricityT2Kopecks),
-          requireMeterPhoto: settingsDraft.requireMeterPhoto,
           meterSubmissionDeadlineDay: Number(
             deadlineDraft ?? settingsDraft.meterSubmissionDeadlineDay,
           ),
+          // Технические настройки доступны только администратору.
+          ...(isAdmin
+            ? {
+                voteWeightMode: settingsDraft.voteWeightMode,
+                requireMeterPhoto: settingsDraft.requireMeterPhoto,
+              }
+            : {}),
         },
       });
       setSettingsSaved(true);
       settings.reload();
-    } catch (err) {
-      setSettingsError(errorMessage(err));
-    }
-  };
-
-  /** Председатель меняет только срок сдачи — остальные настройки ему недоступны. */
-  const saveDeadline = async () => {
-    if (deadlineDraft === null) return;
-    setSettingsError(null);
-    setSettingsSaved(false);
-    try {
-      await api('/settings/meter-deadline', {
-        method: 'PATCH',
-        body: { meterSubmissionDeadlineDay: Number(deadlineDraft) },
-      });
-      setSettingsSaved(true);
-      publicSettings.reload();
     } catch (err) {
       setSettingsError(errorMessage(err));
     }
@@ -193,7 +188,7 @@ export function AdminPage() {
             : isAccountant
               ? 'Счётчики, начисления, платежи и срок сдачи показаний'
               : isChairman
-                ? 'Разделы председателя: срок сдачи, заседания и документы'
+                ? 'Тарифы, реквизиты, начисления, фонды и заседания'
                 : 'Разделы правления ГСК'
         }
       />
@@ -213,32 +208,36 @@ export function AdminPage() {
           Показания счётчиков
         </NavLink>
         {canFullSettings && (
-          <NavLink
-            to="/admin/finance"
-            className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
-          >
-            Начисления и платежи
-          </NavLink>
+          <>
+            <NavLink
+              to="/admin/billing"
+              className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
+            >
+              Формирование начислений
+            </NavLink>
+            <NavLink
+              to="/admin/finance"
+              className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
+            >
+              Сводка платежей
+            </NavLink>
+          </>
         )}
       </nav>
 
       {!isAdmin && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           {isAccountant
-            ? 'Бухгалтер работает со счётчиками, начислениями, платежами и сроком сдачи. Голосования, заявки, объявления и управление ролями недоступны.'
-            : 'Правление может работать с заявками, доверенностями, документами и реестром счётчиков; председатель ещё и задаёт срок сдачи. Тарифы, реквизиты, финансы и роли доступны только администратору и бухгалтеру.'}
+            ? 'Бухгалтер работает со счётчиками, начислениями, платежами, тарифами, реквизитами и фондами. Голосования, заявки, объявления, реестр, роли и технические настройки недоступны.'
+            : 'Правление работает с заявками, доверенностями, документами и реестром счётчиков; председатель дополнительно — с тарифами, начислениями и фондами. Технические настройки и роли — только администратор.'}
         </div>
       )}
 
-      {(canFullSettings || isChairman) && (
+      {canFullSettings && (
         <section className="card mb-5">
-          <h2 className="mb-1 text-lg font-bold">
-            {isChairman ? 'Срок сдачи показаний' : 'Настройки ГСК'}
-          </h2>
+          <h2 className="mb-1 text-lg font-bold">Настройки тарифов и реквизитов</h2>
           <p className="mb-4 text-sm text-slate-500">
-            {isChairman
-              ? 'Председатель может изменить только срок сдачи показаний.'
-              : `${settings.data?.gskName ?? 'Загрузка…'} · все суммы хранятся в копейках`}
+            {settings.data?.gskName ?? 'Загрузка…'} · ввод в рублях, в БД и API — целые копейки
           </p>
           {settings.loading && <Loading />}
           {settings.error && <ErrorBox message={settings.error} onRetry={settings.reload} />}
@@ -248,6 +247,79 @@ export function AdminPage() {
           )}
           {settingsDraft && (
             <div className="grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Реквизиты ГСК
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="gsk-name">Название ГСК</label>
+                <input
+                  id="gsk-name"
+                  className="input"
+                  value={settingsDraft.gskName}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, gskName: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="inn">ИНН</label>
+                <input
+                  id="inn"
+                  className="input"
+                  value={settingsDraft.inn}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, inn: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="kpp">КПП</label>
+                <input
+                  id="kpp"
+                  className="input"
+                  value={settingsDraft.kpp ?? ''}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, kpp: e.target.value || null })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="bank-account">Расчётный счёт</label>
+                <input
+                  id="bank-account"
+                  className="input"
+                  value={settingsDraft.bankAccount}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, bankAccount: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="bank-name">Название банка</label>
+                <input
+                  id="bank-name"
+                  className="input"
+                  value={settingsDraft.bankName}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, bankName: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="bik">БИК</label>
+                <input
+                  id="bik"
+                  className="input"
+                  value={settingsDraft.bik}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, bik: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="corr-account">Корреспондентский счёт</label>
+                <input
+                  id="corr-account"
+                  className="input"
+                  value={settingsDraft.corrAccount}
+                  onChange={(e) => setSettingsDraft({ ...settingsDraft, corrAccount: e.target.value })}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Тарифы и взносы
+                </p>
+              </div>
               <div>
                 <label className="label" htmlFor="fee-mode">Расчёт взносов</label>
                 <select
@@ -263,23 +335,25 @@ export function AdminPage() {
                   <option value="HYBRID">Гибрид</option>
                 </select>
               </div>
-              <div>
-                <label className="label" htmlFor="vote-mode">Вес голосов</label>
-                <select
-                  id="vote-mode"
-                  className="input"
-                  value={settingsDraft.voteWeightMode}
-                  onChange={(e) =>
-                    setSettingsDraft({
-                      ...settingsDraft,
-                      voteWeightMode: e.target.value as VoteWeightMode,
-                    })
-                  }
-                >
-                  <option value="BY_AREA">По площади (BY_AREA)</option>
-                  <option value="BY_SPOT">По количеству мест</option>
-                </select>
-              </div>
+              {isAdmin && (
+                <div>
+                  <label className="label" htmlFor="vote-mode">Вес голосов (тех. настройка)</label>
+                  <select
+                    id="vote-mode"
+                    className="input"
+                    value={settingsDraft.voteWeightMode}
+                    onChange={(e) =>
+                      setSettingsDraft({
+                        ...settingsDraft,
+                        voteWeightMode: e.target.value as VoteWeightMode,
+                      })
+                    }
+                  >
+                    <option value="BY_AREA">По площади (BY_AREA)</option>
+                    <option value="BY_SPOT">По количеству мест</option>
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="label" htmlFor="tariff">Тариф за 1 м², ₽</label>
                 <input
@@ -287,7 +361,7 @@ export function AdminPage() {
                   className="input"
                   type="number"
                   min={0}
-                  value={settingsDraft.baseTariffKopecks / 100}
+                  value={kopecksToRubles(settingsDraft.baseTariffKopecks)}
                   onChange={(e) =>
                     setSettingsDraft({
                       ...settingsDraft,
@@ -303,7 +377,7 @@ export function AdminPage() {
                   className="input"
                   type="number"
                   min={0}
-                  value={settingsDraft.fixedPartKopecks / 100}
+                  value={kopecksToRubles(settingsDraft.fixedPartKopecks)}
                   onChange={(e) =>
                     setSettingsDraft({
                       ...settingsDraft,
@@ -312,26 +386,56 @@ export function AdminPage() {
                   }
                 />
               </div>
-              <div className="sm:col-span-2">
-                <p className="text-xs text-slate-500">
-                  Электроэнергия: Т1 {formatMoney(settingsDraft.electricityT1Kopecks)} · Т2{' '}
-                  {formatMoney(settingsDraft.electricityT2Kopecks)} за кВт·ч
-                </p>
-              </div>
-              <label className="flex items-center gap-2 sm:col-span-2 text-sm text-slate-700">
+              <div>
+                <label className="label" htmlFor="tariff-t1">Тариф Т1, ₽/кВт·ч</label>
                 <input
-                  type="checkbox"
-                  checked={settingsDraft.requireMeterPhoto}
-                  onChange={(event) =>
+                  id="tariff-t1"
+                  className="input"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={kopecksToRubles(settingsDraft.electricityT1Kopecks)}
+                  onChange={(e) =>
                     setSettingsDraft({
                       ...settingsDraft,
-                      requireMeterPhoto: event.target.checked,
+                      electricityT1Kopecks: Math.round(Number(e.target.value) * 100),
                     })
                   }
-                  className="h-4 w-4 accent-brand-600"
                 />
-                Требовать фото при передаче показаний
-              </label>
+              </div>
+              <div>
+                <label className="label" htmlFor="tariff-t2">Тариф Т2, ₽/кВт·ч</label>
+                <input
+                  id="tariff-t2"
+                  className="input"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={kopecksToRubles(settingsDraft.electricityT2Kopecks)}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      electricityT2Kopecks: Math.round(Number(e.target.value) * 100),
+                    })
+                  }
+                />
+              </div>
+              {isAdmin && (
+                <label className="flex items-center gap-2 sm:col-span-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={settingsDraft.requireMeterPhoto}
+                    onChange={(event) =>
+                      setSettingsDraft({
+                        ...settingsDraft,
+                        requireMeterPhoto: event.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 accent-brand-600"
+                  />
+                  Требовать фото при передаче показаний (тех. настройка)
+                </label>
+              )}
               <div>
                 <label className="label" htmlFor="deadline-day">
                   Срок сдачи, число месяца следующего за отчётным
@@ -353,32 +457,6 @@ export function AdminPage() {
               </div>
               {settingsSaved && <div className="sm:col-span-2"><SuccessNote>Настройки сохранены</SuccessNote></div>}
               {settingsError && <div className="sm:col-span-2"><ErrorBox message={settingsError} /></div>}
-            </div>
-          )}
-          {isChairman && (
-            <div className="space-y-3">
-              <div>
-                <label className="label" htmlFor="chairman-deadline-day">
-                  Срок сдачи, число месяца следующего за отчётным
-                </label>
-                <input
-                  id="chairman-deadline-day"
-                  className="input"
-                  type="number"
-                  min={1}
-                  max={31}
-                  value={deadlineDraft ?? 10}
-                  onChange={(event) => setDeadlineDraft(Number(event.target.value))}
-                />
-                <p className="mt-1 text-xs text-slate-500">
-                  Например, при значении 10 показания за октябрь можно сдавать до 10 ноября.
-                </p>
-              </div>
-              <button type="button" className="btn" onClick={() => void saveDeadline()}>
-                Сохранить срок сдачи
-              </button>
-              {settingsSaved && <SuccessNote>Срок сдачи сохранён</SuccessNote>}
-              {settingsError && <ErrorBox message={settingsError} />}
             </div>
           )}
         </section>

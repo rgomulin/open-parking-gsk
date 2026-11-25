@@ -10,7 +10,8 @@ import { useApi } from '../hooks/useApi';
 const tabs = [
   { to: '/', label: 'Главная', icon: 'home', end: true },
   { to: '/meters', label: 'Счётчики', icon: 'meter', end: false },
-  { to: '/invoices', label: 'Взносы', icon: 'invoice', end: false },
+  { to: '/invoices', label: 'Квитанции', icon: 'invoice', end: false },
+  { to: '/funds', label: 'Целевые сборы', icon: 'target', end: false },
   { to: '/polls', label: 'Голосования', icon: 'poll', end: false },
   { to: '/tickets', label: 'Заявки', icon: 'ticket', end: false },
   { to: '/ads', label: 'Объявления', icon: 'board', end: false },
@@ -41,13 +42,13 @@ export function AppLayout() {
   const canAdmin = ADMIN_PANEL_ROLES.includes(user.role as Role);
   const canMeetings = meetingsAvailable;
   const isAccountant = user.role === UserRole.ACCOUNTANT;
-  // Бухгалтеру — только главная, счётчики, взносы и профиль.
+  // Бухгалтеру — только главная, счётчики, квитанции, целевые сборы и профиль.
   const baseTabs = isAccountant
-    ? tabs.filter((tab) => ['/', '/meters', '/invoices', '/profile'].includes(tab.to))
+    ? tabs.filter((tab) => ['/', '/meters', '/invoices', '/funds', '/profile'].includes(tab.to))
     : tabs;
   const visibleTabs = canMeetings
     ? [
-        ...baseTabs.slice(0, 4),
+        ...baseTabs.slice(0, 5),
         {
           to: '/meetings',
           label: 'Заседания',
@@ -55,7 +56,7 @@ export function AppLayout() {
           end: false,
           badge: pending.data?.count ?? 0,
         },
-        ...baseTabs.slice(4),
+        ...baseTabs.slice(5),
       ]
     : baseTabs;
 

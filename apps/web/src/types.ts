@@ -150,6 +150,12 @@ export interface RegistryUser {
 export interface SystemSettings {
   id: number;
   gskName: string;
+  inn: string;
+  kpp: string | null;
+  bankAccount: string;
+  bankName: string;
+  bik: string;
+  corrAccount: string;
   feeCalcMode: 'PER_SQM' | 'FIXED_PER_SPOT' | 'HYBRID';
   voteWeightMode: 'BY_AREA' | 'BY_SPOT';
   baseTariffKopecks: number;

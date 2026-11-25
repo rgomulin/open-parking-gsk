@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import {
   ADMIN_PANEL_ROLES,
+  BILLING_EDITOR_ROLES,
   BOARD_MEETING_ROLES,
   FINANCE_ROLES,
   USER_ROLES,
@@ -13,6 +14,7 @@ import { AppLayout } from './components/AppLayout';
 import { ConsentModal } from './components/ConsentModal';
 import { AdsPage } from './pages/AdsPage';
 import { AdminPage } from './pages/AdminPage';
+import { BillingAdminPage } from './pages/BillingAdminPage';
 import { ConsentPage } from './pages/ConsentPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
@@ -25,6 +27,7 @@ import { MetersPage } from './pages/MetersPage';
 import { PollsPage } from './pages/PollsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TicketsPage } from './pages/TicketsPage';
+import { TargetFundsPage } from './pages/TargetFundsPage';
 
 /** Бухгалтер не участвует в голосованиях, заявках и объявлениях. */
 const NON_ACCOUNTANT_ROLES = USER_ROLES.filter((role) => role !== UserRole.ACCOUNTANT);
@@ -63,6 +66,7 @@ export function App() {
             <Route index element={<DashboardPage />} />
             <Route path="meters" element={<MetersPage />} />
             <Route path="invoices" element={<InvoicesPage />} />
+            <Route path="funds" element={<TargetFundsPage />} />
             <Route
               path="polls"
               element={
@@ -101,6 +105,14 @@ export function App() {
               element={
                 <RequireRole roles={FINANCE_ROLES}>
                   <FinancePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/billing"
+              element={
+                <RequireRole roles={BILLING_EDITOR_ROLES}>
+                  <BillingAdminPage />
                 </RequireRole>
               }
             />

@@ -1,6 +1,6 @@
 import { PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@prisma/client';
 import { hashSync } from 'bcryptjs';
-import { buildInvoicePurpose, calcFeeKopecks } from '@gsk/shared';
+import { buildInvoicePurpose, calcElectricityKopecks, calcFeeKopecks } from '@gsk/shared';
 
 const prisma = new PrismaClient();
 const period = new Date().toISOString().slice(0, 7);
@@ -323,6 +323,35 @@ async function main(): Promise<void> {
     }
   }
   console.log(`   ⚡ счётчиков: ${demoMeters.length}`);
+
+  // Электроэнергия в демо-квитанциях считается из реальных показаний, как и в генераторе.
+  const periodInvoices = await prisma.invoice.findMany({
+    where: { period },
+    include: { spot: { include: { meters: { include: { readings: true } } } } },
+  });
+  for (const invoice of periodInvoices) {
+    let electricityKopecks = 0;
+    for (const meter of invoice.spot.meters) {
+      const readings = [...meter.readings].sort((a, b) => a.period.localeCompare(b.period));
+      const current = readings.find((reading) => reading.period === period);
+      const previous = [...readings].reverse().find((reading) => reading.period < period);
+      if (!current || !previous) continue;
+      electricityKopecks = calcElectricityKopecks({
+        valueT1: Number(current.valueT1),
+        valueT2: current.valueT2 != null ? Number(current.valueT2) : null,
+        previousT1: Number(previous.valueT1),
+        previousT2: previous.valueT2 != null ? Number(previous.valueT2) : null,
+        isTwoTariff: meter.isTwoTariff,
+        tariffT1Kopecks: settings.electricityT1Kopecks,
+        tariffT2Kopecks: settings.electricityT2Kopecks,
+      }).totalKopecks;
+      break;
+    }
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: { electricityKopecks, totalKopecks: invoice.baseFeeKopecks + electricityKopecks },
+    });
+  }
 
   for (const [index, phone] of [
     '+79160000004',
