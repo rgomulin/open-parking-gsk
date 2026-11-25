@@ -10,15 +10,21 @@ import {
   pdfBlob,
 } from '../utils/evidencePdf';
 
-interface Props {
-  pollId: string;
-  kind: 'member' | 'full';
-}
-
+type Kind = 'member' | 'full';
 type AnyPackage = MemberEvidencePackage | EvidencePackage;
 
-export function EvidenceActions({ pollId, kind }: Props) {
-  const [cached, setCached] = useState<AnyPackage | null>(null);
+interface Props {
+  pollId: string;
+  canSwitch?: boolean;
+}
+
+/** Одна строка действий; для правления добавляется переключатель пакета. */
+export function EvidenceActions({ pollId, canSwitch = false }: Props) {
+  const [kind, setKind] = useState<Kind>('member');
+  const [cache, setCache] = useState<Record<Kind, AnyPackage | null>>({
+    member: null,
+    full: null,
+  });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,13 +32,12 @@ export function EvidenceActions({ pollId, kind }: Props) {
     kind === 'member'
       ? `/portal/polls/${pollId}/my-evidence`
       : `/admin/polls/${pollId}/evidence`;
-  const baseName =
-    kind === 'member' ? `my-evidence-${pollId}` : `evidence-${pollId}`;
+  const baseName = kind === 'member' ? `my-evidence-${pollId}` : `evidence-${pollId}`;
 
   const load = async (): Promise<AnyPackage> => {
-    if (cached) return cached;
+    if (cache[kind]) return cache[kind]!;
     const data = await api<AnyPackage>(path);
-    setCached(data);
+    setCache((previous) => ({ ...previous, [kind]: data }));
     return data;
   };
 
@@ -53,8 +58,34 @@ export function EvidenceActions({ pollId, kind }: Props) {
       ? memberEvidencePdf(pkg as MemberEvidencePackage)
       : fullEvidencePdf(pkg as EvidencePackage);
 
+  const switchKind = (next: Kind) => {
+    setKind(next);
+    setError(null);
+  };
+
   return (
     <div className="mt-3 border-t border-slate-100 pt-3">
+      {canSwitch && (
+        <div className="mb-2 flex gap-1 rounded-lg bg-slate-100 p-1">
+          {(
+            [
+              ['member', 'Мой пакет'],
+              ['full', 'Полный пакет'],
+            ] as Array<[Kind, string]>
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => switchKind(value)}
+              className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                kind === value ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -75,9 +106,7 @@ export function EvidenceActions({ pollId, kind }: Props) {
           type="button"
           className="btn-secondary !px-2.5 !py-1.5 text-[11px]"
           disabled={busy !== null}
-          onClick={() =>
-            void run('pdf', (pkg) => downloadPdf(docFor(pkg), `${baseName}.pdf`))
-          }
+          onClick={() => void run('pdf', (pkg) => downloadPdf(docFor(pkg), `${baseName}.pdf`))}
         >
           {busy === 'pdf' ? '…' : 'Скачать PDF'}
         </button>

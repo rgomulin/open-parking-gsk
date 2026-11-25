@@ -15,7 +15,7 @@ export function PollsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const canExport = user && ADMIN_PANEL_ROLES.includes(user.role);
+  const canExport = Boolean(user && ADMIN_PANEL_ROLES.includes(user.role));
 
   const vote = async (poll: Poll, questionId: string, optionId: string) => {
     setBusy(questionId);
@@ -135,8 +135,7 @@ export function PollsPage() {
               </div>
             ))}
             <MyVotingHistory pollId={poll.id} hasVoted={poll.hasVoted ?? false} />
-            <EvidenceActions pollId={poll.id} kind="member" />
-            {canExport && <EvidenceActions pollId={poll.id} kind="full" />}
+            <EvidenceActions pollId={poll.id} canSwitch={canExport} />
           </div>
         ))}
       </div>
