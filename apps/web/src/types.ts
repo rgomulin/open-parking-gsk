@@ -156,6 +156,7 @@ export interface SystemSettings {
   fixedPartKopecks: number;
   electricityT1Kopecks: number;
   electricityT2Kopecks: number;
+  requireMeterPhoto: boolean;
 }
 
 export interface ProxyDoc {

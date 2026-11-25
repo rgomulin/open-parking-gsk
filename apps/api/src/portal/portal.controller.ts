@@ -19,11 +19,6 @@ export class PortalController {
     return this.portal.spots(user.sub, user.role);
   }
 
-  @Get('meters')
-  meters(@CurrentUser() user: RequestUser) {
-    return this.portal.meters(user.sub, user.role);
-  }
-
   @Get('invoices')
   invoices(@CurrentUser() user: RequestUser) {
     return this.portal.invoices(user.sub, user.role);

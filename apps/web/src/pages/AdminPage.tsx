@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { NavLink } from 'react-router-dom';
 import { UserRole } from '@gsk/shared';
 import type { CreateUserDto, FeeCalcMode, VoteWeightMode } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
@@ -14,7 +15,7 @@ import {
   SuccessNote,
 } from '../components/ui';
 import { useApi } from '../hooks/useApi';
-import type { GskDoc, MeterSummary, Poll, ProxyDoc, RegistryUser, SystemSettings } from '../types';
+import type { GskDoc, Poll, ProxyDoc, RegistryUser, SystemSettings } from '../types';
 
 interface RoleDraft {
   role: RegistryUser['role'];
@@ -27,7 +28,6 @@ export function AdminPage() {
   const users = useApi<RegistryUser[]>('/users');
   const proxies = useApi<ProxyDoc[]>('/admin/proxies');
   const documents = useApi<GskDoc[]>('/admin/documents');
-  const meterSummary = useApi<MeterSummary[]>('/admin/meters-summary');
   const settings = useApi<SystemSettings>(isAdmin ? '/settings' : null);
   const polls = useApi<Poll[]>('/portal/polls');
 
@@ -133,6 +133,7 @@ export function AdminPage() {
           fixedPartKopecks: Number(settingsDraft.fixedPartKopecks),
           electricityT1Kopecks: Number(settingsDraft.electricityT1Kopecks),
           electricityT2Kopecks: Number(settingsDraft.electricityT2Kopecks),
+          requireMeterPhoto: settingsDraft.requireMeterPhoto,
         },
       });
       setSettingsSaved(true);
@@ -154,6 +155,22 @@ export function AdminPage() {
               : 'Разделы правления ГСК'
         }
       />
+
+      <nav className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
+        <NavLink
+          to="/admin"
+          end
+          className="shrink-0 rounded-xl bg-brand-600 px-3 py-2 text-sm font-semibold text-white"
+        >
+          Обзор
+        </NavLink>
+        <NavLink
+          to="/admin/meters"
+          className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
+        >
+          Показания счётчиков
+        </NavLink>
+      </nav>
 
       {!isAdmin && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -242,6 +259,20 @@ export function AdminPage() {
                   {formatMoney(settingsDraft.electricityT2Kopecks)} за кВт·ч
                 </p>
               </div>
+              <label className="flex items-center gap-2 sm:col-span-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={settingsDraft.requireMeterPhoto}
+                  onChange={(event) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      requireMeterPhoto: event.target.checked,
+                    })
+                  }
+                  className="h-4 w-4 accent-brand-600"
+                />
+                Требовать фото при передаче показаний
+              </label>
               <div className="sm:col-span-2">
                 <button type="button" className="btn" onClick={() => void saveSettings()}>
                   Сохранить настройки
@@ -556,32 +587,16 @@ export function AdminPage() {
       </div>
 
       <section className="card mt-5">
-        <h2 className="mb-3 text-lg font-bold">Сводка показаний счётчиков</h2>
-        {meterSummary.loading && <Loading />}
-        {meterSummary.error && <ErrorBox message={meterSummary.error} onRetry={meterSummary.reload} />}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase text-slate-500">
-              <tr>
-                <th className="py-2 pr-3">Место</th>
-                <th className="py-2 pr-3">Владелец</th>
-                <th className="py-2 pr-3">Счётчик</th>
-                <th className="py-2 pr-3">Период</th>
-                <th className="py-2">Показание</th>
-              </tr>
-            </thead>
-            <tbody>
-              {meterSummary.data?.map((meter) => (
-                <tr key={meter.id} className="border-t border-slate-100">
-                  <td className="py-2 pr-3">{meter.spot.number}</td>
-                  <td className="py-2 pr-3">{meter.spot.owner.fullName}</td>
-                  <td className="py-2 pr-3">{meter.serialNumber}</td>
-                  <td className="py-2 pr-3">{meter.readings[0]?.period ?? '—'}</td>
-                  <td className="py-2">{meter.readings[0]?.valueT1 ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold">Показания счётчиков</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Ведомость за месяц, фильтры «сдали / не сдали», фото и выгрузка в Excel.
+            </p>
+          </div>
+          <NavLink to="/admin/meters" className="btn-secondary !px-3 !py-2 text-xs">
+            Открыть ведомость
+          </NavLink>
         </div>
       </section>
     </div>

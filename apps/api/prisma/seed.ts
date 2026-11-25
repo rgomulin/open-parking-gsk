@@ -6,6 +6,16 @@ const prisma = new PrismaClient();
 const period = new Date().toISOString().slice(0, 7);
 const passwordHash = hashSync('Password123!', 10);
 
+/** Демо-история строится относительно текущего месяца, чтобы seed оставался воспроизводимым. */
+function periodMonthsAgo(months: number): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1))
+    .toISOString()
+    .slice(0, 7);
+}
+const previousPeriod = periodMonthsAgo(1);
+const twoMonthsAgo = periodMonthsAgo(2);
+
 const TARIFF_KOPECKS = 15_000; // 150 ₽ за 1 м² в месяц
 
 const demoUsers = [
@@ -82,6 +92,70 @@ const demoSpots = [
   { number: 'C-301', level: '-3', areaSqm: 15.5, ownerPhone: '+79160000002' },
 ];
 
+interface DemoMeter {
+  spot: string;
+  serial: string;
+  isTwoTariff: boolean;
+  readings: Array<{ period: string; t1: number; t2?: number | null }>;
+}
+
+/** Одно- и двухтарифные счётчики с историей; часть мест сдала текущий месяц, часть — нет. */
+const demoMeters: DemoMeter[] = [
+  {
+    spot: 'A-101',
+    serial: 'ЭМ-A101',
+    isTwoTariff: false,
+    readings: [
+      { period: twoMonthsAgo, t1: 990 },
+      { period: previousPeriod, t1: 1180.5 },
+    ],
+  },
+  {
+    spot: 'A-101',
+    serial: 'ЭМ-A101-2',
+    isTwoTariff: true,
+    readings: [
+      { period: twoMonthsAgo, t1: 430, t2: 210 },
+      { period: previousPeriod, t1: 512, t2: 268 },
+    ],
+  },
+  {
+    spot: 'A-102',
+    serial: 'ЭМ-A102',
+    isTwoTariff: true,
+    readings: [
+      { period: twoMonthsAgo, t1: 1980, t2: 870 },
+      { period: previousPeriod, t1: 2150, t2: 980 },
+    ],
+  },
+  {
+    spot: 'B-205',
+    serial: 'ЭМ-B205',
+    isTwoTariff: false,
+    readings: [
+      { period: twoMonthsAgo, t1: 720 },
+      { period: previousPeriod, t1: 860 },
+      { period, t1: 912 },
+    ],
+  },
+  {
+    spot: 'B-206',
+    serial: 'ЭМ-B206',
+    isTwoTariff: true,
+    readings: [
+      { period: twoMonthsAgo, t1: 2870, t2: 1310 },
+      { period: previousPeriod, t1: 3100, t2: 1450 },
+      { period, t1: 3185, t2: 1510 },
+    ],
+  },
+  {
+    spot: 'C-301',
+    serial: 'ЭМ-C301',
+    isTwoTariff: false,
+    readings: [{ period: previousPeriod, t1: 1740 }],
+  },
+];
+
 async function main(): Promise<void> {
   console.log('🌱 Seed: начало');
 
@@ -154,19 +228,6 @@ async function main(): Promise<void> {
       update: { level: spot.level, areaSqm: spot.areaSqm, ownerId },
     });
 
-    const meterSerial = `ЭМ-${spot.number.replace('-', '')}`;
-    let meter = await prisma.meter.findFirst({ where: { serialNumber: meterSerial } });
-    if (!meter) {
-      meter = await prisma.meter.create({
-        data: { spotId: saved.id, serialNumber: meterSerial, isTwoTariff: false },
-      });
-    }
-    await prisma.meterReading.upsert({
-      where: { meterId_period: { meterId: meter.id, period } },
-      create: { meterId: meter.id, period, valueT1: 1250.5 + spot.areaSqm },
-      update: {},
-    });
-
     const owner = await prisma.user.findUniqueOrThrow({ where: { id: ownerId } });
     const baseFeeKopecks = calcFeeKopecks(
       {
@@ -190,6 +251,47 @@ async function main(): Promise<void> {
     });
   }
   console.log(`   🅿️  машино-мест: ${demoSpots.length}`);
+
+  for (const data of demoMeters) {
+    const spot = await prisma.parkingSpot.findUniqueOrThrow({ where: { number: data.spot } });
+    let meter = await prisma.meter.findFirst({ where: { serialNumber: data.serial } });
+    if (!meter) {
+      meter = await prisma.meter.create({
+        data: {
+          spotId: spot.id,
+          serialNumber: data.serial,
+          isTwoTariff: data.isTwoTariff,
+        },
+      });
+    } else if (meter.spotId !== spot.id || meter.isTwoTariff !== data.isTwoTariff) {
+      meter = await prisma.meter.update({
+        where: { id: meter.id },
+        data: { spotId: spot.id, isTwoTariff: data.isTwoTariff },
+      });
+    }
+
+    // Повторный seed воспроизводим: убираем показания, не описанные в демо-наборе
+    // (например, текущий месяц от предыдущего запуска — чтобы оставались «не сдавшие»).
+    await prisma.meterReading.deleteMany({
+      where: {
+        meterId: meter.id,
+        period: { notIn: data.readings.map((reading) => reading.period) },
+      },
+    });
+    for (const reading of data.readings) {
+      await prisma.meterReading.upsert({
+        where: { meterId_period: { meterId: meter.id, period: reading.period } },
+        create: {
+          meterId: meter.id,
+          period: reading.period,
+          valueT1: reading.t1,
+          valueT2: reading.t2 ?? null,
+        },
+        update: { valueT1: reading.t1, valueT2: reading.t2 ?? null },
+      });
+    }
+  }
+  console.log(`   ⚡ счётчиков: ${demoMeters.length}`);
 
   for (const [index, phone] of [
     '+79160000004',

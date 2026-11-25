@@ -12,6 +12,7 @@ export const updateSettingsSchema = z.object({
   fixedPartKopecks: z.number().int().nonnegative().optional(),
   electricityT1Kopecks: z.number().int().nonnegative().optional(),
   electricityT2Kopecks: z.number().int().nonnegative().optional(),
+  requireMeterPhoto: z.boolean().optional(),
 });
 
 export type UpdateSettingsDto = z.infer<typeof updateSettingsSchema>;

@@ -10,6 +10,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { MeetingsPage } from './pages/MeetingsPage';
+import { MeterReportsPage } from './pages/MeterReportsPage';
 import { MetersPage } from './pages/MetersPage';
 import { PollsPage } from './pages/PollsPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -55,6 +56,14 @@ export function App() {
               element={
                 <RequireRole roles={BOARD_MEETING_ROLES}>
                   <MeetingsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/meters"
+              element={
+                <RequireRole roles={ADMIN_PANEL_ROLES}>
+                  <MeterReportsPage />
                 </RequireRole>
               }
             />

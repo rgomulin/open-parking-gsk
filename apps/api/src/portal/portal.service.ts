@@ -56,17 +56,6 @@ export class PortalService {
     });
   }
 
-  meters(userId: string, role: UserRole) {
-    return this.prisma.meter.findMany({
-      where: { spot: this.spotScope(userId, role) },
-      include: {
-        spot: { select: { number: true } },
-        readings: { orderBy: { period: 'desc' }, take: 6 },
-      },
-      orderBy: { serialNumber: 'asc' },
-    });
-  }
-
   /** Квитанции с QR по ГОСТ Р 56042-2014, назначение платежа зависит от isMember. */
   async invoices(userId: string, role: UserRole) {
     const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });

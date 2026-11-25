@@ -46,6 +46,16 @@ export const BOARD_MEETING_CONVENER_ROLES: UserRole[] = [
   UserRole.BOARD_MEMBER,
 ];
 
+/** Просмотр ведомости показаний счётчиков: правление, председатель и администратор. */
+export const METER_REPORT_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
+
+/** Ручной ввод и корректировка чужих показаний — только председатель и администратор. */
+export const METER_EDITOR_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.CHAIRMAN];
+
 /** Роли, которые могут готовить пакеты документов для выбранного пайщика. */
 export const EVIDENCE_ISSUER_ROLES: UserRole[] = [
   UserRole.ADMIN,

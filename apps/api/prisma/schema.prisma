@@ -43,6 +43,8 @@ model SystemSettings {
   fixedPartKopecks    Int            @default(0) // Для режима HYBRID
   electricityT1Kopecks Int           @default(0)
   electricityT2Kopecks Int           @default(0)
+  /** Фото при передаче показаний: по умолчанию необязательно. */
+  requireMeterPhoto   Boolean        @default(false)
   updatedAt           DateTime       @updatedAt
 }
 
@@ -78,6 +80,7 @@ model User {
   boardMeetingPartners   BoardMeetingParticipant[]
   boardMeetingResponses  BoardMeetingResponse[]
   boardMeetingDocuments  BoardMeetingDocument[]
+  manualMeterReadings    MeterReading[]          @relation("MeterReadingSubmitter")
 }
 
 model NotificationPreference {
@@ -130,16 +133,23 @@ model Meter {
 }
 
 model MeterReading {
-  id          String   @id @default(uuid())
-  meterId     String
-  meter       Meter    @relation(fields: [meterId], references: [id], onDelete: Cascade)
-  period      String   // Формат "YYYY-MM"
-  valueT1     Decimal  @db.Decimal(10, 2)
-  valueT2     Decimal? @db.Decimal(10, 2)
-  photoUrl    String?
-  submittedAt DateTime @default(now())
+  id            String    @id @default(uuid())
+  meterId       String
+  meter         Meter     @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  period        String    // Формат "YYYY-MM"
+  valueT1       Decimal   @db.Decimal(10, 2)
+  valueT2       Decimal?  @db.Decimal(10, 2)
+  /** Ключ объекта в локальном MinIO; наружу отдаётся подписанная ссылка. */
+  photoUrl      String?
+  submittedAt   DateTime  @default(now())
+  /** true — показание внесено председателем/админом за пайщика. */
+  isManual      Boolean   @default(false)
+  submittedById String?
+  submittedBy   User?     @relation("MeterReadingSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  note          String?
 
   @@unique([meterId, period])
+  @@index([submittedById])
 }
 
 // ==================== ВЗНОСЫ, ФОНДЫ И ДОКУМЕНТЫ ГСК ====================

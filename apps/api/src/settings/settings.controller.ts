@@ -11,6 +11,19 @@ export class SettingsController {
 
   private readonly where = { id: 1 };
 
+  /** Поднабор настроек для формы передачи показаний (доступен всем авторизованным). */
+  @Get('public')
+  getPublic() {
+    return this.prisma.systemSettings.findUnique({
+      where: this.where,
+      select: {
+        requireMeterPhoto: true,
+        electricityT1Kopecks: true,
+        electricityT2Kopecks: true,
+      },
+    });
+  }
+
   @Get()
   @Roles(UserRole.ADMIN)
   get() {

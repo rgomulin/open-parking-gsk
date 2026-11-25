@@ -84,6 +84,73 @@ export interface ApiError {
   message: string | string[];
 }
 
+// ==================== СЧЁТЧИКИ (СПРИНТ 2) ====================
+
+export interface MeterReadingView {
+  id: string;
+  period: string;
+  /** Decimal(10, 2) приходит из Prisma строкой, чтобы не терять точность. */
+  valueT1: string;
+  valueT2: string | null;
+  /** Ключ объекта в локальном MinIO (наружу отдаётся photoUrl). */
+  photoKey: string | null;
+  photoUrl: string | null;
+  submittedAt: string;
+  isManual: boolean;
+  submittedBy: string | null;
+  note: string | null;
+}
+
+export interface MyMeter {
+  id: string;
+  serialNumber: string;
+  isTwoTariff: boolean;
+  spot: { id: string; number: string };
+  readings: MeterReadingView[];
+  lastReading: MeterReadingView | null;
+  /** Показание за текущий календарный месяц, если уже сдано. */
+  currentReading: MeterReadingView | null;
+  /** Последнее показание до текущего месяца — основа для проверки и подсказки. */
+  previousReading: MeterReadingView | null;
+}
+
+export interface PublicMeterSettings {
+  requireMeterPhoto: boolean;
+  electricityT1Kopecks: number;
+  electricityT2Kopecks: number;
+}
+
+export type MeterReportStatus = 'ALL' | 'SUBMITTED' | 'MISSING';
+
+export interface MeterReportRow {
+  meterId: string;
+  spotNumber: string;
+  ownerName: string;
+  serialNumber: string;
+  isTwoTariff: boolean;
+  previous: { period: string | null; valueT1: string | null; valueT2: string | null };
+  current: {
+    readingId: string | null;
+    valueT1: string | null;
+    valueT2: string | null;
+    submittedAt: string | null;
+    photoKey: string | null;
+    photoUrl: string | null;
+    isManual: boolean;
+    note: string | null;
+  };
+  consumptionT1: string | null;
+  consumptionT2: string | null;
+  status: 'SUBMITTED' | 'MISSING';
+}
+
+export interface MeterReport {
+  period: string;
+  canEdit: boolean;
+  summary: { total: number; submitted: number; missing: number };
+  rows: MeterReportRow[];
+}
+
 export interface BallotPreview {
   spotId: string;
   ownerId: string;
