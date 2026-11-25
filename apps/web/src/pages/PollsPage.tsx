@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { ADMIN_PANEL_ROLES, type BallotPreview, type EvidencePackage } from '@gsk/shared';
+import {
+  ADMIN_PANEL_ROLES,
+  type BallotPreview,
+  type EvidencePackage,
+  type MemberEvidencePackage,
+} from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBox, formatDate, Loading, PageHeader, StatusBadge, SuccessNote } from '../components/ui';
@@ -65,16 +70,33 @@ export function PollsPage() {
     }
   };
 
+  const downloadJson = (filename: string, data: unknown) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const downloadEvidence = async (pollId: string) => {
     try {
-      const evidence = await api<EvidencePackage>(`/admin/polls/${pollId}/evidence`);
-      const blob = new Blob([JSON.stringify(evidence, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `evidence-${pollId}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadJson(
+        `evidence-${pollId}.json`,
+        await api<EvidencePackage>(`/admin/polls/${pollId}/evidence`),
+      );
+    } catch (err) {
+      setErrorText(errorMessage(err));
+    }
+  };
+
+  const downloadMyEvidence = async (pollId: string) => {
+    try {
+      downloadJson(
+        `my-evidence-${pollId}.json`,
+        await api<MemberEvidencePackage>(`/portal/polls/${pollId}/my-evidence`),
+      );
     } catch (err) {
       setErrorText(errorMessage(err));
     }
@@ -147,15 +169,24 @@ export function PollsPage() {
                 </button>
               </div>
             ))}
-            {canExport && (
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
-                className="btn-secondary mt-4 !px-3 !py-2 text-xs"
-                onClick={() => void downloadEvidence(poll.id)}
+                className="btn-secondary !px-3 !py-2 text-xs"
+                onClick={() => void downloadMyEvidence(poll.id)}
               >
-                Скачать пакет доказательств (JSON)
+                Мой пакет (JSON)
               </button>
-            )}
+              {canExport && (
+                <button
+                  type="button"
+                  className="btn-secondary !px-3 !py-2 text-xs"
+                  onClick={() => void downloadEvidence(poll.id)}
+                >
+                  Полный пакет доказательств (JSON)
+                </button>
+              )}
+            </div>
           </div>
         ))}
       </div>

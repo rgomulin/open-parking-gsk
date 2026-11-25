@@ -53,6 +53,53 @@ export interface BallotPreview {
 }
 
 /** Пакет доказательств для протокола общего собрания (338-ФЗ, ст. 19). */
+/** Обезличенный пакет для обычного пайщика: итоги + только его бюллетени. */
+export interface MemberEvidencePackage {
+  generatedAt: string;
+  disclaimer: string;
+  poll: {
+    id: string;
+    title: string;
+    voterScope: 'ALL_OWNERS' | 'MEMBERS_ONLY';
+    status: string;
+    startsAt: string;
+    endsAt: string;
+  };
+  questions: Array<{
+    id: string;
+    text: string;
+    options: Array<{
+      id: string;
+      text: string;
+      voteCount: number;
+      weight: number;
+    }>;
+  }>;
+  quorum: {
+    totalWeight: number;
+    votedWeight: number;
+    quorumPercent: number;
+    reached: boolean;
+  };
+  myBallots: Array<{
+    voteId: string;
+    votedAt: string;
+    questionText: string;
+    optionText: string;
+    spotNumber: string;
+    weight: number;
+    ballotHash: string;
+    ballotCanonical: string;
+    signature: string;
+    certificate: string;
+    signerName: string | null;
+    isVerified: boolean;
+    verificationMode: 'MOCK' | 'REAL';
+    verifiedAt: string;
+  }>;
+  protocolText: string;
+}
+
 export interface EvidencePackage {
   generatedAt: string;
   disclaimer: string;

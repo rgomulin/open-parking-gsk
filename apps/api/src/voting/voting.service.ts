@@ -12,6 +12,7 @@ import type {
   BallotQueryDto,
   CastVoteDto,
   EvidencePackage,
+  MemberEvidencePackage,
 } from '@gsk/shared';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -167,19 +168,7 @@ export class VotingService {
     });
     if (!poll) throw new NotFoundException('Голосование не найдено');
 
-    const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
-    const voteMode = settings?.voteWeightMode ?? 'BY_AREA';
-    const eligibleSpots = await this.prisma.parkingSpot.findMany({
-      where:
-        poll.voterScope === 'MEMBERS_ONLY'
-          ? { owner: { isMember: true } }
-          : {},
-      select: { areaSqm: true },
-    });
-    const totalWeight = eligibleSpots.reduce(
-      (sum, spot) => sum + calcVoteWeight(voteMode, spot.areaSqm.toNumber(), 1),
-      0,
-    );
+    const totalWeight = await this.eligibleTotalWeight(poll.voterScope);
     const votedWeight = poll.votes.reduce((sum, vote) => sum + vote.weightSnapshot.toNumber(), 0);
     const quorumPercent = Number(poll.quorumPercent);
     const reached = totalWeight > 0 ? (votedWeight / totalWeight) * 100 >= quorumPercent : false;
@@ -247,6 +236,119 @@ export class VotingService {
       })),
       protocolText: this.protocolText(poll.title, poll.voterScope, quorumPercent, votedWeight, totalWeight, ballots.length, reached),
     };
+  }
+
+  /**
+   * Пакет для обычного пайщика: обезличенные итоги + только его собственные бюллетени.
+   * Никаких чужих ФИО, СНИЛС, подписей, IP и User-Agent в ответ не попадает.
+   */
+  async memberEvidencePackage(pollId: string, userId: string): Promise<MemberEvidencePackage> {
+    const poll = await this.prisma.poll.findUnique({
+      where: { id: pollId },
+      include: {
+        questions: { orderBy: { order: 'asc' }, include: { options: true } },
+        votes: {
+          orderBy: { votedAt: 'asc' },
+          include: {
+            signature: true,
+            question: { select: { text: true } },
+            option: { select: { text: true } },
+            spot: { select: { number: true } },
+            owner: { select: { id: true } },
+            voter: { select: { id: true } },
+          },
+        },
+      },
+    });
+    if (!poll) throw new NotFoundException('Голосование не найдено');
+
+    const totalWeight = await this.eligibleTotalWeight(poll.voterScope);
+    const votedWeight = poll.votes.reduce((sum, vote) => sum + vote.weightSnapshot.toNumber(), 0);
+    const quorumPercent = Number(poll.quorumPercent);
+    const reached = totalWeight > 0 ? (votedWeight / totalWeight) * 100 >= quorumPercent : false;
+
+    const questions = poll.questions.map((question) => ({
+      id: question.id,
+      text: question.text,
+      options: question.options.map((option) => {
+        const votes = poll.votes.filter(
+          (vote) => vote.questionId === question.id && vote.optionId === option.id,
+        );
+        return {
+          id: option.id,
+          text: option.text,
+          voteCount: votes.length,
+          weight: votes.reduce((sum, vote) => sum + vote.weightSnapshot.toNumber(), 0),
+        };
+      }),
+    }));
+
+    const myVotes = poll.votes.filter(
+      (vote) => vote.voterId === userId || vote.ownerId === userId,
+    );
+    const myBallots = myVotes
+      .filter((vote) => vote.signature)
+      .map((vote) => {
+        const signature = vote.signature!;
+        return {
+          voteId: vote.id,
+          votedAt: vote.votedAt.toISOString(),
+          questionText: vote.question.text,
+          optionText: vote.option.text,
+          spotNumber: vote.spot.number,
+          weight: vote.weightSnapshot.toNumber(),
+          ballotHash: signature.ballotHash,
+          ballotCanonical: signature.ballotCanonical,
+          signature: signature.signature,
+          certificate: signature.certificate,
+          signerName: signature.signerName,
+          isVerified: signature.isVerified,
+          verificationMode: signature.verificationMode,
+          verifiedAt: signature.verifiedAt.toISOString(),
+        };
+      });
+
+    await this.audit(pollId, userId, VoteAuditAction.EVIDENCE_EXPORTED, {
+      detail: `Обезличенный пакет для пайщика: ${myBallots.length} собственных бюллетеней`,
+    });
+
+    const hasMock = myBallots.some((ballot) => ballot.verificationMode === 'MOCK');
+    return {
+      generatedAt: new Date().toISOString(),
+      disclaimer: hasMock
+        ? 'ДЕМО: ваша подпись проверена мок-верификатором и не имеет юридической силы.'
+        : 'Итоги голосования и ваш бюллетень. Полный пакет с подписями доступен правлению.',
+      poll: {
+        id: poll.id,
+        title: poll.title,
+        voterScope: poll.voterScope,
+        status: poll.status,
+        startsAt: poll.startsAt.toISOString(),
+        endsAt: poll.endsAt.toISOString(),
+      },
+      questions,
+      quorum: { totalWeight, votedWeight, quorumPercent, reached },
+      myBallots,
+      protocolText: this.protocolText(
+        poll.title,
+        poll.voterScope,
+        quorumPercent,
+        votedWeight,
+        totalWeight,
+        poll.votes.length,
+        reached,
+      ),
+    };
+  }
+
+  private async eligibleTotalWeight(scope: string): Promise<number> {
+    const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
+    const mode = (settings?.voteWeightMode as 'BY_AREA' | 'BY_SPOT') ?? 'BY_AREA';
+    const spots = await this.prisma.parkingSpot.findMany({
+      where: scope === 'MEMBERS_ONLY' ? { owner: { isMember: true } } : {},
+      select: { areaSqm: true },
+    });
+    return spots.reduce((sum, spot) => sum + calcVoteWeight(mode, spot.areaSqm.toNumber(), 1), 0);
   }
 
   private protocolText(

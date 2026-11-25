@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { ballotQuerySchema, castVoteSchema } from '@gsk/shared';
-import type { BallotPreview, BallotQueryDto, CastVoteDto } from '@gsk/shared';
+import type { BallotPreview, BallotQueryDto, CastVoteDto, MemberEvidencePackage } from '@gsk/shared';
 import { CurrentUser, RequestUser } from '../common/current-user.decorator';
 import { ZodPipe } from '../common/zod.pipe';
 import { VotingService } from './voting.service';
@@ -17,6 +17,15 @@ export class VotingController {
     @Query(new ZodPipe(ballotQuerySchema)) query: BallotQueryDto,
   ): Promise<BallotPreview> {
     return this.voting.getBallot(user.sub, user.isMember, pollId, query);
+  }
+
+  /** Пакет для пайщика: обезличенные итоги и только его бюллетени. */
+  @Get(':pollId/my-evidence')
+  myEvidence(
+    @CurrentUser() user: RequestUser,
+    @Param('pollId') pollId: string,
+  ): Promise<MemberEvidencePackage> {
+    return this.voting.memberEvidencePackage(pollId, user.sub);
   }
 
   /** Подписание и приём бюллетеня: подпись проверяется на бэкенде до записи голоса. */
