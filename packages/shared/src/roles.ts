@@ -64,11 +64,30 @@ export const METER_EDITOR_ROLES: UserRole[] = [
   UserRole.ACCOUNTANT,
 ];
 
-/** Финансы: платежи, начисления, реквизиты и тарифы. */
-export const FINANCE_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.ACCOUNTANT];
+/**
+ * Финансы: платежи, начисления, реквизиты и тарифы (Спринт 3).
+ * Председатель добавлен по ТЗ Спринта 3; системные технические настройки
+ * остаются только за ADMIN.
+ */
+export const FINANCE_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.ACCOUNTANT,
+];
+
+/** Роли, которые формируют начисления и управляют целевыми фондами. */
+export const BILLING_EDITOR_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.ACCOUNTANT,
+];
 
 /** Полное редактирование настроек ГСК (включая тарифы и реквизиты). */
-export const SETTINGS_EDITOR_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.ACCOUNTANT];
+export const SETTINGS_EDITOR_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.ACCOUNTANT,
+];
 
 /** Срок сдачи показаний могут менять администратор, председатель и бухгалтер. */
 export const DEADLINE_EDITOR_ROLES: UserRole[] = [

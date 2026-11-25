@@ -47,9 +47,83 @@ export function isQuorumReached(
   return (votedWeight / totalWeight) * 100 >= quorumPercent;
 }
 
-/** Назначение платежа по 338-ФЗ зависит от членства в ГСК. */
+/** Базовый текст назначения платежа по 338-ФЗ (без деталей периода и места). */
 export function invoicePurpose(isMember: boolean): string {
   return isMember ? 'Членский взнос' : 'Плата за содержание общего имущества';
+}
+
+/**
+ * Полное назначение платежа для квитанции. Для членов ГСК — членский взнос,
+ * для собственников без членства — плата за содержание общего имущества (338-ФЗ).
+ */
+export function buildInvoicePurpose(input: {
+  isMember: boolean;
+  period: string;
+  spotNumber: string;
+  ownerName: string;
+}): string {
+  const prefix = invoicePurpose(input.isMember);
+  return `${prefix} и оплата э/э за ${input.period}, место №${input.spotNumber}, ${input.ownerName}`;
+}
+
+export interface ElectricityInput {
+  /** Показания за текущий период (кВт·ч, Decimal(10,2) в БД). */
+  valueT1: number;
+  valueT2?: number | null;
+  /** Показания предыдущего периода. */
+  previousT1?: number | null;
+  previousT2?: number | null;
+  isTwoTariff: boolean;
+  tariffT1Kopecks: number;
+  tariffT2Kopecks: number;
+}
+
+export interface ElectricityResult {
+  consumptionT1: number;
+  consumptionT2: number;
+  kopecksT1: number;
+  kopecksT2: number;
+  totalKopecks: number;
+  /** Признак «Нет показаний» для интерфейса. */
+  hasReadings: boolean;
+}
+
+/**
+ * Электроэнергия = расход (текущие - предыдущие) × тариф. Отрицательный расход
+ * (например, после замены счётчика) не начисляется. Результат — целые копейки.
+ */
+export function calcElectricityKopecks(input: ElectricityInput): ElectricityResult {
+  const hasReadings =
+    input.previousT1 != null &&
+    (input.valueT1 > 0 || (input.isTwoTariff && (input.valueT2 ?? 0) > 0));
+  const consumptionT1 = hasReadings ? Math.max(0, input.valueT1 - (input.previousT1 ?? 0)) : 0;
+  const consumptionT2 =
+    hasReadings && input.isTwoTariff
+      ? Math.max(0, (input.valueT2 ?? 0) - (input.previousT2 ?? 0))
+      : 0;
+  const kopecksT1 = Math.round(consumptionT1 * input.tariffT1Kopecks);
+  const kopecksT2 = Math.round(consumptionT2 * input.tariffT2Kopecks);
+  return {
+    consumptionT1,
+    consumptionT2,
+    kopecksT1,
+    kopecksT2,
+    totalKopecks: kopecksT1 + kopecksT2,
+    hasReadings,
+  };
+}
+
+/** Ввод суммы в рублях (например, «1500.50») → целые копейки. */
+export function rublesToKopecks(value: string | number): number | null {
+  const text = typeof value === 'number' ? value.toFixed(2) : value.trim().replace(/\s/g, '').replace(',', '.');
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return null;
+  const [rubles, kopecks = ''] = text.split('.');
+  return Number(rubles) * 100 + Number(kopecks.padEnd(2, '0'));
+}
+
+/** Целые копейки → строка для поля ввода в рублях (например, «1500.50»). */
+export function kopecksToRubles(kopecks: number): string {
+  return (Math.round(kopecks) / 100).toFixed(2);
 }
 
 export interface BallotData {
@@ -79,29 +153,43 @@ export function buildBallotCanonical(ballot: BallotData): string {
   ].join('|');
 }
 
-/** Строка для QR-кода платежа по ГОСТ Р 56042-2014. */
-export function buildPaymentQR(
-  bank: {
-    name: string;
-    inn: string;
-    kpp?: string | null;
-    bankName: string;
-    bik: string;
-    corrAccount: string;
-    account: string;
-  },
-  payer: { fullName: string; purpose: string; amountKopecks: number },
-): string {
+export interface PaymentBankRequisites {
+  name: string;
+  inn: string;
+  kpp?: string | null;
+  bankName: string;
+  bik: string;
+  corrAccount: string;
+  account: string;
+}
+
+export interface PaymentPayer {
+  /** ФИО плательщика оставлено в API для совместимости; в строку ГОСТ не входит. */
+  fullName?: string;
+  purpose: string;
+  amountKopecks: number;
+}
+
+/** Разделитель полей и знак «=» недопустимы внутри значений строки ГОСТ. */
+function escapeQrValue(value: string | number): string {
+  return String(value).replace(/[|=]/g, ' ');
+}
+
+/**
+ * Строка для QR-кода платежа по ГОСТ Р 56042-2014.
+ * Sum указывается в копейках, ИНН получателя — в поле PayeeINN.
+ */
+export function buildPaymentQR(bank: PaymentBankRequisites, payer: PaymentPayer): string {
   const fields: Array<[string, string | number]> = [
     ['Name', bank.name],
     ['PersonalAcc', bank.account],
     ['BankName', bank.bankName],
     ['BIC', bank.bik],
     ['CorrespAcc', bank.corrAccount],
+    ['PayeeINN', bank.inn],
     ['Purpose', payer.purpose],
-    ['Sum', payer.amountKopecks],
+    ['Sum', Math.round(payer.amountKopecks)],
   ];
-  if (bank.inn) fields.push(['INN', bank.inn]);
   if (bank.kpp) fields.push(['KPP', bank.kpp]);
-  return `ST00012|${fields.map(([key, value]) => `${key}=${value}`).join('|')}`;
+  return `ST00012|${fields.map(([key, value]) => `${key}=${escapeQrValue(value)}`).join('|')}`;
 }

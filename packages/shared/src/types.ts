@@ -1,4 +1,5 @@
 import type { UserRole } from './roles';
+import type { BankPayment, StatementCandidate } from './bankStatement';
 
 export interface AuthUser {
   id: string;
@@ -294,4 +295,79 @@ export interface EvidencePackage {
     createdAt: string;
   }>;
   protocolText: string;
+}
+
+// ---------------------------------------------------------------------------
+// Спринт 3: начисления, квитанции ГОСТ Р 56042-2014 и целевые фонды
+// ---------------------------------------------------------------------------
+
+/** Банковские реквизиты ГСК для блока реквизитов рядом с QR-кодом. */
+export interface BankRequisites {
+  name: string;
+  inn: string;
+  kpp: string | null;
+  bankAccount: string;
+  bankName: string;
+  bik: string;
+  corrAccount: string;
+}
+
+export interface InvoiceConsumption {
+  consumptionT1: number;
+  consumptionT2: number;
+  hasReadings: boolean;
+}
+
+/** Квитанция пайщика с детализацией и готовой строкой ГОСТ-QR. */
+export interface PortalInvoiceView {
+  id: string;
+  period: string;
+  spotNumber: string;
+  ownerName: string;
+  baseFeeKopecks: number;
+  targetFeeKopecks: number;
+  electricityKopecks: number;
+  totalKopecks: number;
+  purposeText: string;
+  status: 'UNPAID' | 'VERIFYING' | 'PAID' | 'OVERDUE';
+  paidAt: string | null;
+  qrString: string | null;
+  requisites: BankRequisites | null;
+  consumption: InvoiceConsumption;
+}
+
+export interface InvoiceGenerationResult {
+  period: string;
+  created: number;
+  updated: number;
+  skipped: number;
+  spotsWithoutReadings: number;
+  rows: AdminInvoiceRow[];
+}
+
+export interface StatementPreview {
+  payments: BankPayment[];
+  matches: Array<{
+    payment: BankPayment;
+    candidates: StatementCandidate[];
+  }>;
+  appliedExternalIds: string[];
+}
+
+export interface StatementApplyResult {
+  applied: number;
+  skipped: number;
+}
+
+export interface TargetFundView {
+  id: string;
+  title: string;
+  description: string | null;
+  goalKopecks: number;
+  raisedKopecks: number;
+  progressPercent: number;
+  isActive: boolean;
+  createdAt: string;
+  /** Реквизиты ГСК для QR целевого взноса. */
+  requisites: BankRequisites | null;
 }

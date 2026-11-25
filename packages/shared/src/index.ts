@@ -6,5 +6,7 @@ export * from './schemas/portal';
 export * from './schemas/meters';
 export * from './schemas/voting';
 export * from './schemas/boardMeeting';
+export * from './schemas/billing';
 export * from './calculations';
+export * from './bankStatement';
 export * from './types';
