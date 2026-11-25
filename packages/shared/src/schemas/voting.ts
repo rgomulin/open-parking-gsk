@@ -1,0 +1,25 @@
+import { z } from 'zod';
+
+export const ballotQuerySchema = z.object({
+  spotId: z.string().uuid('Укажите машино-место'),
+  questionId: z.string().uuid(),
+  optionId: z.string().uuid(),
+});
+
+export const castVoteSchema = z.object({
+  spotId: z.string().uuid(),
+  questionId: z.string().uuid(),
+  optionId: z.string().uuid(),
+  /** SHA-256 канонического бюллетеня, полученного от сервера. */
+  ballotHash: z.string().regex(/^[a-f0-9]{64}$/, 'Некорректный хеш бюллетеня'),
+  /** Base64 подписи (в демо — mock-CMS). */
+  signature: z.string().min(1, 'Отсутствует подпись'),
+  /** Base64 сертификата или его отпечаток. */
+  certificate: z.string().min(1, 'Отсутствует сертификат'),
+  timestampToken: z.string().nullable().optional(),
+  signerSnils: z.string().nullable().optional(),
+  signerName: z.string().nullable().optional(),
+});
+
+export type BallotQueryDto = z.infer<typeof ballotQuerySchema>;
+export type CastVoteDto = z.infer<typeof castVoteSchema>;

@@ -43,3 +43,67 @@ export interface ApiError {
   statusCode: number;
   message: string | string[];
 }
+
+export interface BallotPreview {
+  spotId: string;
+  ownerId: string;
+  weight: number;
+  canonical: string;
+  hash: string;
+}
+
+/** Пакет доказательств для протокола общего собрания (338-ФЗ, ст. 19). */
+export interface EvidencePackage {
+  generatedAt: string;
+  disclaimer: string;
+  poll: {
+    id: string;
+    title: string;
+    voterScope: 'ALL_OWNERS' | 'MEMBERS_ONLY';
+    quorumPercent: number;
+    status: string;
+    startsAt: string;
+    endsAt: string;
+  };
+  questions: Array<{
+    id: string;
+    text: string;
+    options: Array<{ id: string; text: string }>;
+  }>;
+  quorum: {
+    totalWeight: number;
+    votedWeight: number;
+    quorumPercent: number;
+    reached: boolean;
+  };
+  ballots: Array<{
+    voteId: string;
+    votedAt: string;
+    questionText: string;
+    optionText: string;
+    spotNumber: string;
+    ownerName: string;
+    voterName: string;
+    weight: number;
+    ballotHash: string;
+    ballotCanonical: string;
+    signature: string;
+    certificate: string;
+    timestampToken: string | null;
+    signerName: string | null;
+    signerSnils: string | null;
+    method: string;
+    verificationMode: 'MOCK' | 'REAL';
+    isVerified: boolean;
+    verifiedAt: string;
+  }>;
+  audit: Array<{
+    id: string;
+    action: string;
+    detail: string | null;
+    ballotHash: string | null;
+    ipAddress: string | null;
+    createdAt: string;
+  }>;
+  protocolText: string;
+}

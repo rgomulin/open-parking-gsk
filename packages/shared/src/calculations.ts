@@ -52,6 +52,33 @@ export function invoicePurpose(isMember: boolean): string {
   return isMember ? 'Членский взнос' : 'Плата за содержание общего имущества';
 }
 
+export interface BallotData {
+  pollId: string;
+  questionId: string;
+  optionId: string;
+  spotId: string;
+  ownerId: string;
+  voterId: string;
+  weight: number;
+}
+
+/**
+ * Каноническое представление бюллетеня. Подписывается именно эта строка:
+ * любые изменения вопроса, варианта, веса или участника меняют хеш.
+ */
+export function buildBallotCanonical(ballot: BallotData): string {
+  return [
+    'GSK-BALLOT-v1',
+    ballot.pollId,
+    ballot.questionId,
+    ballot.optionId,
+    ballot.spotId,
+    ballot.ownerId,
+    ballot.voterId,
+    Number(ballot.weight).toFixed(2),
+  ].join('|');
+}
+
 /** Строка для QR-кода платежа по ГОСТ Р 56042-2014. */
 export function buildPaymentQR(
   bank: {

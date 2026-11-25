@@ -11,6 +11,7 @@ import { PortalModule } from './portal/portal.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SettingsModule } from './settings/settings.module';
 import { UsersModule } from './users/users.module';
+import { VotingModule } from './voting/voting.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { UsersModule } from './users/users.module';
     SettingsModule,
     PortalModule,
     AdminModule,
+    VotingModule,
   ],
   controllers: [HealthController],
   providers: [

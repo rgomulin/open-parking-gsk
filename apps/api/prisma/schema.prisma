@@ -71,6 +71,7 @@ model User {
   notifications          Notification[]
   notifPrefs             NotificationPreference?
   maintenanceLogs        MaintenanceLog[]
+  voteAuditLogs          VoteAuditLog[]
 }
 
 model NotificationPreference {
@@ -215,6 +216,7 @@ model Poll {
   endsAt        DateTime
   questions     PollQuestion[]
   votes         Vote[]
+  auditLogs     VoteAuditLog[]
   createdAt     DateTime       @default(now())
 }
 
@@ -236,6 +238,23 @@ model PollOption {
   votes      Vote[]
 }
 
+enum SignatureMethod {
+  SIMPLE_ESIA
+  ENHANCED_QUALIFIED
+}
+
+enum SignatureVerificationMode {
+  MOCK
+  REAL
+}
+
+enum VoteAuditAction {
+  VOTE_CAST
+  VOTE_REJECTED
+  SIGNATURE_REJECTED
+  EVIDENCE_EXPORTED
+}
+
 model Vote {
   id             String       @id @default(uuid())
   pollId         String
@@ -255,7 +274,45 @@ model Vote {
   ipAddress      String?
   votedAt        DateTime     @default(now())
 
+  signature      VoteSignature?
+
   @@unique([questionId, spotId])
+}
+
+/** Криптографические доказательства воли пайщика (63-ФЗ) и способ их проверки. */
+model VoteSignature {
+  id                String                     @id @default(uuid())
+  voteId            String                     @unique
+  vote              Vote                       @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  ballotCanonical   String                     @db.Text
+  ballotHash        String
+  signature         String                     @db.Text
+  certificate       String                     @db.Text
+  timestampToken    String?                    @db.Text
+  signerName        String?
+  signerSnils       String?
+  method            SignatureMethod            @default(ENHANCED_QUALIFIED)
+  verificationMode  SignatureVerificationMode  @default(MOCK)
+  isVerified        Boolean                    @default(false)
+  verifiedAt        DateTime                   @default(now())
+  createdAt         DateTime                   @default(now())
+}
+
+/** Неизменяемый аудит голосования: отказы, дубли, выгрузка доказательств. */
+model VoteAuditLog {
+  id          String          @id @default(uuid())
+  pollId      String
+  poll        Poll            @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action      VoteAuditAction
+  detail      String?
+  ballotHash  String?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime        @default(now())
+
+  @@index([pollId, createdAt])
 }
 
 // ==================== ЗАЯВКИ, ОБЪЯВЛЕНИЯ И УВЕДОМЛЕНИЯ ====================
