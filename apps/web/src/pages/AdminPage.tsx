@@ -1,0 +1,336 @@
+import { useEffect, useState } from 'react';
+import { UserRole } from '@gsk/shared';
+import type { FeeCalcMode, VoteWeightMode } from '@gsk/shared';
+import { api, errorMessage } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
+import {
+  ErrorBox,
+  formatDate,
+  formatMoney,
+  Loading,
+  PageHeader,
+  RolePill,
+  SuccessNote,
+} from '../components/ui';
+import { useApi } from '../hooks/useApi';
+import type { GskDoc, MeterSummary, ProxyDoc, RegistryUser, SystemSettings } from '../types';
+
+interface RoleDraft {
+  role: RegistryUser['role'];
+  isMember: boolean;
+}
+
+export function AdminPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === UserRole.ADMIN;
+  const users = useApi<RegistryUser[]>('/users');
+  const proxies = useApi<ProxyDoc[]>('/admin/proxies');
+  const documents = useApi<GskDoc[]>('/admin/documents');
+  const meterSummary = useApi<MeterSummary[]>('/admin/meters-summary');
+  const settings = useApi<SystemSettings>(isAdmin ? '/settings' : null);
+
+  const [drafts, setDrafts] = useState<Record<string, RoleDraft>>({});
+  const [roleError, setRoleError] = useState<string | null>(null);
+  const [roleSaved, setRoleSaved] = useState<string | null>(null);
+  const [settingsDraft, setSettingsDraft] = useState<SystemSettings | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+
+  useEffect(() => {
+    if (!users.data) return;
+    setDrafts(
+      Object.fromEntries(
+        users.data.map((item) => [item.id, { role: item.role, isMember: item.isMember }]),
+      ),
+    );
+  }, [users.data]);
+
+  useEffect(() => {
+    if (settings.data) setSettingsDraft(settings.data);
+  }, [settings.data]);
+
+  const saveRole = async (id: string) => {
+    const draft = drafts[id];
+    if (!draft) return;
+    setRoleError(null);
+    setRoleSaved(null);
+    try {
+      await api(`/users/${id}/role`, { method: 'PATCH', body: draft });
+      setRoleSaved(id);
+      users.reload();
+    } catch (err) {
+      setRoleError(errorMessage(err));
+    }
+  };
+
+  const saveSettings = async () => {
+    if (!settingsDraft) return;
+    setSettingsError(null);
+    setSettingsSaved(false);
+    try {
+      await api('/settings', {
+        method: 'PATCH',
+        body: {
+          feeCalcMode: settingsDraft.feeCalcMode,
+          voteWeightMode: settingsDraft.voteWeightMode,
+          baseTariffKopecks: Number(settingsDraft.baseTariffKopecks),
+          fixedPartKopecks: Number(settingsDraft.fixedPartKopecks),
+          electricityT1Kopecks: Number(settingsDraft.electricityT1Kopecks),
+          electricityT2Kopecks: Number(settingsDraft.electricityT2Kopecks),
+        },
+      });
+      setSettingsSaved(true);
+      settings.reload();
+    } catch (err) {
+      setSettingsError(errorMessage(err));
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Панель управления"
+        subtitle={isAdmin ? 'Настройки ГСК, финансы и роли' : 'Разделы правления ГСК'}
+      />
+
+      {!isAdmin && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          Правление может работать с заявками, доверенностями, документами и реестром счётчиков.
+          Изменение настроек, тарифов, реквизитов, финансов и ролей доступно только администратору.
+        </div>
+      )}
+
+      {isAdmin && (
+        <section className="card mb-5">
+          <h2 className="mb-1 text-lg font-bold">Настройки ГСК</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            {settings.data?.gskName ?? 'Загрузка…'} · все суммы хранятся в копейках
+          </p>
+          {settings.loading && <Loading />}
+          {settings.error && <ErrorBox message={settings.error} onRetry={settings.reload} />}
+          {settingsDraft && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="fee-mode">Расчёт взносов</label>
+                <select
+                  id="fee-mode"
+                  className="input"
+                  value={settingsDraft.feeCalcMode}
+                  onChange={(e) =>
+                    setSettingsDraft({ ...settingsDraft, feeCalcMode: e.target.value as FeeCalcMode })
+                  }
+                >
+                  <option value="PER_SQM">По площади (PER_SQM)</option>
+                  <option value="FIXED_PER_SPOT">Фикс за место</option>
+                  <option value="HYBRID">Гибрид</option>
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="vote-mode">Вес голосов</label>
+                <select
+                  id="vote-mode"
+                  className="input"
+                  value={settingsDraft.voteWeightMode}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      voteWeightMode: e.target.value as VoteWeightMode,
+                    })
+                  }
+                >
+                  <option value="BY_AREA">По площади (BY_AREA)</option>
+                  <option value="BY_SPOT">По количеству мест</option>
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="tariff">Тариф за 1 м², ₽</label>
+                <input
+                  id="tariff"
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={settingsDraft.baseTariffKopecks / 100}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      baseTariffKopecks: Math.round(Number(e.target.value) * 100),
+                    })
+                  }
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="fixed-part">Фиксированная часть, ₽</label>
+                <input
+                  id="fixed-part"
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={settingsDraft.fixedPartKopecks / 100}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      fixedPartKopecks: Math.round(Number(e.target.value) * 100),
+                    })
+                  }
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <p className="text-xs text-slate-500">
+                  Электроэнергия: Т1 {formatMoney(settingsDraft.electricityT1Kopecks)} · Т2{' '}
+                  {formatMoney(settingsDraft.electricityT2Kopecks)} за кВт·ч
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <button type="button" className="btn" onClick={() => void saveSettings()}>
+                  Сохранить настройки
+                </button>
+              </div>
+              {settingsSaved && <div className="sm:col-span-2"><SuccessNote>Настройки сохранены</SuccessNote></div>}
+              {settingsError && <div className="sm:col-span-2"><ErrorBox message={settingsError} /></div>}
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="card mb-5">
+        <h2 className="mb-1 text-lg font-bold">Реестр пайщиков</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          {isAdmin ? 'Назначение ролей' : 'Просмотр реестра (изменение ролей — только администратор)'}
+        </p>
+        {users.loading && <Loading />}
+        {users.error && <ErrorBox message={users.error} onRetry={users.reload} />}
+        <div className="space-y-2">
+          {users.data?.map((item) => {
+            const draft = drafts[item.id];
+            const invalid = draft?.role === UserRole.BOARD_MEMBER && !draft.isMember;
+            return (
+              <div key={item.id} className="rounded-xl border border-slate-200 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-slate-900">{item.fullName}</p>
+                    <p className="text-xs text-slate-500">
+                      {item.phone ?? '—'} · {item.email ?? '—'} · мест: {item._count.spots}
+                    </p>
+                  </div>
+                  <RolePill role={item.role} />
+                </div>
+                {isAdmin && draft && (
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    <div className="min-w-40 flex-1">
+                      <label className="label">Роль</label>
+                      <select
+                        className="input"
+                        value={draft.role}
+                        onChange={(e) =>
+                          setDrafts({
+                            ...drafts,
+                            [item.id]: { ...draft, role: e.target.value as RegistryUser['role'] },
+                          })
+                        }
+                      >
+                        {Object.values(UserRole).map((role) => (
+                          <option key={role} value={role}>
+                            {role}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <label className="flex items-center gap-2 pb-2.5 text-sm text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={draft.isMember}
+                        onChange={(e) =>
+                          setDrafts({
+                            ...drafts,
+                            [item.id]: { ...draft, isMember: e.target.checked },
+                          })
+                        }
+                        className="h-4 w-4 accent-brand-600"
+                      />
+                      Член ГСК
+                    </label>
+                    <button
+                      type="button"
+                      className="btn !px-3 !py-2 text-xs"
+                      disabled={invalid}
+                      onClick={() => void saveRole(item.id)}
+                    >
+                      Сохранить
+                    </button>
+                  </div>
+                )}
+                {invalid && (
+                  <p className="mt-2 text-xs text-rose-600">
+                    338-ФЗ: членом правления можно назначить только члена ГСК.
+                  </p>
+                )}
+                {roleSaved === item.id && <div className="mt-2"><SuccessNote>Роль обновлена</SuccessNote></div>}
+              </div>
+            );
+          })}
+        </div>
+        {roleError && <div className="mt-3"><ErrorBox message={roleError} /></div>}
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="card">
+          <h2 className="mb-3 text-lg font-bold">Доверенности</h2>
+          {proxies.loading && <Loading />}
+          {proxies.error && <ErrorBox message={proxies.error} onRetry={proxies.reload} />}
+          {proxies.data?.length === 0 && <p className="text-sm text-slate-500">Доверенностей нет.</p>}
+          {proxies.data?.map((proxy) => (
+            <div key={proxy.id} className="border-t border-slate-100 py-2 text-sm first:border-0">
+              <p className="font-medium">{proxy.principal.fullName} → {proxy.agent.fullName}</p>
+              <p className="text-xs text-slate-500">
+                до {formatDate(proxy.validUntil)} · {proxy.isApproved ? 'одобрена' : 'на проверке'}
+              </p>
+            </div>
+          ))}
+        </section>
+
+        <section className="card">
+          <h2 className="mb-3 text-lg font-bold">Документы ГСК</h2>
+          {documents.loading && <Loading />}
+          {documents.error && <ErrorBox message={documents.error} onRetry={documents.reload} />}
+          {documents.data?.length === 0 && <p className="text-sm text-slate-500">Документов нет.</p>}
+          {documents.data?.map((doc) => (
+            <div key={doc.id} className="border-t border-slate-100 py-2 text-sm first:border-0">
+              <p className="font-medium">{doc.title}</p>
+              <p className="truncate text-xs text-slate-500">{doc.fileUrl}</p>
+            </div>
+          ))}
+        </section>
+      </div>
+
+      <section className="card mt-5">
+        <h2 className="mb-3 text-lg font-bold">Сводка показаний счётчиков</h2>
+        {meterSummary.loading && <Loading />}
+        {meterSummary.error && <ErrorBox message={meterSummary.error} onRetry={meterSummary.reload} />}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase text-slate-500">
+              <tr>
+                <th className="py-2 pr-3">Место</th>
+                <th className="py-2 pr-3">Владелец</th>
+                <th className="py-2 pr-3">Счётчик</th>
+                <th className="py-2 pr-3">Период</th>
+                <th className="py-2">Показание</th>
+              </tr>
+            </thead>
+            <tbody>
+              {meterSummary.data?.map((meter) => (
+                <tr key={meter.id} className="border-t border-slate-100">
+                  <td className="py-2 pr-3">{meter.spot.number}</td>
+                  <td className="py-2 pr-3">{meter.spot.owner.fullName}</td>
+                  <td className="py-2 pr-3">{meter.serialNumber}</td>
+                  <td className="py-2 pr-3">{meter.readings[0]?.period ?? '—'}</td>
+                  <td className="py-2">{meter.readings[0]?.valueT1 ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

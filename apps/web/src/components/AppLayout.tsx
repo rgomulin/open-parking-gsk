@@ -1,0 +1,126 @@
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { ADMIN_PANEL_ROLES, type UserRole } from '@gsk/shared';
+import { useAuth } from '../auth/AuthContext';
+import { ConsentModal } from './ConsentModal';
+import { Icon } from './Icon';
+import { RolePill } from './ui';
+
+const tabs = [
+  { to: '/', label: 'Главная', icon: 'home', end: true },
+  { to: '/meters', label: 'Счётчики', icon: 'meter', end: false },
+  { to: '/invoices', label: 'Взносы', icon: 'invoice', end: false },
+  { to: '/polls', label: 'Голосования', icon: 'poll', end: false },
+  { to: '/tickets', label: 'Заявки', icon: 'ticket', end: false },
+  { to: '/ads', label: 'Объявления', icon: 'board', end: false },
+  { to: '/profile', label: 'Профиль', icon: 'profile', end: false },
+];
+
+export function AppLayout() {
+  const { user, ready, logout } = useAuth();
+  const location = useLocation();
+
+  if (!ready) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
+        Загрузка…
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user.pdnConsentAt) return <ConsentModal />;
+
+  const inAdmin = location.pathname.startsWith('/admin');
+  const canAdmin = ADMIN_PANEL_ROLES.includes(user.role as UserRole);
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-nav md:pb-8">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 font-bold text-white">
+            P
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold text-slate-900">ГСК Паркинг</p>
+            <p className="truncate text-xs text-slate-500">{user.fullName}</p>
+          </div>
+          <RolePill role={user.role} />
+          {canAdmin && (
+            <NavLink
+              to={inAdmin ? '/' : '/admin'}
+              className={`hidden items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold sm:inline-flex ${
+                inAdmin ? 'bg-slate-900 text-white' : 'bg-brand-50 text-brand-700'
+              }`}
+            >
+              <Icon name="shield" size={16} />
+              <span>{inAdmin ? 'В кабинет' : 'Панель управления'}</span>
+            </NavLink>
+          )}
+          <button
+            type="button"
+            title="Выйти"
+            aria-label="Выйти"
+            onClick={logout}
+            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"
+          >
+            <Icon name="logout" size={20} />
+          </button>
+        </div>
+
+        <nav className="hidden border-t border-slate-100 md:block">
+          <div className="mx-auto flex max-w-5xl gap-1 px-4">
+            {tabs.map((tab) => (
+              <TabLink key={tab.to} {...tab} />
+            ))}
+            {canAdmin && <TabLink to="/admin" label="Управление" icon="shield" end={false} />}
+          </div>
+        </nav>
+      </header>
+
+      <main className="mx-auto max-w-5xl px-4 pt-5">
+        <Outlet />
+      </main>
+
+      <nav className="no-scrollbar fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-slate-200 bg-white px-2 pt-1 md:hidden">
+        {tabs.map((tab) => (
+          <TabLink key={tab.to} {...tab} mobile />
+        ))}
+        {canAdmin && <TabLink to="/admin" label="Управление" icon="shield" end={false} mobile />}
+      </nav>
+    </div>
+  );
+}
+
+function TabLink({
+  to,
+  label,
+  icon,
+  end,
+  mobile = false,
+}: {
+  to: string;
+  label: string;
+  icon: string;
+  end: boolean;
+  mobile?: boolean;
+}) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        mobile
+          ? `flex min-w-[68px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-2 text-[10px] font-medium ${
+              isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-500'
+            }`
+          : `border-b-2 px-3 py-3 text-sm font-medium ${
+              isActive
+                ? 'border-brand-600 text-brand-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`
+      }
+    >
+      <Icon name={icon} size={mobile ? 20 : 16} />
+      <span>{label}</span>
+    </NavLink>
+  );
+}

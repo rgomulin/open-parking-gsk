@@ -1,0 +1,38 @@
+{
+  "name": "@gsk/api",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@gsk/shared": "workspace:*",
+    "@nestjs/common": "11.1.6",
+    "@nestjs/config": "4.0.4",
+    "@nestjs/core": "11.1.6",
+    "@nestjs/jwt": "11.0.0",
+    "@nestjs/platform-express": "11.1.6",
+    "@prisma/client": "6.16.2",
+    "bcryptjs": "3.0.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "11.0.24",
+    "@types/express": "5.0.3",
+    "@types/node": "22.15.30",
+    "prisma": "6.16.2",
+    "tsx": "4.23.15",
+    "typescript": "5.7.3"
+  }
+}

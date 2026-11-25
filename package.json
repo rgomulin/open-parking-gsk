@@ -1,0 +1,27 @@
+{
+  "name": "gsk-parking",
+  "private": true,
+  "packageManager": "pnpm@10.17.0",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "pnpm --filter @gsk/api prisma:generate",
+    "db:migrate": "pnpm --filter @gsk/api prisma:migrate",
+    "db:seed": "pnpm --filter @gsk/api db:seed"
+  },
+  "devDependencies": {
+    "turbo": "2.5.8",
+    "typescript": "5.7.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@nestjs/core",
+      "@prisma/client",
+      "@prisma/engines",
+      "esbuild",
+      "prisma",
+      "sharp"
+    ]
+  }
+}

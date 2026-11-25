@@ -1,0 +1,43 @@
+import type { SVGProps } from 'react';
+
+const paths: Record<string, string[]> = {
+  home: ['M3 10.5 12 3l9 7.5', 'M5.5 9.5V21h13V9.5', 'M10 21v-7h4v7'],
+  meter: ['M4 20a8 8 0 1 1 16 0', 'M12 20l5-7', 'M4 20h16'],
+  invoice: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9 8h6', 'M9 12h6', 'M9 16h3'],
+  poll: ['M4 20V10', 'M10 20V4', 'M16 20v-7', 'M22 20V8'],
+  ticket: ['M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 0 0-4V4H3z', 'M12 4v3', 'M12 11v2', 'M12 16v3'],
+  board: ['M4 4h16v16H4z', 'M4 9h16', 'M9 9v11'],
+  profile: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8', 'M4 21a8 8 0 0 1 16 0'],
+  bell: ['M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9', 'M10 21h4'],
+  shield: ['M12 3 5 6v6c0 4.5 3 8 7 9 4-1 7-4.5 7-9V6z', 'M9 12l2 2 4-4'],
+  plus: ['M12 5v14', 'M5 12h14'],
+  logout: ['M10 4H5v16h5', 'M14 8l4 4-4 4', 'M18 12H9'],
+  check: ['M5 12l4 4L19 6'],
+  close: ['M6 6l12 12', 'M18 6L6 18'],
+};
+
+interface IconProps extends SVGProps<SVGSVGElement> {
+  name: string;
+  size?: number;
+}
+
+export function Icon({ name, size = 20, ...rest }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...rest}
+    >
+      {(paths[name] ?? paths.board).map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}

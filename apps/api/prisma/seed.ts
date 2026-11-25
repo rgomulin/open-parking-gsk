@@ -1,0 +1,330 @@
+import { PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@prisma/client';
+import { hashSync } from 'bcryptjs';
+import { calcFeeKopecks, invoicePurpose } from '@gsk/shared';
+
+const prisma = new PrismaClient();
+const period = new Date().toISOString().slice(0, 7);
+const passwordHash = hashSync('Password123!', 10);
+
+const TARIFF_KOPECKS = 15_000; // 150 ₽ за 1 м² в месяц
+
+const demoUsers = [
+  {
+    phone: '+79160000001',
+    email: 'admin@gsk.local',
+    fullName: 'Иванов Иван Иванович (председатель)',
+    role: 'ADMIN' as const,
+    isMember: true,
+    egrnDetails: 'Выписка ЕГРН № 77/001/2024-123 от 12.01.2024',
+    consent: true,
+  },
+  {
+    phone: '+79160000002',
+    email: 'board@gsk.local',
+    fullName: 'Петров Пётр Петрович (правление)',
+    role: 'BOARD_MEMBER' as const,
+    isMember: true,
+    egrnDetails: 'Выписка ЕГРН № 77/001/2024-124 от 15.01.2024',
+    consent: false, // демонстрация согласия по 152-ФЗ при первом входе
+  },
+  {
+    phone: '+79160000003',
+    email: 'security@gsk.local',
+    fullName: 'Сидоров Сидор Сидорович (охрана)',
+    role: 'SECURITY' as const,
+    isMember: false,
+    egrnDetails: null,
+    consent: false,
+  },
+  {
+    phone: '+79160000004',
+    email: 'user1@gsk.local',
+    fullName: 'Кузнецова Анна Сергеевна',
+    role: 'USER' as const,
+    isMember: true,
+    egrnDetails: 'Выписка ЕГРН № 77/001/2024-201 от 02.02.2024',
+    consent: false,
+  },
+  {
+    phone: '+79160000005',
+    email: 'user2@gsk.local',
+    fullName: 'Смирнов Алексей Викторович',
+    role: 'USER' as const,
+    isMember: true,
+    egrnDetails: null, // собственность не зарегистрирована — статус члена ГСК по реестру
+    consent: false,
+  },
+  {
+    phone: '+79160000006',
+    email: 'user3@gsk.local',
+    fullName: 'Орлова Мария Дмитриевна',
+    role: 'USER' as const,
+    isMember: false,
+    egrnDetails: 'Выписка ЕГРН № 77/001/2024-305 от 20.03.2024',
+    consent: false,
+  },
+];
+
+const demoSpots = [
+  { number: 'A-101', level: '-1', areaSqm: 14.5, ownerPhone: '+79160000004' },
+  { number: 'A-102', level: '-1', areaSqm: 16.2, ownerPhone: '+79160000005' },
+  { number: 'B-205', level: '-2', areaSqm: 13.8, ownerPhone: '+79160000006' },
+  { number: 'B-206', level: '-2', areaSqm: 18.0, ownerPhone: '+79160000001' },
+  { number: 'C-301', level: '-3', areaSqm: 15.5, ownerPhone: '+79160000002' },
+];
+
+async function main(): Promise<void> {
+  console.log('🌱 Seed: начало');
+
+  const settings = await prisma.systemSettings.upsert({
+    where: { id: 1 },
+    create: {
+      id: 1,
+      gskName: 'ГСК «Подземный паркинг»',
+      inn: '7707083893',
+      kpp: '770701001',
+      bankAccount: '40703810600000000001',
+      bankName: 'ПАО «Сбербанк»',
+      bik: '044525225',
+      corrAccount: '30101810400000000225',
+      feeCalcMode: FeeCalcMode.PER_SQM,
+      voteWeightMode: VoteWeightMode.BY_AREA,
+      baseTariffKopecks: TARIFF_KOPECKS,
+      fixedPartKopecks: 0,
+      electricityT1Kopecks: 380,
+      electricityT2Kopecks: 210,
+    },
+    update: {},
+  });
+
+  const users = new Map<string, string>();
+  for (const data of demoUsers) {
+    const user = await prisma.user.upsert({
+      where: { phone: data.phone },
+      create: {
+        phone: data.phone,
+        email: data.email,
+        passwordHash,
+        fullName: data.fullName,
+        role: data.role as never,
+        isMember: data.isMember,
+        egrnDetails: data.egrnDetails,
+        pdnConsentAt: data.consent ? new Date() : null,
+      },
+      update: {
+        email: data.email,
+        passwordHash,
+        fullName: data.fullName,
+        role: data.role as never,
+        isMember: data.isMember,
+        egrnDetails: data.egrnDetails,
+        // Seed воспроизводим: согласие сбрасывается к демо-состоянию.
+        pdnConsentAt: data.consent ? new Date() : null,
+      },
+    });
+    users.set(data.phone, user.id);
+
+    await prisma.notificationPreference.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id },
+      update: {},
+    });
+  }
+  console.log(`   👤 пользователей: ${users.size}`);
+
+  for (const spot of demoSpots) {
+    const ownerId = users.get(spot.ownerPhone)!;
+    const saved = await prisma.parkingSpot.upsert({
+      where: { number: spot.number },
+      create: {
+        number: spot.number,
+        level: spot.level,
+        areaSqm: spot.areaSqm,
+        ownerId,
+      },
+      update: { level: spot.level, areaSqm: spot.areaSqm, ownerId },
+    });
+
+    const meterSerial = `ЭМ-${spot.number.replace('-', '')}`;
+    let meter = await prisma.meter.findFirst({ where: { serialNumber: meterSerial } });
+    if (!meter) {
+      meter = await prisma.meter.create({
+        data: { spotId: saved.id, serialNumber: meterSerial, isTwoTariff: false },
+      });
+    }
+    await prisma.meterReading.upsert({
+      where: { meterId_period: { meterId: meter.id, period } },
+      create: { meterId: meter.id, period, valueT1: 1250.5 + spot.areaSqm },
+      update: {},
+    });
+
+    const owner = await prisma.user.findUniqueOrThrow({ where: { id: ownerId } });
+    const baseFeeKopecks = calcFeeKopecks(
+      {
+        feeCalcMode: settings.feeCalcMode as FeeCalcMode,
+        baseTariffKopecks: settings.baseTariffKopecks,
+        fixedPartKopecks: settings.fixedPartKopecks,
+      },
+      spot.areaSqm,
+    );
+    await prisma.invoice.upsert({
+      where: { spotId_period: { spotId: saved.id, period } },
+      create: {
+        spotId: saved.id,
+        period,
+        baseFeeKopecks,
+        electricityKopecks: Math.round(settings.electricityT1Kopecks * 3),
+        totalKopecks: baseFeeKopecks + Math.round(settings.electricityT1Kopecks * 3),
+        purposeText: invoicePurpose(owner.isMember),
+      },
+      update: {},
+    });
+  }
+  console.log(`   🅿️  машино-мест: ${demoSpots.length}`);
+
+  for (const [index, phone] of [
+    '+79160000004',
+    '+79160000005',
+    '+79160000006',
+    '+79160000001',
+  ].entries()) {
+    const plate = `А${100 + index}ВС777`;
+    const existing = await prisma.vehicle.findFirst({ where: { plateNumber: plate } });
+    if (!existing) {
+      await prisma.vehicle.create({
+        data: { plateNumber: plate, model: 'Lada Granta', userId: users.get(phone)! },
+      });
+    }
+  }
+
+  const poll = await prisma.poll.findFirst({ where: { title: 'Утверждение сметы на текущий год' } });
+  if (!poll) {
+    await prisma.poll.create({
+      data: {
+        title: 'Утверждение сметы на текущий год',
+        description: 'Голосование всех собственников по общему имуществу (338-ФЗ).',
+        voterScope: VoterScope.ALL_OWNERS,
+        quorumPercent: 50.01,
+        status: 'ACTIVE',
+        startsAt: new Date(Date.now() - 2 * 864e5),
+        endsAt: new Date(Date.now() + 12 * 864e5),
+        questions: {
+          create: {
+            text: 'Утвердить смету расходов на содержание паркинга?',
+            order: 1,
+            options: { create: [{ text: 'За' }, { text: 'Против' }, { text: 'Воздержался' }] },
+          },
+        },
+      },
+    });
+  }
+
+  const membersPoll = await prisma.poll.findFirst({
+    where: { title: 'Выборы членов правления' },
+  });
+  if (!membersPoll) {
+    await prisma.poll.create({
+      data: {
+        title: 'Выборы членов правления',
+        description: 'Внутренний вопрос ГСК — голосуют только члены кооператива.',
+        voterScope: VoterScope.MEMBERS_ONLY,
+        quorumPercent: 50.01,
+        status: 'ACTIVE',
+        startsAt: new Date(Date.now() - 864e5),
+        endsAt: new Date(Date.now() + 7 * 864e5),
+        questions: {
+          create: {
+            text: 'Переизбрать правление в текущем составе?',
+            order: 1,
+            options: { create: [{ text: 'За' }, { text: 'Против' }] },
+          },
+        },
+      },
+    });
+  }
+
+  const ticketDescription = 'Не работает шлагбаум на въезде с улицы.';
+  const ticket = await prisma.ticket.findFirst({ where: { description: ticketDescription } });
+  if (!ticket) {
+    const spot = await prisma.parkingSpot.findUniqueOrThrow({ where: { number: 'A-101' } });
+    await prisma.ticket.create({
+      data: {
+        userId: spot.ownerId,
+        spotId: spot.id,
+        category: 'GATES',
+        description: ticketDescription,
+      },
+    });
+  }
+
+  for (const ad of [
+    {
+      title: 'Сдам машино-место A-101',
+      category: 'RENT_OUT',
+      description: 'Сдам место на -1 уровне, у лифта.',
+      priceText: '7 000 ₽/мес',
+      contactInfo: 'через личный кабинет',
+      ownerPhone: '+79160000004',
+    },
+    {
+      title: 'Куплю место на -2 уровне',
+      category: 'BUY',
+      description: 'Рассмотрю предложения по покупке машино-места.',
+      priceText: null,
+      contactInfo: 'через личный кабинет',
+      ownerPhone: '+79160000006',
+    },
+  ]) {
+    const exists = await prisma.classifiedAd.findFirst({ where: { title: ad.title } });
+    if (!exists) {
+      await prisma.classifiedAd.create({
+        data: {
+          userId: users.get(ad.ownerPhone)!,
+          title: ad.title,
+          category: ad.category,
+          description: ad.description,
+          priceText: ad.priceText,
+          contactInfo: ad.contactInfo,
+        },
+      });
+    }
+  }
+
+  const user1Id = users.get('+79160000004')!;
+  const notification = await prisma.notification.findFirst({
+    where: { userId: user1Id, type: 'INVOICE' },
+  });
+  if (!notification) {
+    await prisma.notification.create({
+      data: {
+        userId: user1Id,
+        type: 'INVOICE',
+        title: 'Новая квитанция',
+        body: `Квитанция за ${period} доступна в разделе «Взносы».`,
+        link: '/invoices',
+      },
+    });
+  }
+
+  const document = await prisma.gskDocument.findFirst({ where: { title: 'Устав ГСК' } });
+  if (!document) {
+    await prisma.gskDocument.create({
+      data: {
+        title: 'Устав ГСК',
+        category: 'CHARTER',
+        fileUrl: 's3://gsk-docs/charter.pdf',
+      },
+    });
+  }
+
+  console.log('✅ Seed завершён. Пароль для всех демо-пользователей: Password123!');
+}
+
+main()
+  .catch((error) => {
+    console.error('❌ Ошибка seed:', error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

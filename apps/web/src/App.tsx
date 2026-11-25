@@ -1,0 +1,66 @@
+import type { ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ADMIN_PANEL_ROLES, type UserRole } from '@gsk/shared';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import { AppLayout } from './components/AppLayout';
+import { ConsentModal } from './components/ConsentModal';
+import { AdsPage } from './pages/AdsPage';
+import { AdminPage } from './pages/AdminPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { InvoicesPage } from './pages/InvoicesPage';
+import { LoginPage } from './pages/LoginPage';
+import { MetersPage } from './pages/MetersPage';
+import { PollsPage } from './pages/PollsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { TicketsPage } from './pages/TicketsPage';
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { user, ready } = useAuth();
+  if (!ready) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
+        Проверяем сессию…
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  // Даже если компоненты успели отрисоваться из кэша, без согласия кабинет недоступен.
+  if (!user.pdnConsentAt) return <ConsentModal />;
+  return children;
+}
+
+function RequireRole({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
+  const { user } = useAuth();
+  if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
+  return children;
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+            <Route index element={<DashboardPage />} />
+            <Route path="meters" element={<MetersPage />} />
+            <Route path="invoices" element={<InvoicesPage />} />
+            <Route path="polls" element={<PollsPage />} />
+            <Route path="tickets" element={<TicketsPage />} />
+            <Route path="ads" element={<AdsPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route
+              path="admin"
+              element={
+                <RequireRole roles={ADMIN_PANEL_ROLES}>
+                  <AdminPage />
+                </RequireRole>
+              }
+            />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
