@@ -39,6 +39,37 @@ export interface PortalSummary {
   meters: number;
 }
 
+/** Пакет доказательств созыва и согласования заседания правления. */
+export interface BoardMeetingEvidencePackage {
+  generatedAt: string;
+  disclaimer: string;
+  meeting: {
+    id: string;
+    title: string;
+    agenda: string;
+    status: string;
+    createdAt: string;
+    createdBy: string;
+    proposedAt: string | null;
+    scheduledAt: string | null;
+    place: string | null;
+    agreedAt: string | null;
+    heldAt: string | null;
+  };
+  participants: Array<{
+    fullName: string;
+    role: string;
+    isMember: boolean;
+    response: {
+      type: 'CONFIRM' | 'PROPOSE_DATE';
+      proposedAt: string | null;
+      comment: string | null;
+      createdAt: string;
+    } | null;
+  }>;
+  protocolText: string;
+}
+
 export interface ApiError {
   statusCode: number;
   message: string | string[];

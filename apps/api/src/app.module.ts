@@ -7,6 +7,7 @@ import { ConsentGuard } from './auth/guards/consent.guard';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { HealthController } from './health.controller';
+import { MeetingsModule } from './meetings/meetings.module';
 import { PortalModule } from './portal/portal.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SettingsModule } from './settings/settings.module';
@@ -26,6 +27,7 @@ import { VotingModule } from './voting/voting.module';
     PortalModule,
     AdminModule,
     VotingModule,
+    MeetingsModule,
   ],
   controllers: [HealthController],
   providers: [

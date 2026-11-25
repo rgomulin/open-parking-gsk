@@ -1,3 +1,31 @@
+export interface BoardMeeting {
+  id: string;
+  title: string;
+  agenda: string;
+  status: 'SCHEDULING' | 'SCHEDULED' | 'HELD' | 'CANCELLED';
+  proposedAt: string | null;
+  scheduledAt: string | null;
+  place: string | null;
+  agreedAt: string | null;
+  heldAt: string | null;
+  createdAt: string;
+  createdById: string;
+  createdBy: { fullName: string };
+  participants: Array<{
+    userId: string;
+    user: { fullName: string; role: string };
+  }>;
+  responses: Array<{
+    id: string;
+    userId: string;
+    type: 'CONFIRM' | 'PROPOSE_DATE';
+    proposedAt: string | null;
+    comment: string | null;
+    createdAt: string;
+    user: { fullName: string };
+  }>;
+}
+
 export interface Spot {
   id: string;
   number: string;

@@ -4,5 +4,6 @@ export * from './schemas/user';
 export * from './schemas/settings';
 export * from './schemas/portal';
 export * from './schemas/voting';
+export * from './schemas/boardMeeting';
 export * from './calculations';
 export * from './types';

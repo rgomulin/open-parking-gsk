@@ -1,5 +1,5 @@
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ADMIN_PANEL_ROLES, type UserRole } from '@gsk/shared';
+import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, type UserRole } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
 import { ConsentModal } from './ConsentModal';
 import { Icon } from './Icon';
@@ -31,6 +31,14 @@ export function AppLayout() {
 
   const inAdmin = location.pathname.startsWith('/admin');
   const canAdmin = ADMIN_PANEL_ROLES.includes(user.role as UserRole);
+  const canMeetings = BOARD_MEETING_ROLES.includes(user.role as UserRole);
+  const visibleTabs = canMeetings
+    ? [
+        ...tabs.slice(0, 4),
+        { to: '/meetings', label: 'Заседания', icon: 'shield', end: false },
+        ...tabs.slice(4),
+      ]
+    : tabs;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-nav md:pb-8">
@@ -68,7 +76,7 @@ export function AppLayout() {
 
         <nav className="hidden border-t border-slate-100 md:block">
           <div className="mx-auto flex max-w-5xl gap-1 px-4">
-            {tabs.map((tab) => (
+            {visibleTabs.map((tab) => (
               <TabLink key={tab.to} {...tab} />
             ))}
             {canAdmin && <TabLink to="/admin" label="Управление" icon="shield" end={false} />}
@@ -81,7 +89,7 @@ export function AppLayout() {
       </main>
 
       <nav className="no-scrollbar fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-slate-200 bg-white px-2 pt-1 md:hidden">
-        {tabs.map((tab) => (
+        {visibleTabs.map((tab) => (
           <TabLink key={tab.to} {...tab} mobile />
         ))}
         {canAdmin && <TabLink to="/admin" label="Управление" icon="shield" end={false} mobile />}

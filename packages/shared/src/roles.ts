@@ -33,6 +33,19 @@ export const TICKET_MODERATOR_ROLES: UserRole[] = [
   UserRole.SECURITY,
 ];
 
+/** Роли, имеющие доступ к заседаниям правления. */
+export const BOARD_MEETING_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
+
+/** Роли, которые могут созывать заседание правления. */
+export const BOARD_MEETING_CONVENER_ROLES: UserRole[] = [
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
+
 /** Роли, которые могут готовить пакеты документов для выбранного пайщика. */
 export const EVIDENCE_ISSUER_ROLES: UserRole[] = [
   UserRole.ADMIN,

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { ADMIN_PANEL_ROLES, type UserRole } from '@gsk/shared';
+import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, type UserRole } from '@gsk/shared';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AppLayout } from './components/AppLayout';
 import { ConsentModal } from './components/ConsentModal';
@@ -9,6 +9,7 @@ import { AdminPage } from './pages/AdminPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
+import { MeetingsPage } from './pages/MeetingsPage';
 import { MetersPage } from './pages/MetersPage';
 import { PollsPage } from './pages/PollsPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -49,6 +50,14 @@ export function App() {
             <Route path="tickets" element={<TicketsPage />} />
             <Route path="ads" element={<AdsPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route
+              path="meetings"
+              element={
+                <RequireRole roles={BOARD_MEETING_ROLES}>
+                  <MeetingsPage />
+                </RequireRole>
+              }
+            />
             <Route
               path="admin"
               element={

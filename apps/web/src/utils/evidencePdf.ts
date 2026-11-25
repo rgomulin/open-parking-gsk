@@ -1,5 +1,9 @@
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
-import type { EvidencePackage, MemberEvidencePackage } from '@gsk/shared';
+import type {
+  BoardMeetingEvidencePackage,
+  EvidencePackage,
+  MemberEvidencePackage,
+} from '@gsk/shared';
 
 /** pdfmake с шрифтами грузится только при генерации PDF, не в стартовом бандле. */
 async function loadPdfMake() {
@@ -208,6 +212,47 @@ export function fullEvidencePdf(pkg: EvidencePackage): TDocumentDefinitions {
     pkg.disclaimer,
     body,
     'Личный кабинет ГСК — полный пакет (правление/администратор)',
+  );
+}
+
+export function boardMeetingEvidencePdf(pkg: BoardMeetingEvidencePackage): TDocumentDefinitions {
+  const rows = pkg.participants.map((participant) => [
+    participant.fullName,
+    participant.role,
+    participant.isMember ? 'член ГСК' : 'не член',
+    participant.response
+      ? participant.response.type === 'CONFIRM'
+        ? 'подтвердил'
+        : `предложил ${date(participant.response.proposedAt ?? pkg.generatedAt)}`
+      : 'нет ответа',
+  ]);
+  const body: Content[] = [
+    { text: 'Сведения о заседании', style: 'h2' },
+    table(
+      ['Поле', 'Значение'],
+      [
+        ['Тема', pkg.meeting.title],
+        ['Повестка', pkg.meeting.agenda],
+        ['Инициатор', pkg.meeting.createdBy],
+        ['Предложенная дата', pkg.meeting.proposedAt ? date(pkg.meeting.proposedAt) : '—'],
+        ['Согласованное время', pkg.meeting.scheduledAt ? date(pkg.meeting.scheduledAt) : '—'],
+        ['Место', pkg.meeting.place ?? '—'],
+        ['Статус', pkg.meeting.status],
+        ['Сформирован', date(pkg.generatedAt)],
+      ],
+    ),
+    { text: 'Участники и ответы', style: 'h2' },
+    table(['ФИО', 'Роль', 'Членство', 'Ответ'], rows),
+    { text: 'Проект протокола', style: 'h2' },
+    { text: pkg.protocolText, style: 'small' },
+  ];
+
+  return baseDoc(
+    'Пакет доказательств заседания правления',
+    `${pkg.meeting.title} · ${date(pkg.generatedAt)}`,
+    pkg.disclaimer,
+    body,
+    'Личный кабинет ГСК — заседание правления',
   );
 }
 
