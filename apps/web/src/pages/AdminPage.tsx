@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { UserRole } from '@gsk/shared';
-import type { CreateUserDto, FeeCalcMode, VoteWeightMode } from '@gsk/shared';
+import type {
+  AdminInvoiceSummary,
+  CreateUserDto,
+  FeeCalcMode,
+  PublicMeterSettings,
+  VoteWeightMode,
+} from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { EvidenceActions } from '../components/EvidenceActions';
@@ -25,11 +31,17 @@ interface RoleDraft {
 export function AdminPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === UserRole.ADMIN;
-  const users = useApi<RegistryUser[]>('/users');
-  const proxies = useApi<ProxyDoc[]>('/admin/proxies');
-  const documents = useApi<GskDoc[]>('/admin/documents');
-  const settings = useApi<SystemSettings>(isAdmin ? '/settings' : null);
-  const polls = useApi<Poll[]>('/portal/polls');
+  const isAccountant = user?.role === UserRole.ACCOUNTANT;
+  const isChairman = user?.role === UserRole.CHAIRMAN;
+  const canFullSettings = isAdmin || isAccountant; // тарифы, реквизиты, срок сдачи
+  const canViewRegistry = !isAccountant;
+  const users = useApi<RegistryUser[]>(canViewRegistry ? '/users' : null);
+  const proxies = useApi<ProxyDoc[]>(canViewRegistry ? '/admin/proxies' : null);
+  const documents = useApi<GskDoc[]>(canViewRegistry ? '/admin/documents' : null);
+  const settings = useApi<SystemSettings>(canFullSettings ? '/settings' : null);
+  const publicSettings = useApi<PublicMeterSettings>(isChairman ? '/settings/public' : null);
+  const polls = useApi<Poll[]>(canViewRegistry ? '/portal/polls' : null);
+  const finance = useApi<AdminInvoiceSummary>(canFullSettings ? '/admin/invoices/summary' : null);
 
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedPollId, setSelectedPollId] = useState('');
@@ -49,6 +61,7 @@ export function AdminPage() {
   const [roleError, setRoleError] = useState<string | null>(null);
   const [roleSaved, setRoleSaved] = useState<string | null>(null);
   const [settingsDraft, setSettingsDraft] = useState<SystemSettings | null>(null);
+  const [deadlineDraft, setDeadlineDraft] = useState<number | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsSaved, setSettingsSaved] = useState(false);
 
@@ -64,6 +77,13 @@ export function AdminPage() {
   useEffect(() => {
     if (settings.data) setSettingsDraft(settings.data);
   }, [settings.data]);
+
+  useEffect(() => {
+    const day =
+      settings.data?.meterSubmissionDeadlineDay ??
+      publicSettings.data?.meterSubmissionDeadlineDay;
+    if (day !== undefined) setDeadlineDraft(day);
+  }, [settings.data, publicSettings.data]);
 
   useEffect(() => {
     if (users.data?.length && !selectedUserId) setSelectedUserId(users.data[0].id);
@@ -134,10 +154,30 @@ export function AdminPage() {
           electricityT1Kopecks: Number(settingsDraft.electricityT1Kopecks),
           electricityT2Kopecks: Number(settingsDraft.electricityT2Kopecks),
           requireMeterPhoto: settingsDraft.requireMeterPhoto,
+          meterSubmissionDeadlineDay: Number(
+            deadlineDraft ?? settingsDraft.meterSubmissionDeadlineDay,
+          ),
         },
       });
       setSettingsSaved(true);
       settings.reload();
+    } catch (err) {
+      setSettingsError(errorMessage(err));
+    }
+  };
+
+  /** Председатель меняет только срок сдачи — остальные настройки ему недоступны. */
+  const saveDeadline = async () => {
+    if (deadlineDraft === null) return;
+    setSettingsError(null);
+    setSettingsSaved(false);
+    try {
+      await api('/settings/meter-deadline', {
+        method: 'PATCH',
+        body: { meterSubmissionDeadlineDay: Number(deadlineDraft) },
+      });
+      setSettingsSaved(true);
+      publicSettings.reload();
     } catch (err) {
       setSettingsError(errorMessage(err));
     }
@@ -150,9 +190,11 @@ export function AdminPage() {
         subtitle={
           isAdmin
             ? 'Настройки ГСК, финансы и роли'
-            : user?.role === UserRole.CHAIRMAN
-              ? 'Разделы председателя: без настроек сайта, хостинга и ролей'
-              : 'Разделы правления ГСК'
+            : isAccountant
+              ? 'Счётчики, начисления, платежи и срок сдачи показаний'
+              : isChairman
+                ? 'Разделы председателя: срок сдачи, заседания и документы'
+                : 'Разделы правления ГСК'
         }
       />
 
@@ -170,23 +212,40 @@ export function AdminPage() {
         >
           Показания счётчиков
         </NavLink>
+        {canFullSettings && (
+          <NavLink
+            to="/admin/finance"
+            className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
+          >
+            Начисления и платежи
+          </NavLink>
+        )}
       </nav>
 
       {!isAdmin && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          Правление может работать с заявками, доверенностями, документами и реестром счётчиков.
-          Изменение настроек, тарифов, реквизитов, финансов и ролей доступно только администратору.
+          {isAccountant
+            ? 'Бухгалтер работает со счётчиками, начислениями, платежами и сроком сдачи. Голосования, заявки, объявления и управление ролями недоступны.'
+            : 'Правление может работать с заявками, доверенностями, документами и реестром счётчиков; председатель ещё и задаёт срок сдачи. Тарифы, реквизиты, финансы и роли доступны только администратору и бухгалтеру.'}
         </div>
       )}
 
-      {isAdmin && (
+      {(canFullSettings || isChairman) && (
         <section className="card mb-5">
-          <h2 className="mb-1 text-lg font-bold">Настройки ГСК</h2>
+          <h2 className="mb-1 text-lg font-bold">
+            {isChairman ? 'Срок сдачи показаний' : 'Настройки ГСК'}
+          </h2>
           <p className="mb-4 text-sm text-slate-500">
-            {settings.data?.gskName ?? 'Загрузка…'} · все суммы хранятся в копейках
+            {isChairman
+              ? 'Председатель может изменить только срок сдачи показаний.'
+              : `${settings.data?.gskName ?? 'Загрузка…'} · все суммы хранятся в копейках`}
           </p>
           {settings.loading && <Loading />}
           {settings.error && <ErrorBox message={settings.error} onRetry={settings.reload} />}
+          {publicSettings.loading && <Loading />}
+          {publicSettings.error && (
+            <ErrorBox message={publicSettings.error} onRetry={publicSettings.reload} />
+          )}
           {settingsDraft && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -273,6 +332,20 @@ export function AdminPage() {
                 />
                 Требовать фото при передаче показаний
               </label>
+              <div>
+                <label className="label" htmlFor="deadline-day">
+                  Срок сдачи, число месяца следующего за отчётным
+                </label>
+                <input
+                  id="deadline-day"
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={deadlineDraft ?? 10}
+                  onChange={(event) => setDeadlineDraft(Number(event.target.value))}
+                />
+              </div>
               <div className="sm:col-span-2">
                 <button type="button" className="btn" onClick={() => void saveSettings()}>
                   Сохранить настройки
@@ -280,6 +353,32 @@ export function AdminPage() {
               </div>
               {settingsSaved && <div className="sm:col-span-2"><SuccessNote>Настройки сохранены</SuccessNote></div>}
               {settingsError && <div className="sm:col-span-2"><ErrorBox message={settingsError} /></div>}
+            </div>
+          )}
+          {isChairman && (
+            <div className="space-y-3">
+              <div>
+                <label className="label" htmlFor="chairman-deadline-day">
+                  Срок сдачи, число месяца следующего за отчётным
+                </label>
+                <input
+                  id="chairman-deadline-day"
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={deadlineDraft ?? 10}
+                  onChange={(event) => setDeadlineDraft(Number(event.target.value))}
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Например, при значении 10 показания за октябрь можно сдавать до 10 ноября.
+                </p>
+              </div>
+              <button type="button" className="btn" onClick={() => void saveDeadline()}>
+                Сохранить срок сдачи
+              </button>
+              {settingsSaved && <SuccessNote>Срок сдачи сохранён</SuccessNote>}
+              {settingsError && <ErrorBox message={settingsError} />}
             </div>
           )}
         </section>
@@ -405,6 +504,7 @@ export function AdminPage() {
         </section>
       )}
 
+      {canViewRegistry && (
       <section className="card mb-5">
         <h2 className="mb-1 text-lg font-bold">Реестр пайщиков</h2>
         <p className="mb-4 text-sm text-slate-500">
@@ -508,7 +608,9 @@ export function AdminPage() {
         </div>
         {roleError && <div className="mt-3"><ErrorBox message={roleError} /></div>}
       </section>
+      )}
 
+      {canViewRegistry && (
       <section className="card mb-5">
         <h2 className="mb-1 text-lg font-bold">Пакеты документов пайщиков</h2>
         <p className="mb-4 text-sm text-slate-500">
@@ -555,7 +657,9 @@ export function AdminPage() {
           <EvidenceActions pollId={selectedPollId} targetUserId={selectedUserId} />
         )}
       </section>
+      )}
 
+      {canViewRegistry && (
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card">
           <h2 className="mb-3 text-lg font-bold">Доверенности</h2>
@@ -585,6 +689,29 @@ export function AdminPage() {
           ))}
         </section>
       </div>
+      )}
+
+      {canFullSettings && (
+        <section className="card mt-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">Начисления и платежи</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Все квитанции, сумма начислений, оплаченные и неоплаченные счета.
+              </p>
+              {finance.data && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Начислено {formatMoney(finance.data.totalKopecks)} · оплачено{' '}
+                  {formatMoney(finance.data.paidKopecks)}
+                </p>
+              )}
+            </div>
+            <NavLink to="/admin/finance" className="btn-secondary !px-3 !py-2 text-xs">
+              Открыть раздел
+            </NavLink>
+          </div>
+        </section>
+      )}
 
       <section className="card mt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

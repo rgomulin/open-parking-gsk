@@ -13,6 +13,7 @@ export const updateSettingsSchema = z.object({
   electricityT1Kopecks: z.number().int().nonnegative().optional(),
   electricityT2Kopecks: z.number().int().nonnegative().optional(),
   requireMeterPhoto: z.boolean().optional(),
+  meterSubmissionDeadlineDay: z.number().int().min(1, 'Укажите день от 1 до 31').max(31, 'Укажите день от 1 до 31').optional(),
 });
 
 export type UpdateSettingsDto = z.infer<typeof updateSettingsSchema>;

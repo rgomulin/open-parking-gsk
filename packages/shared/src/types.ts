@@ -116,8 +116,42 @@ export interface MyMeter {
 
 export interface PublicMeterSettings {
   requireMeterPhoto: boolean;
+  meterSubmissionDeadlineDay: number;
   electricityT1Kopecks: number;
   electricityT2Kopecks: number;
+}
+
+export interface MeterEditability {
+  period: string;
+  editable: boolean;
+  /** Право роли править данные после срока сдачи (до оплаты квитанции). */
+  canOverride: boolean;
+  invoicePaid: boolean;
+  photoDeletable: boolean;
+  reason: string | null;
+}
+
+export interface AdminInvoiceRow {
+  id: string;
+  period: string;
+  spotNumber: string;
+  ownerName: string;
+  baseFeeKopecks: number;
+  electricityKopecks: number;
+  targetFeeKopecks: number;
+  totalKopecks: number;
+  status: 'UNPAID' | 'VERIFYING' | 'PAID' | 'OVERDUE';
+  paidAt: string | null;
+  purposeText: string;
+}
+
+export interface AdminInvoiceSummary {
+  totalKopecks: number;
+  paidKopecks: number;
+  unpaidKopecks: number;
+  count: number;
+  paidCount: number;
+  unpaidCount: number;
 }
 
 export type MeterReportStatus = 'ALL' | 'SUBMITTED' | 'MISSING';

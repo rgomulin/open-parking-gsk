@@ -13,6 +13,7 @@ enum UserRole {
   USER
   BOARD_MEMBER
   CHAIRMAN
+  ACCOUNTANT
   ADMIN
   SECURITY
 }
@@ -45,6 +46,8 @@ model SystemSettings {
   electricityT2Kopecks Int           @default(0)
   /** Фото при передаче показаний: по умолчанию необязательно. */
   requireMeterPhoto   Boolean        @default(false)
+  /** Срок сдачи показаний: день месяца, следующего за отчётным (1–31). */
+  meterSubmissionDeadlineDay Int     @default(10)
   updatedAt           DateTime       @updatedAt
 }
 

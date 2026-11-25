@@ -1,12 +1,20 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, type UserRole } from '@gsk/shared';
+import {
+  ADMIN_PANEL_ROLES,
+  BOARD_MEETING_ROLES,
+  FINANCE_ROLES,
+  USER_ROLES,
+  UserRole,
+  type UserRole as Role,
+} from '@gsk/shared';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AppLayout } from './components/AppLayout';
 import { ConsentModal } from './components/ConsentModal';
 import { AdsPage } from './pages/AdsPage';
 import { AdminPage } from './pages/AdminPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { FinancePage } from './pages/FinancePage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { MeetingsPage } from './pages/MeetingsPage';
@@ -15,6 +23,9 @@ import { MetersPage } from './pages/MetersPage';
 import { PollsPage } from './pages/PollsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TicketsPage } from './pages/TicketsPage';
+
+/** Бухгалтер не участвует в голосованиях, заявках и объявлениях. */
+const NON_ACCOUNTANT_ROLES = USER_ROLES.filter((role) => role !== UserRole.ACCOUNTANT);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
@@ -31,7 +42,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return children;
 }
 
-function RequireRole({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
+function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user } = useAuth();
   if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
   return children;
@@ -47,15 +58,44 @@ export function App() {
             <Route index element={<DashboardPage />} />
             <Route path="meters" element={<MetersPage />} />
             <Route path="invoices" element={<InvoicesPage />} />
-            <Route path="polls" element={<PollsPage />} />
-            <Route path="tickets" element={<TicketsPage />} />
-            <Route path="ads" element={<AdsPage />} />
+            <Route
+              path="polls"
+              element={
+                <RequireRole roles={NON_ACCOUNTANT_ROLES}>
+                  <PollsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="tickets"
+              element={
+                <RequireRole roles={NON_ACCOUNTANT_ROLES}>
+                  <TicketsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="ads"
+              element={
+                <RequireRole roles={NON_ACCOUNTANT_ROLES}>
+                  <AdsPage />
+                </RequireRole>
+              }
+            />
             <Route path="profile" element={<ProfilePage />} />
             <Route
               path="meetings"
               element={
                 <RequireRole roles={BOARD_MEETING_ROLES}>
                   <MeetingsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/finance"
+              element={
+                <RequireRole roles={FINANCE_ROLES}>
+                  <FinancePage />
                 </RequireRole>
               }
             />

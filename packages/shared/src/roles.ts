@@ -1,12 +1,14 @@
 /**
  * Роли пользователей. Значения должны совпадать с enum UserRole в Prisma-схеме.
  * USER — пайщик/собственник, BOARD_MEMBER — член правления,
- * ADMIN — председатель/бухгалтер, SECURITY — охрана/диспетчер.
+ * CHAIRMAN — председатель, ACCOUNTANT — бухгалтер,
+ * ADMIN — администратор, SECURITY — охрана/диспетчер.
  */
 export const UserRole = {
   USER: 'USER',
   BOARD_MEMBER: 'BOARD_MEMBER',
   CHAIRMAN: 'CHAIRMAN',
+  ACCOUNTANT: 'ACCOUNTANT',
   ADMIN: 'ADMIN',
   SECURITY: 'SECURITY',
 } as const;
@@ -19,13 +21,14 @@ export const USER_ROLES = Object.values(UserRole);
 export const ADMIN_PANEL_ROLES: UserRole[] = [
   UserRole.ADMIN,
   UserRole.CHAIRMAN,
+  UserRole.ACCOUNTANT,
   UserRole.BOARD_MEMBER,
 ];
 
-/** Роли, которые могут назначать роли другим пользователям. Только ADMIN — полный доступ. */
+/** Роли, которые могут назначать роли другим пользователям. Только ADMIN. */
 export const ROLE_MANAGER_ROLES: UserRole[] = [UserRole.ADMIN];
 
-/** Роли, работающие с заявками (просмотр и обработка). */
+/** Роли, работающие с заявками (просмотр и обработка). Бухгалтер — нет. */
 export const TICKET_MODERATOR_ROLES: UserRole[] = [
   UserRole.ADMIN,
   UserRole.CHAIRMAN,
@@ -33,7 +36,7 @@ export const TICKET_MODERATOR_ROLES: UserRole[] = [
   UserRole.SECURITY,
 ];
 
-/** Роли, имеющие доступ к заседаниям правления. */
+/** Роли, имеющие доступ к заседаниям правления. Бухгалтер — нет. */
 export const BOARD_MEETING_ROLES: UserRole[] = [
   UserRole.ADMIN,
   UserRole.CHAIRMAN,
@@ -46,15 +49,33 @@ export const BOARD_MEETING_CONVENER_ROLES: UserRole[] = [
   UserRole.BOARD_MEMBER,
 ];
 
-/** Просмотр ведомости показаний счётчиков: правление, председатель и администратор. */
+/** Просмотр ведомости показаний: правление, председатель, бухгалтер и администратор. */
 export const METER_REPORT_ROLES: UserRole[] = [
   UserRole.ADMIN,
   UserRole.CHAIRMAN,
+  UserRole.ACCOUNTANT,
   UserRole.BOARD_MEMBER,
 ];
 
-/** Ручной ввод и корректировка чужих показаний — только председатель и администратор. */
-export const METER_EDITOR_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.CHAIRMAN];
+/** Корректировка показаний (в том числе после срока сдачи, но до оплаты квитанции). */
+export const METER_EDITOR_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.ACCOUNTANT,
+];
+
+/** Финансы: платежи, начисления, реквизиты и тарифы. */
+export const FINANCE_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.ACCOUNTANT];
+
+/** Полное редактирование настроек ГСК (включая тарифы и реквизиты). */
+export const SETTINGS_EDITOR_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.ACCOUNTANT];
+
+/** Срок сдачи показаний могут менять администратор, председатель и бухгалтер. */
+export const DEADLINE_EDITOR_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.ACCOUNTANT,
+];
 
 /** Роли, которые могут готовить пакеты документов для выбранного пайщика. */
 export const EVIDENCE_ISSUER_ROLES: UserRole[] = [
@@ -84,7 +105,7 @@ export type VoterScope = (typeof VoterScope)[keyof typeof VoterScope];
 
 /** 338-ФЗ: члена правления можно назначить только члену ГСК. */
 export function canAssignRole(role: UserRole, isMember: boolean): boolean {
-  // Только BOARD_MEMBER ограничен 338-ФЗ. Председатель может быть сторонним
-  // (по трудовому договору), но при этом ведёт собрание правления.
+  // Только BOARD_MEMBER ограничен 338-ФЗ. Председатель и бухгалтер могут быть
+  // сторонними сотрудниками (по трудовому договору), но не голосуют в MEMBERS_ONLY.
   return !(role === UserRole.BOARD_MEMBER && !isMember);
 }

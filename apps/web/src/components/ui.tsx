@@ -103,6 +103,7 @@ export function RolePill({ role }: { role: string }) {
     USER: 'Пайщик',
     BOARD_MEMBER: 'Правление',
     CHAIRMAN: 'Председатель',
+    ACCOUNTANT: 'Бухгалтер',
     ADMIN: 'Администратор',
     SECURITY: 'Охрана',
   };

@@ -139,7 +139,7 @@ export interface RegistryUser {
   fullName: string;
   phone: string | null;
   email: string | null;
-  role: 'USER' | 'BOARD_MEMBER' | 'CHAIRMAN' | 'ADMIN' | 'SECURITY';
+  role: 'USER' | 'BOARD_MEMBER' | 'CHAIRMAN' | 'ACCOUNTANT' | 'ADMIN' | 'SECURITY';
   isMember: boolean;
   egrnDetails: string | null;
   isActive: boolean;
@@ -157,6 +157,7 @@ export interface SystemSettings {
   electricityT1Kopecks: number;
   electricityT2Kopecks: number;
   requireMeterPhoto: boolean;
+  meterSubmissionDeadlineDay: number;
 }
 
 export interface ProxyDoc {

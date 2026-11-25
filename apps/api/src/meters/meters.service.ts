@@ -8,9 +8,11 @@ import { Prisma, UserRole } from '@prisma/client';
 import {
   METER_EDITOR_ROLES,
   currentMeterPeriod,
+  isMeterPeriodEditable,
   validateMeterValues,
 } from '@gsk/shared';
 import type {
+  MeterEditability,
   MeterReport,
   MeterReportQueryDto,
   MeterReportRow,
@@ -79,9 +81,59 @@ export class MetersService {
     const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
     return {
       requireMeterPhoto: settings?.requireMeterPhoto ?? false,
+      meterSubmissionDeadlineDay: settings?.meterSubmissionDeadlineDay ?? 10,
       electricityT1Kopecks: settings?.electricityT1Kopecks ?? 0,
       electricityT2Kopecks: settings?.electricityT2Kopecks ?? 0,
     };
+  }
+
+  /**
+   * Единое правило доступа к данным period:
+   * до срока сдачи — редактируют все; после — только роли из METER_EDITOR_ROLES
+   * и только если квитанция за этот период ещё не оплачена. Фото удаляется всегда.
+   */
+  private async editability(
+    meter: { id: string; spotId: string },
+    period: string,
+    role: UserRole,
+    isManual: boolean,
+    settings: PublicMeterSettings,
+  ): Promise<MeterEditability> {
+    const withinDeadline = isMeterPeriodEditable(period, settings.meterSubmissionDeadlineDay);
+    const canOverride = isManual && METER_EDITOR_ROLES.includes(role);
+    const invoice = await this.prisma.invoice.findUnique({
+      where: { spotId_period: { spotId: meter.spotId, period } },
+    });
+    const invoicePaid = Boolean(invoice && (invoice.status === 'PAID' || invoice.paidAt));
+
+    let editable = withinDeadline;
+    let reason: string | null = null;
+    if (!withinDeadline) {
+      if (!canOverride) {
+        reason =
+          `Срок сдачи показаний за ${period} истёк (до ${settings.meterSubmissionDeadlineDay} числа следующего месяца): ` +
+          'данные можно только просматривать.';
+      } else if (invoicePaid) {
+        reason = `Квитанция за ${period} оплачена — данные изменять нельзя. Ошибочно загруженное фото можно удалить.`;
+      } else {
+        editable = true;
+      }
+    }
+    return { period, editable, canOverride, invoicePaid, photoDeletable: true, reason };
+  }
+
+  async getEditability(
+    userId: string,
+    role: UserRole,
+    meterId: string,
+    period: string,
+    isManual: boolean,
+  ): Promise<MeterEditability> {
+    const meter = isManual
+      ? await this.prisma.meter.findUnique({ where: { id: meterId } })
+      : await this.ownedMeter(meterId, userId, role);
+    if (!meter) throw new NotFoundException('Счётчик не найден');
+    return this.editability(meter, period, role, isManual, await this.publicSettings());
   }
 
   async myMeters(userId: string, role: UserRole): Promise<MyMeter[]> {
@@ -141,6 +193,13 @@ export class MetersService {
       ? await this.prisma.meter.findUnique({ where: { id: dto.meterId } })
       : await this.ownedMeter(dto.meterId, userId, role);
     if (!meter) throw new NotFoundException('Счётчик не найден');
+    const settings = await this.publicSettings();
+    const access = await this.editability(meter, dto.period, role, isManual, settings);
+    if (!access.editable) {
+      throw new ForbiddenException(
+        access.reason ?? 'Изменение показаний за этот период запрещено',
+      );
+    }
 
     const readings = await this.prisma.meterReading.findMany({
       where: { meterId: meter.id },
@@ -155,7 +214,6 @@ export class MetersService {
       throw new BadRequestException('Фото относится к другому счётчику');
     }
     const valueT2 = meter.isTwoTariff ? (dto.valueT2 ?? null) : null;
-    const settings = await this.publicSettings();
 
     const issues = validateMeterValues(
       { period: dto.period, valueT1: dto.valueT1, valueT2, photoKey },
@@ -195,6 +253,38 @@ export class MetersService {
           include: { submittedBy: { select: { fullName: true } } },
         });
     return this.toView(saved);
+  }
+
+  /**
+   * Снятие фото с уже сданных показаний. Показания и дата сдачи не изменяются —
+   * это единственная операция, доступная после истечения срока сдачи периода.
+   */
+  async removePhoto(
+    userId: string,
+    role: UserRole,
+    meterId: string,
+    period: string,
+    isManual: boolean,
+  ): Promise<MeterReadingView> {
+    const meter = isManual
+      ? await this.prisma.meter.findUnique({ where: { id: meterId } })
+      : await this.ownedMeter(meterId, userId, role);
+    if (!meter) throw new NotFoundException('Счётчик не найден');
+
+    const reading = await this.prisma.meterReading.findUnique({
+      where: { meterId_period: { meterId: meter.id, period } },
+      include: { submittedBy: { select: { fullName: true } } },
+    });
+    if (!reading) throw new NotFoundException(`Показаний за ${period} не найдено`);
+    if (!reading.photoUrl) throw new BadRequestException('У этих показаний нет фото');
+
+    const updated = await this.prisma.meterReading.update({
+      where: { id: reading.id },
+      data: { photoUrl: null },
+      include: { submittedBy: { select: { fullName: true } } },
+    });
+    await this.storage.removeObject(reading.photoUrl);
+    return this.toView(updated);
   }
 
   async report(query: MeterReportQueryDto, role: UserRole): Promise<MeterReport> {

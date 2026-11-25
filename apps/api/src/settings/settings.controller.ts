@@ -1,6 +1,11 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
-import { UserRole, updateSettingsSchema } from '@gsk/shared';
-import type { UpdateSettingsDto } from '@gsk/shared';
+import {
+  DEADLINE_EDITOR_ROLES,
+  SETTINGS_EDITOR_ROLES,
+  meterDeadlineSchema,
+  updateSettingsSchema,
+} from '@gsk/shared';
+import type { MeterDeadlineDto, UpdateSettingsDto } from '@gsk/shared';
 import { Roles } from '../common/roles.decorator';
 import { ZodPipe } from '../common/zod.pipe';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,20 +23,29 @@ export class SettingsController {
       where: this.where,
       select: {
         requireMeterPhoto: true,
+        meterSubmissionDeadlineDay: true,
         electricityT1Kopecks: true,
         electricityT2Kopecks: true,
       },
     });
   }
 
+  /** Срок сдачи могут менять администратор, председатель и бухгалтер. */
+  @Patch('meter-deadline')
+  @Roles(...DEADLINE_EDITOR_ROLES)
+  updateDeadline(@Body(new ZodPipe(meterDeadlineSchema)) dto: MeterDeadlineDto) {
+    return this.prisma.systemSettings.update({ where: this.where, data: dto });
+  }
+
+  /** Полные настройки ГСК (тарифы, реквизиты, настройки показаний) — ADMIN и бухгалтер. */
   @Get()
-  @Roles(UserRole.ADMIN)
+  @Roles(...SETTINGS_EDITOR_ROLES)
   get() {
     return this.prisma.systemSettings.findUnique({ where: this.where });
   }
 
   @Patch()
-  @Roles(UserRole.ADMIN)
+  @Roles(...SETTINGS_EDITOR_ROLES)
   update(@Body(new ZodPipe(updateSettingsSchema)) dto: UpdateSettingsDto) {
     return this.prisma.systemSettings.update({ where: this.where, data: dto });
   }

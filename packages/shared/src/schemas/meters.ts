@@ -73,6 +73,35 @@ export function currentMeterPeriod(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/** Срок сдачи — `deadlineDay` числа месяца, следующего за отчётным периодом. */
+export function meterSubmissionDeadline(period: string, deadlineDay: number): Date {
+  const [year, month] = period.split('-').map(Number);
+  // Месяц в Date нумеруется с нуля, поэтому `month` — уже следующий месяц.
+  return new Date(year, month, deadlineDay, 23, 59, 59, 999);
+}
+
+/**
+ * Редактирование показаний доступно до истечения срока сдачи. После срока
+ * данные меняют только ADMIN/CHAIRMAN/ACCOUNTANT — и только до оплаты квитанции.
+ */
+export function isMeterPeriodEditable(
+  period: string,
+  deadlineDay = 10,
+  now = new Date(),
+): boolean {
+  return now.getTime() <= meterSubmissionDeadline(period, deadlineDay).getTime();
+}
+
+/** Изменение срока сдачи: только администратор, председатель и бухгалтер. */
+export const meterDeadlineSchema = z.object({
+  meterSubmissionDeadlineDay: z
+    .number()
+    .int()
+    .min(1, 'Укажите день от 1 до 31')
+    .max(31, 'Укажите день от 1 до 31'),
+});
+export type MeterDeadlineDto = z.infer<typeof meterDeadlineSchema>;
+
 export function formatMeterValue(value: number): string {
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value);
 }

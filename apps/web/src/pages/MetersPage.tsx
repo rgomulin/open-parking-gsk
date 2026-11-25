@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   currentMeterPeriod,
   formatMeterValue,
+  isMeterPeriodEditable,
   validateMeterValues,
 } from '@gsk/shared';
 import type {
+  MeterEditability,
   MeterValidationField,
   MyMeter,
   PublicMeterSettings,
@@ -58,6 +60,13 @@ export function MetersPage() {
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           По настройкам ГСК при передаче показаний нужно приложить фото счётчика.
         </div>
+      )}
+      {settings.data && (
+        <p className="mb-4 text-xs text-slate-500">
+          Срок сдачи — до {settings.data.meterSubmissionDeadlineDay} числа месяца, следующего
+          за отчётным. После срока данные меняют только администратор, председатель и бухгалтер
+          (до оплаты квитанции); удалить ошибочное фото можно всегда.
+        </p>
       )}
       {meters.error && <ErrorBox message={meters.error} onRetry={meters.reload} />}
       {meters.loading && <Loading />}
@@ -143,8 +152,10 @@ export function MetersPage() {
               {activeMeterId === meter.id && (
                 <ReadingForm
                   meter={meter}
+                  deadlineDay={settings.data?.meterSubmissionDeadlineDay ?? 10}
                   requirePhoto={settings.data?.requireMeterPhoto ?? false}
                   onDone={() => finish(meter.id)}
+                  onReload={meters.reload}
                   onCancel={() => setActiveMeterId(null)}
                 />
               )}
@@ -167,24 +178,89 @@ export function MetersPage() {
 
 function ReadingForm({
   meter,
+  deadlineDay,
   requirePhoto,
   onDone,
+  onReload,
   onCancel,
 }: {
   meter: MyMeter;
+  deadlineDay: number;
   requirePhoto: boolean;
   onDone: () => void;
+  onReload: () => void;
   onCancel: () => void;
 }) {
   const [period, setPeriod] = useState(currentMeterPeriod());
   const [valueT1, setValueT1] = useState(meter.currentReading?.valueT1 ?? '');
   const [valueT2, setValueT2] = useState(meter.currentReading?.valueT2 ?? '');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoKey, setPhotoKey] = useState<string | null>(null);
+  // При корректировке уже сданного показания сохраняем прикреплённое фото,
+  // пока пользователь явно не нажмёт «Убрать фото».
+  const [photoKey, setPhotoKey] = useState<string | null>(
+    meter.currentReading?.photoKey ?? null,
+  );
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<MeterValidationField, string>>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deletingPhoto, setDeletingPhoto] = useState(false);
+  const [photoDeleted, setPhotoDeleted] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  /** Сервер решает, можно ли менять данные: срок сдачи + статус оплаты квитанции. */
+  const access = useApi<MeterEditability>(
+    `/portal/meters/${meter.id}/editability?period=${period}`,
+  );
+  const selectedReading = meter.readings.find((reading) => reading.period === period) ?? null;
+  const editable = access.data?.editable ?? isMeterPeriodEditable(period, deadlineDay);
+
+  // При смене периода подставляем показания именно этого месяца.
+  useEffect(() => {
+    const selected = meter.readings.find((reading) => reading.period === period) ?? null;
+    setValueT1(selected?.valueT1 ?? '');
+    setValueT2(selected?.valueT2 ?? '');
+    setPhotoKey(selected?.photoKey ?? null);
+    setPhotoFile(null);
+    setErrors({});
+    setServerError(null);
+  }, [period, meter.readings]);
+
+  useEffect(() => {
+    setPhotoDeleted(false);
+  }, [period]);
+
+  /** Открепить фото, не закрывая форму передачи показаний. */
+  const clearPhoto = () => {
+    setPhotoFile(null);
+    setPhotoKey(null);
+    if (photoInputRef.current) photoInputRef.current.value = '';
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.photoKey;
+      return next;
+    });
+    setServerError(null);
+  };
+
+  /** Удаление фото из уже сданных показаний — единственная операция после срока сдачи. */
+  const deletePhoto = async () => {
+    setDeletingPhoto(true);
+    setServerError(null);
+    try {
+      await api(`/portal/meters/${meter.id}/readings/${period}/photo`, {
+        method: 'DELETE',
+      });
+      setPhotoKey(null);
+      setPhotoFile(null);
+      setPhotoDeleted(true);
+      onReload();
+    } catch (error) {
+      setServerError(errorMessage(error));
+    } finally {
+      setDeletingPhoto(false);
+    }
+  };
 
   useEffect(() => {
     if (!photoFile) {
@@ -224,6 +300,10 @@ function ReadingForm({
     event.preventDefault();
     setErrors({});
     setServerError(null);
+    if (access.data && !access.data.editable) {
+      setServerError(access.data.reason ?? 'Изменение показаний за этот период запрещено');
+      return;
+    }
 
     if (!Number.isFinite(t1) || t1 < 0) {
       setErrors({ valueT1: 'Введите показание Т1 числом (можно с запятой).' });
@@ -318,6 +398,8 @@ function ReadingForm({
         {errors.period && <p className="mt-1 text-xs text-rose-600">{errors.period}</p>}
       </div>
 
+      {editable ? (
+        <>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor={`t1-${meter.id}`}>
@@ -384,6 +466,7 @@ function ReadingForm({
         </label>
         <input
           id={`photo-${meter.id}`}
+          ref={photoInputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
           className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-xl file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-700"
@@ -395,20 +478,77 @@ function ReadingForm({
         {previewUrl && (
           <img src={previewUrl} alt="Фото счётчика" className="mt-2 h-32 w-full rounded-xl object-cover" />
         )}
+        {photoKey && !photoFile && selectedReading?.photoUrl && (
+          <img
+            src={selectedReading.photoUrl}
+            alt="Прикреплённое фото счётчика"
+            className="mt-2 h-32 w-full rounded-xl object-cover"
+          />
+        )}
         {photoKey && !photoFile && (
           <p className="mt-1 text-xs text-emerald-700">Фото прикреплено</p>
         )}
+        {(photoFile || photoKey) && (
+          <button
+            type="button"
+            onClick={clearPhoto}
+            className="mt-1 text-xs font-semibold text-rose-600 underline"
+          >
+            Убрать фото
+          </button>
+        )}
         {errors.photoKey && <p className="mt-1 text-xs text-rose-600">{errors.photoKey}</p>}
       </div>
+        </>
+      ) : (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-semibold">Показания за {period} недоступны для редактирования</p>
+          <p className="mt-1 text-xs">
+            {access.data?.reason ??
+              `Срок сдачи истёк (до ${deadlineDay} числа следующего месяца). Если фото загружено ошибочно, удалите его — цифры и дата сдачи останутся прежними.`}
+          </p>
+          {selectedReading ? (
+            <p className="mt-2 font-medium">
+              Т1 {formatNumber(selectedReading.valueT1)} кВт·ч
+              {selectedReading.valueT2 !== null &&
+                ` · Т2 ${formatNumber(selectedReading.valueT2)} кВт·ч`}
+            </p>
+          ) : (
+            <p className="mt-2">Показаний за этот период нет.</p>
+          )}
+          {selectedReading?.photoUrl && (
+            <div className="mt-2">
+              <img
+                src={selectedReading.photoUrl}
+                alt="Фото счётчика"
+                className="h-32 w-full rounded-xl object-cover"
+              />
+              <button
+                type="button"
+                disabled={deletingPhoto}
+                onClick={() => void deletePhoto()}
+                className="mt-2 text-xs font-semibold text-rose-600 underline"
+              >
+                {deletingPhoto ? 'Удаляем…' : 'Удалить фото'}
+              </button>
+            </div>
+          )}
+          {photoDeleted && (
+            <p className="mt-2 text-xs text-emerald-700">Фото удалено из показаний.</p>
+          )}
+        </div>
+      )}
 
       {serverError && <ErrorBox message={serverError} />}
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={busy} className="btn w-full sm:w-auto">
-          {busy ? 'Сохраняем…' : 'Сохранить показания'}
-        </button>
+        {editable && (
+          <button type="submit" disabled={busy} className="btn w-full sm:w-auto">
+            {busy ? 'Сохраняем…' : 'Сохранить показания'}
+          </button>
+        )}
         <button type="button" className="btn-secondary w-full sm:w-auto" onClick={onCancel}>
-          Отмена
+          {editable ? 'Отмена' : 'Закрыть'}
         </button>
       </div>
     </form>

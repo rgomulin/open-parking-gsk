@@ -47,6 +47,15 @@ const demoUsers = [
     consent: false,
   },
   {
+    phone: '+79160000008',
+    email: 'accountant@gsk.local',
+    fullName: 'Николаева Елена Николаевна (бухгалтер)',
+    role: 'ACCOUNTANT' as const,
+    isMember: false, // сотрудник по трудовому договору
+    egrnDetails: null,
+    consent: false,
+  },
+  {
     phone: '+79160000003',
     email: 'security@gsk.local',
     fullName: 'Сидоров Сидор Сидорович (охрана)',
@@ -176,6 +185,7 @@ async function main(): Promise<void> {
       fixedPartKopecks: 0,
       electricityT1Kopecks: 380,
       electricityT2Kopecks: 210,
+      meterSubmissionDeadlineDay: 10,
     },
     update: {},
   });

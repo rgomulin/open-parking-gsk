@@ -1,3 +1,4 @@
+import { UserRole } from '@gsk/shared';
 import type { PortalSummary } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
 import { useApi } from '../hooks/useApi';
@@ -9,6 +10,7 @@ export function DashboardPage() {
   const summary = useApi<PortalSummary>('/portal/summary');
   const spots = useApi<Spot[]>('/portal/spots');
 
+  const isAccountant = user?.role === UserRole.ACCOUNTANT;
   const cards = [
     { label: 'Машино-мест', value: summary.data?.spots ?? '—', icon: 'home' },
     { label: 'Общая площадь', value: summary.data ? `${formatNumber(summary.data.totalAreaSqm)} м²` : '—', icon: 'meter' },
@@ -17,15 +19,24 @@ export function DashboardPage() {
     { label: 'Активные голосования', value: summary.data?.activePolls ?? '—', icon: 'poll' },
     { label: 'Открытые заявки', value: summary.data?.openTickets ?? '—', icon: 'ticket' },
   ];
+  const visibleCards = isAccountant
+    ? cards.filter((card) => !['Активные голосования', 'Открытые заявки'].includes(card.label))
+    : cards;
 
   return (
     <div>
       <PageHeader
         title={`Здравствуйте, ${user?.fullName.split(' ')[0] ?? ''}!`}
-        subtitle={user?.isMember ? 'Вы — член ГСК' : 'Вы — собственник без членства в ГСК'}
+        subtitle={
+          isAccountant
+            ? 'Бухгалтер ГСК'
+            : user?.isMember
+              ? 'Вы — член ГСК'
+              : 'Вы — собственник без членства в ГСК'
+        }
       />
 
-      {!user?.isMember && (
+      {!user?.isMember && !isAccountant && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           Как собственник-нечлен вы участвуете в голосованиях по общему имуществу и смете.
           Назначение платежа в квитанции — «Плата за содержание общего имущества».
@@ -36,7 +47,7 @@ export function DashboardPage() {
       {summary.loading && <Loading />}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {cards.map((card) => (
+        {visibleCards.map((card) => (
           <div key={card.label} className="card">
             <p className="text-xs font-medium text-slate-500">{card.label}</p>
             <p className="mt-2 text-2xl font-bold text-slate-900">{card.value}</p>

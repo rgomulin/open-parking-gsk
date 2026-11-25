@@ -1,0 +1,44 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
+import { UserRole } from '@gsk/shared';
+import type { RequestUser } from '../../common/current-user.decorator';
+import { IS_PUBLIC_KEY } from '../../common/public.decorator';
+
+/**
+ * Бухгалтер видит только счётчики, платежи, начисления и настройки (в том числе срок сдачи).
+ * Ограничение на уровне API: скрытые вкладки сами по себе защитой не являются.
+ */
+const ACCOUNTANT_ALLOWED = [
+  /^\/api\/auth\//,
+  /^\/api\/settings(?:\/.*)?$/,
+  /^\/api\/portal\/(?:summary|spots|invoices)$/,
+  /^\/api\/portal\/meters(?:\/.*)?$/,
+  /^\/api\/admin\/meters(?:\/.*)?$/,
+  /^\/api\/admin\/invoices(?:\/.*)?$/,
+  /^\/api\/users\/me$/,
+];
+
+@Injectable()
+export class AccountantScopeGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const targets = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets)) return true;
+
+    const request = context.switchToHttp().getRequest<Request & { user?: RequestUser }>();
+    const user = request.user;
+    if (user?.role !== UserRole.ACCOUNTANT) return true;
+    if (ACCOUNTANT_ALLOWED.some((pattern) => pattern.test(request.path))) return true;
+
+    throw new ForbiddenException(
+      'Бухгалтеру доступны только счётчики, платежи, начисления и настройки срока сдачи',
+    );
+  }
+}

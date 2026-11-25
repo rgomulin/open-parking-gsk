@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { NavLink } from 'react-router-dom';
 import { currentMeterPeriod, formatMeterValue, validateMeterValues } from '@gsk/shared';
-import type { MeterReport, MeterReportRow, MeterReportStatus } from '@gsk/shared';
+import type {
+  MeterEditability,
+  MeterReport,
+  MeterReportRow,
+  MeterReportStatus,
+} from '@gsk/shared';
 import { api, apiBlob, errorMessage } from '../api/client';
 import { PhotoModal } from '../components/PhotoModal';
 import type { PhotoPreview } from '../components/PhotoModal';
@@ -254,8 +259,44 @@ function ManualReadingModal({
   const [valueT2, setValueT2] = useState(row.current.valueT2 ?? '');
   const [note, setNote] = useState(row.current.note ?? '');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [attachedPhotoKey, setAttachedPhotoKey] = useState<string | null>(
+    row.current.photoKey,
+  );
   const [busy, setBusy] = useState(false);
+  const [deletingPhoto, setDeletingPhoto] = useState(false);
+  const [photoDeleted, setPhotoDeleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const access = useApi<MeterEditability>(
+    `/admin/meters/${row.meterId}/editability?period=${period}`,
+  );
+  const editable = access.data?.editable ?? false;
+
+  /** Убрать фото (новое или уже прикреплённое), оставив форму открытой. */
+  const clearPhoto = () => {
+    setPhotoFile(null);
+    setAttachedPhotoKey(null);
+    if (photoInputRef.current) photoInputRef.current.value = '';
+    setError(null);
+  };
+
+  /** После срока сдачи доступно только удаление ошибочно загруженного фото. */
+  const deletePhoto = async () => {
+    setDeletingPhoto(true);
+    setError(null);
+    try {
+      await api(`/admin/meters/${row.meterId}/readings/${period}/photo`, {
+        method: 'DELETE',
+      });
+      setAttachedPhotoKey(null);
+      setPhotoDeleted(true);
+      onSaved();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setDeletingPhoto(false);
+    }
+  };
 
   const parse = (value: string): number =>
     value.trim() === '' ? Number.NaN : Number(value.trim().replace(',', '.'));
@@ -263,6 +304,10 @@ function ManualReadingModal({
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    if (access.data && !access.data.editable) {
+      setError(access.data.reason ?? 'Изменение показаний за этот период запрещено');
+      return;
+    }
     const t1 = parse(valueT1);
     const t2 = parse(valueT2);
     if (!Number.isFinite(t1) || t1 < 0) {
@@ -278,7 +323,7 @@ function ManualReadingModal({
         period,
         valueT1: t1,
         valueT2: row.isTwoTariff ? t2 : null,
-        photoKey: photoFile ? 'local-file' : row.current.photoKey,
+        photoKey: photoFile ? 'local-file' : attachedPhotoKey,
       },
       {
         isTwoTariff: row.isTwoTariff,
@@ -294,7 +339,7 @@ function ManualReadingModal({
 
     setBusy(true);
     try {
-      let photoKey = row.current.photoKey;
+      let photoKey = attachedPhotoKey;
       if (photoFile) {
         const form = new FormData();
         form.append('photo', photoFile);
@@ -354,6 +399,7 @@ function ManualReadingModal({
           </p>
         )}
 
+        {editable ? (
         <div className="space-y-3">
           <div>
             <label className="label" htmlFor="manual-t1">Т1, кВт·ч</label>
@@ -381,11 +427,28 @@ function ManualReadingModal({
             <label className="label" htmlFor="manual-photo">Фото (необязательно)</label>
             <input
               id="manual-photo"
+              ref={photoInputRef}
               type="file"
               accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
               className="block w-full text-sm text-slate-600"
               onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
             />
+            {attachedPhotoKey && !photoFile && row.current.photoUrl && (
+              <img
+                src={row.current.photoUrl}
+                alt="Прикреплённое фото счётчика"
+                className="mt-2 h-24 w-full rounded-xl object-cover"
+              />
+            )}
+            {(photoFile || attachedPhotoKey) && (
+              <button
+                type="button"
+                onClick={clearPhoto}
+                className="mt-1 text-xs font-semibold text-rose-600 underline"
+              >
+                Убрать фото
+              </button>
+            )}
           </div>
           <div>
             <label className="label" htmlFor="manual-note">Комментарий</label>
@@ -399,15 +462,51 @@ function ManualReadingModal({
             />
           </div>
         </div>
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="font-semibold">Показания за {period} недоступны для редактирования</p>
+            <p className="mt-1 text-xs">
+              {access.data?.reason ??
+                'Показания прошедших периодов нельзя изменить. Можно только удалить ошибочно загруженное фото — цифры и дата сдачи останутся прежними.'}
+            </p>
+            <p className="mt-2 font-medium">
+              Т1 {row.current.valueT1 ? formatNumber(row.current.valueT1) : '—'} кВт·ч
+              {row.isTwoTariff && row.current.valueT2 &&
+                ` · Т2 ${formatNumber(row.current.valueT2)} кВт·ч`}
+            </p>
+            {row.current.photoUrl && (
+              <div className="mt-2">
+                <img
+                  src={row.current.photoUrl}
+                  alt="Фото счётчика"
+                  className="h-24 w-full rounded-xl object-cover"
+                />
+                <button
+                  type="button"
+                  disabled={deletingPhoto}
+                  onClick={() => void deletePhoto()}
+                  className="mt-2 text-xs font-semibold text-rose-600 underline"
+                >
+                  {deletingPhoto ? 'Удаляем…' : 'Удалить фото'}
+                </button>
+              </div>
+            )}
+            {photoDeleted && (
+              <p className="mt-2 text-xs text-emerald-700">Фото удалено из показаний.</p>
+            )}
+          </div>
+        )}
 
         {error && <div className="mt-3"><ErrorBox message={error} /></div>}
 
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <button type="submit" disabled={busy} className="btn w-full sm:w-auto">
-            {busy ? 'Сохраняем…' : 'Сохранить'}
-          </button>
+          {editable && (
+            <button type="submit" disabled={busy} className="btn w-full sm:w-auto">
+              {busy ? 'Сохраняем…' : 'Сохранить'}
+            </button>
+          )}
           <button type="button" className="btn-secondary w-full sm:w-auto" onClick={onClose}>
-            Отмена
+            {editable ? 'Отмена' : 'Закрыть'}
           </button>
         </div>
       </form>

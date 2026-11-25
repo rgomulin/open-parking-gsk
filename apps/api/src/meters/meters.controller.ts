@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -18,11 +19,13 @@ import {
   METER_EDITOR_ROLES,
   METER_REPORT_ROLES,
   manualMeterReadingSchema,
+  meterPeriodSchema,
   meterReportQuerySchema,
   submitMeterReadingSchema,
 } from '@gsk/shared';
 import type {
   ManualMeterReadingDto,
+  MeterEditability,
   MeterPhotoUploadResponse,
   MeterReport,
   MeterReportQueryDto,
@@ -70,6 +73,16 @@ export class MetersController {
     return this.meters.myMeters(user.sub, user.role);
   }
 
+  /** Можно ли менять данные за период (с учётом срока сдачи и оплаты квитанции). */
+  @Get('portal/meters/:meterId/editability')
+  editability(
+    @CurrentUser() user: RequestUser,
+    @Param('meterId') meterId: string,
+    @Query('period', new ZodPipe(meterPeriodSchema)) period: string,
+  ): Promise<MeterEditability> {
+    return this.meters.getEditability(user.sub, user.role, meterId, period, false);
+  }
+
   @Post('portal/meters/:meterId/photo')
   @UseInterceptors(photoUpload)
   uploadOwnPhoto(
@@ -88,6 +101,26 @@ export class MetersController {
     @Body(new ZodPipe(submitMeterReadingSchema)) dto: SubmitMeterReadingDto,
   ): Promise<MeterReadingView> {
     return this.meters.saveReading(user.sub, user.role, { ...dto, meterId }, false);
+  }
+
+  /** Удаление фото из уже сданных показаний (в том числе после срока сдачи). */
+  @Delete('portal/meters/:meterId/readings/:period/photo')
+  removeOwnPhoto(
+    @CurrentUser() user: RequestUser,
+    @Param('meterId') meterId: string,
+    @Param('period', new ZodPipe(meterPeriodSchema)) period: string,
+  ): Promise<MeterReadingView> {
+    return this.meters.removePhoto(user.sub, user.role, meterId, period, false);
+  }
+
+  @Get('admin/meters/:meterId/editability')
+  @Roles(...METER_EDITOR_ROLES)
+  adminEditability(
+    @CurrentUser() user: RequestUser,
+    @Param('meterId') meterId: string,
+    @Query('period', new ZodPipe(meterPeriodSchema)) period: string,
+  ): Promise<MeterEditability> {
+    return this.meters.getEditability(user.sub, user.role, meterId, period, true);
   }
 
   @Get('admin/meters/report')
@@ -125,6 +158,16 @@ export class MetersController {
   ): Promise<MeterPhotoUploadResponse> {
     if (!file) throw new BadRequestException('Выберите фото счётчика');
     return this.meters.uploadPhoto(user.sub, user.role, meterId, file);
+  }
+
+  @Delete('admin/meters/:meterId/readings/:period/photo')
+  @Roles(...METER_EDITOR_ROLES)
+  removeManualPhoto(
+    @CurrentUser() user: RequestUser,
+    @Param('meterId') meterId: string,
+    @Param('period', new ZodPipe(meterPeriodSchema)) period: string,
+  ): Promise<MeterReadingView> {
+    return this.meters.removePhoto(user.sub, user.role, meterId, period, true);
   }
 
   /** Ручной ввод/корректировка: только председатель и администратор. */

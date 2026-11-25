@@ -1,5 +1,5 @@
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, type UserRole } from '@gsk/shared';
+import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, UserRole, type UserRole as Role } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
 import { ConsentModal } from './ConsentModal';
 import { Icon } from './Icon';
@@ -20,7 +20,7 @@ export function AppLayout() {
   const { user, ready, logout } = useAuth();
   const location = useLocation();
   const meetingsAvailable = Boolean(
-    user?.pdnConsentAt && BOARD_MEETING_ROLES.includes(user.role as UserRole),
+    user?.pdnConsentAt && BOARD_MEETING_ROLES.includes(user.role as Role),
   );
   const pending = useApi<{ count: number }>(
     meetingsAvailable ? '/board-meetings/pending-count' : null,
@@ -37,11 +37,16 @@ export function AppLayout() {
   if (!user.pdnConsentAt) return <ConsentModal />;
 
   const inAdmin = location.pathname.startsWith('/admin');
-  const canAdmin = ADMIN_PANEL_ROLES.includes(user.role as UserRole);
+  const canAdmin = ADMIN_PANEL_ROLES.includes(user.role as Role);
   const canMeetings = meetingsAvailable;
+  const isAccountant = user.role === UserRole.ACCOUNTANT;
+  // Бухгалтеру — только главная, счётчики, взносы и профиль.
+  const baseTabs = isAccountant
+    ? tabs.filter((tab) => ['/', '/meters', '/invoices', '/profile'].includes(tab.to))
+    : tabs;
   const visibleTabs = canMeetings
     ? [
-        ...tabs.slice(0, 4),
+        ...baseTabs.slice(0, 4),
         {
           to: '/meetings',
           label: 'Заседания',
@@ -49,9 +54,9 @@ export function AppLayout() {
           end: false,
           badge: pending.data?.count ?? 0,
         },
-        ...tabs.slice(4),
+        ...baseTabs.slice(4),
       ]
-    : tabs;
+    : baseTabs;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-nav md:pb-8">

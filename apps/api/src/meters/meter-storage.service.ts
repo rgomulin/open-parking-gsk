@@ -72,6 +72,16 @@ export class MeterStorageService implements OnModuleInit {
     return objectName;
   }
 
+  /** Удаление ошибочно загруженного фото из локального MinIO. */
+  async removeObject(objectName: string): Promise<void> {
+    try {
+      await this.client.removeObject(this.bucket, objectName);
+    } catch (error) {
+      // Фото уже откреплено в БД: отсутствие объекта в MinIO не блокирует ответ.
+      this.logger.warn(`Не удалось удалить фото ${objectName}: ${String(error)}`);
+    }
+  }
+
   /** Наружу отдаём только подписанную ссылку с ограниченным сроком жизни. */
   async signedUrl(objectName: string | null | undefined): Promise<string | null> {
     if (!objectName) return null;
