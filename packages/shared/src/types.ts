@@ -306,7 +306,8 @@ export interface BankRequisites {
   name: string;
   inn: string;
   kpp: string | null;
-  bankAccount: string;
+  /** Расчётный счёт (PersonalAcc в строке ГОСТ Р 56042-2014). */
+  account: string;
   bankName: string;
   bik: string;
   corrAccount: string;
@@ -370,4 +371,6 @@ export interface TargetFundView {
   createdAt: string;
   /** Реквизиты ГСК для QR целевого взноса. */
   requisites: BankRequisites | null;
+  /** QR на оставшуюся сумму сбора (если сбор ещё открыт). */
+  qrString?: string;
 }

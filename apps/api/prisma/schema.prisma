@@ -177,8 +177,27 @@ model Invoice {
   status             InvoiceStatus @default(UNPAID)
   paidAt             DateTime?
   createdAt          DateTime      @default(now())
+  /** MANUAL — ручная сверка, STATEMENT — импорт 1c_to_kl.txt, SELF — «Я оплатил». */
+  paymentSource      String?
+  statusChangedAt    DateTime?
+  payments           BankPayment[]
 
   @@unique([spotId, period])
+}
+
+/** Импортированные платежи из выписки 1С Клиент-Банк (externalId защищает от дублей). */
+model BankPayment {
+  id             String    @id @default(uuid())
+  externalId     String    @unique
+  date           String
+  documentNumber String
+  amountKopecks  Int
+  payerName      String
+  recipientName  String
+  purpose        String
+  invoiceId      String?
+  invoice        Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  importedAt     DateTime  @default(now())
 }
 
 model TargetFund {

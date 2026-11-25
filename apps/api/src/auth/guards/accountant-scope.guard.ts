@@ -11,16 +11,18 @@ import type { RequestUser } from '../../common/current-user.decorator';
 import { IS_PUBLIC_KEY } from '../../common/public.decorator';
 
 /**
- * Бухгалтер видит только счётчики, платежи, начисления и настройки (в том числе срок сдачи).
+ * Бухгалтер видит только счётчики, платежи, начисления, целевые фонды и настройки.
  * Ограничение на уровне API: скрытые вкладки сами по себе защитой не являются.
  */
 const ACCOUNTANT_ALLOWED = [
   /^\/api\/auth\//,
   /^\/api\/settings(?:\/.*)?$/,
-  /^\/api\/portal\/(?:summary|spots|invoices)$/,
+  /^\/api\/portal\/(?:summary|spots|invoices|notifications)(?:\/.*)?$/,
   /^\/api\/portal\/meters(?:\/.*)?$/,
+  /^\/api\/portal\/billing(?:\/.*)?$/,
   /^\/api\/admin\/meters(?:\/.*)?$/,
   /^\/api\/admin\/invoices(?:\/.*)?$/,
+  /^\/api\/admin\/billing(?:\/.*)?$/,
   /^\/api\/users\/me$/,
 ];
 
@@ -38,7 +40,7 @@ export class AccountantScopeGuard implements CanActivate {
     if (ACCOUNTANT_ALLOWED.some((pattern) => pattern.test(request.path))) return true;
 
     throw new ForbiddenException(
-      'Бухгалтеру доступны только счётчики, платежи, начисления и настройки срока сдачи',
+      'Бухгалтеру доступны только счётчики, платежи, начисления, целевые фонды и настройки',
     );
   }
 }

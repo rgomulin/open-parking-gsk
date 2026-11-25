@@ -6,6 +6,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
     "db:generate": "pnpm --filter @gsk/api prisma:generate",
     "db:migrate": "pnpm --filter @gsk/api prisma:migrate",
     "db:seed": "pnpm --filter @gsk/api db:seed"

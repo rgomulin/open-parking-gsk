@@ -1,6 +1,6 @@
 import { PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@prisma/client';
 import { hashSync } from 'bcryptjs';
-import { calcFeeKopecks, invoicePurpose } from '@gsk/shared';
+import { buildInvoicePurpose, calcFeeKopecks } from '@gsk/shared';
 
 const prisma = new PrismaClient();
 const period = new Date().toISOString().slice(0, 7);
@@ -167,6 +167,8 @@ const demoMeters: DemoMeter[] = [
 
 async function main(): Promise<void> {
   console.log('🌱 Seed: начало');
+  // Импорт выписки — демо-операция: сбрасываем её, чтобы seed оставался воспроизводимым.
+  await prisma.bankPayment.deleteMany({});
 
   const settings = await prisma.systemSettings.upsert({
     where: { id: 1 },
@@ -247,17 +249,36 @@ async function main(): Promise<void> {
       },
       spot.areaSqm,
     );
+    const electricityKopecks = Math.round(settings.electricityT1Kopecks * 3);
+    const purposeText = buildInvoicePurpose({
+      isMember: owner.isMember,
+      period,
+      spotNumber: spot.number,
+      ownerName: owner.fullName,
+    });
+    // A-102 демонстрирует квитанцию, отправленную пайщиком на проверку.
+    const verifying = spot.number === 'A-102';
     await prisma.invoice.upsert({
       where: { spotId_period: { spotId: saved.id, period } },
       create: {
         spotId: saved.id,
         period,
         baseFeeKopecks,
-        electricityKopecks: Math.round(settings.electricityT1Kopecks * 3),
-        totalKopecks: baseFeeKopecks + Math.round(settings.electricityT1Kopecks * 3),
-        purposeText: invoicePurpose(owner.isMember),
+        electricityKopecks,
+        totalKopecks: baseFeeKopecks + electricityKopecks,
+        purposeText,
+        status: verifying ? 'VERIFYING' : 'UNPAID',
+        paymentSource: verifying ? 'SELF' : null,
       },
-      update: {},
+      update: {
+        baseFeeKopecks,
+        electricityKopecks,
+        totalKopecks: baseFeeKopecks + electricityKopecks,
+        purposeText,
+        status: verifying ? 'VERIFYING' : 'UNPAID',
+        paymentSource: verifying ? 'SELF' : null,
+        paidAt: null,
+      },
     });
   }
   console.log(`   🅿️  машино-мест: ${demoSpots.length}`);
@@ -436,6 +457,24 @@ async function main(): Promise<void> {
         fileUrl: 's3://gsk-docs/charter.pdf',
       },
     });
+  }
+
+  for (const fund of [
+    {
+      title: 'Замена въездных ворот',
+      description: 'Капитальный ремонт ворот и системы контроля доступа.',
+      goalKopecks: 30_000_000,
+      raisedKopecks: 18_000_000,
+    },
+    {
+      title: 'Видеонаблюдение паркинга',
+      description: 'Установка камер на въезде и на каждом уровне.',
+      goalKopecks: 15_000_000,
+      raisedKopecks: 4_500_000,
+    },
+  ]) {
+    const existing = await prisma.targetFund.findFirst({ where: { title: fund.title } });
+    if (!existing) await prisma.targetFund.create({ data: fund });
   }
 
   console.log('✅ Seed завершён. Пароль для всех демо-пользователей: Password123!');

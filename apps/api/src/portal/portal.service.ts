@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
-import { buildPaymentQR, invoicePurpose } from '@gsk/shared';
+import { buildPaymentQR } from '@gsk/shared';
 import type { CreateAdDto, CreateTicketDto, PortalSummary } from '@gsk/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -87,7 +87,7 @@ export class PortalService {
             },
             {
               fullName: invoice.spot.owner.fullName,
-              purpose: invoicePurpose(invoice.spot.owner.isMember),
+              purpose: invoice.purposeText,
               amountKopecks: invoice.totalKopecks,
             },
           )
@@ -95,7 +95,7 @@ export class PortalService {
       return {
         ...invoice,
         qrString,
-        purposeText: invoicePurpose(invoice.spot.owner.isMember),
+        purposeText: invoice.purposeText,
       };
     });
   }

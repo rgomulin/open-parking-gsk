@@ -24,7 +24,15 @@ export const applyStatementSchema = z.object({
   matches: z
     .array(
       z.object({
-        externalId: z.string().trim().min(1),
+        payment: z.object({
+          externalId: z.string().trim().min(1),
+          date: z.string(),
+          documentNumber: z.string(),
+          amountKopecks: z.number().int().nonnegative(),
+          payerName: z.string(),
+          recipientName: z.string(),
+          purpose: z.string(),
+        }),
         invoiceId: z.string().trim().min(1),
       }),
     )

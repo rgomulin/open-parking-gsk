@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
+import { BillingModule } from './billing/billing.module';
 import { AccountantScopeGuard } from './auth/guards/accountant-scope.guard';
 import { ConsentGuard } from './auth/guards/consent.guard';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
@@ -28,6 +29,7 @@ import { VotingModule } from './voting/voting.module';
     SettingsModule,
     PortalModule,
     MetersModule,
+    BillingModule,
     AdminModule,
     VotingModule,
     MeetingsModule,
