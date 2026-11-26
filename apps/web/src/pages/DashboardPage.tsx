@@ -1,4 +1,4 @@
-import { UserRole } from '@gsk/shared';
+import { greetingName, UserRole } from '@gsk/shared';
 import type { PortalSummary } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
 import { useApi } from '../hooks/useApi';
@@ -31,7 +31,7 @@ export function DashboardPage() {
   return (
     <div>
       <PageHeader
-        title={`Здравствуйте, ${user?.fullName.split(' ')[0] ?? ''}!`}
+        title={`Здравствуйте, ${greetingName(user?.fullName)}!`}
         subtitle={isAccountant ? 'Бухгалтер ГСК' : personLabel}
       />
 

@@ -9,4 +9,5 @@ export * from './schemas/boardMeeting';
 export * from './schemas/billing';
 export * from './calculations';
 export * from './bankStatement';
+export * from './displayName';
 export * from './types';
