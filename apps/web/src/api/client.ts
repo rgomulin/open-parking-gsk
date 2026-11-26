@@ -37,15 +37,23 @@ const isFormData = (body: unknown): body is FormData =>
 async function request(path: string, options: RequestOptions): Promise<Response> {
   const token = options.token === undefined ? getToken() : options.token;
   const body = options.body;
-  return fetch(`${BASE_URL}${path}`, {
-    method: options.method ?? 'GET',
-    headers: {
-      // FormData сам выставляет boundary — переопределять Content-Type нельзя.
-      ...(body !== undefined && !isFormData(body) ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body === undefined ? undefined : isFormData(body) ? body : JSON.stringify(body),
-  });
+  try {
+    return await fetch(`${BASE_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers: {
+        // FormData сам выставляет boundary — переопределять Content-Type нельзя.
+        ...(body !== undefined && !isFormData(body) ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : isFormData(body) ? body : JSON.stringify(body),
+    });
+  } catch (error) {
+    // Типичная причина "Failed to fetch" в браузере — не запущенный API или неверный VITE_API_URL.
+    throw new ApiException(
+      `Не удалось связаться с API (${BASE_URL}). Проверьте, что бэкенд запущен и VITE_API_URL указан верно.`,
+      0,
+    );
+  }
 }
 
 async function assertOk(response: Response): Promise<void> {
