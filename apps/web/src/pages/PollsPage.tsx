@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ADMIN_PANEL_ROLES,
   type BallotPreview,
@@ -9,6 +10,7 @@ import {
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { EvidenceActions } from '../components/EvidenceActions';
+import { Icon } from '../components/Icon';
 import { MyVotingHistory } from '../components/MyVotingHistory';
 import {
   ErrorBox,
@@ -53,6 +55,12 @@ export function PollsPage() {
       <PageHeader
         title="Голосования"
         subtitle="Общие собрания по 338-ФЗ: учитываются площадь или количество мест"
+        action={
+          <Link to="/proxies" className="btn-secondary shrink-0 !px-3 !py-2 text-xs">
+            <Icon name="proxy" size={16} />
+            Выдать доверенность
+          </Link>
+        }
       />
 
       <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
