@@ -18,6 +18,16 @@ enum UserRole {
   SECURITY
 }
 
+/**
+ * Тип лица по 338-ФЗ: MEMBER — член ГСК (владелец машино-места),
+ * OWNER — собственник без членства, STAFF — сотрудник (не собственник и не член).
+ */
+enum PersonType {
+  MEMBER
+  OWNER
+  STAFF
+}
+
 enum FeeCalcMode {
   FIXED_PER_SPOT
   PER_SQM
@@ -60,7 +70,7 @@ model User {
   passwordHash           String?
   fullName               String
   role                   UserRole  @default(USER)
-  isMember               Boolean   @default(true) // true = член ГСК, false = собственник-нечлен
+  personType             PersonType @default(MEMBER) // член ГСК / собственник без членства / сотрудник
   egrnDetails            String?   // Опционально: реквизиты выписки ЕГРН (если собственность оформлена)
   maxChatId              String?   @unique // ID чата в мессенджере MAX
   webPushSubs            Json?     // Массив подписок Web Push
@@ -175,7 +185,7 @@ model Invoice {
   targetFeeKopecks   Int           @default(0)
   electricityKopecks Int           @default(0)
   totalKopecks       Int
-  purposeText        String        // Автоматически по статусу isMember
+  purposeText        String        // Автоматически по personType владельца места
   status             InvoiceStatus @default(UNPAID)
   paidAt             DateTime?
   createdAt          DateTime      @default(now())

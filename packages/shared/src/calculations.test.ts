@@ -10,7 +10,14 @@ import {
   kopecksToRubles,
   rublesToKopecks,
 } from './calculations';
-import { FeeCalcMode, VoteWeightMode, canAssignRole, UserRole } from './roles';
+import {
+  FeeCalcMode,
+  VoteWeightMode,
+  canAssignRole,
+  isGskMember,
+  PersonType,
+  UserRole,
+} from './roles';
 
 describe('calcFeeKopecks', () => {
   const area = 14.5;
@@ -99,7 +106,7 @@ describe('buildInvoicePurpose', () => {
   it('для члена ГСК использует членский взнос', () => {
     expect(
       buildInvoicePurpose({
-        isMember: true,
+        personType: PersonType.MEMBER,
         period: '2026-11',
         spotNumber: 'A-101',
         ownerName: 'Иванов Иван Иванович',
@@ -110,7 +117,7 @@ describe('buildInvoicePurpose', () => {
   it('для собственника без членства — плату за содержание общего имущества', () => {
     expect(
       buildInvoicePurpose({
-        isMember: false,
+        personType: PersonType.OWNER,
         period: '2026-11',
         spotNumber: 'C-301',
         ownerName: 'Петров Пётр',
@@ -191,9 +198,17 @@ describe('голосование и 338-ФЗ', () => {
   });
 
   it('338-ФЗ: правление — только для членов ГСК', () => {
-    expect(canAssignRole(UserRole.BOARD_MEMBER, false)).toBe(false);
-    expect(canAssignRole(UserRole.BOARD_MEMBER, true)).toBe(true);
-    expect(canAssignRole(UserRole.ACCOUNTANT, false)).toBe(true);
+    expect(canAssignRole(UserRole.BOARD_MEMBER, PersonType.OWNER)).toBe(false);
+    expect(canAssignRole(UserRole.BOARD_MEMBER, PersonType.STAFF)).toBe(false);
+    expect(canAssignRole(UserRole.BOARD_MEMBER, PersonType.MEMBER)).toBe(true);
+    expect(canAssignRole(UserRole.ACCOUNTANT, PersonType.STAFF)).toBe(true);
+    expect(canAssignRole(UserRole.CHAIRMAN, PersonType.STAFF)).toBe(true);
+  });
+
+  it('MEMBERS_ONLY доступен только MEMBER, не OWNER и не STAFF', () => {
+    expect(isGskMember(PersonType.MEMBER)).toBe(true);
+    expect(isGskMember(PersonType.OWNER)).toBe(false);
+    expect(isGskMember(PersonType.STAFF)).toBe(false);
   });
 
   it('вес голоса считается по площади или по числу мест', () => {

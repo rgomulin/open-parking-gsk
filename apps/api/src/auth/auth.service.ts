@@ -98,7 +98,7 @@ export class AuthService {
       accessToken: this.jwt.sign({
         sub: user.id,
         role: user.role,
-        isMember: user.isMember,
+        personType: user.personType,
         fullName: user.fullName,
       }),
       user: this.toAuthUser(user),
@@ -112,7 +112,7 @@ export class AuthService {
       email: user.email,
       fullName: user.fullName,
       role: user.role as AuthUser['role'],
-      isMember: user.isMember,
+      personType: user.personType as AuthUser['personType'],
       egrnDetails: user.egrnDetails,
       pdnConsentAt: user.pdnConsentAt?.toISOString() ?? null,
       createdAt: user.createdAt.toISOString(),

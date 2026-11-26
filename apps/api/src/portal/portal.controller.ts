@@ -11,7 +11,7 @@ export class PortalController {
 
   @Get('summary')
   summary(@CurrentUser() user: RequestUser) {
-    return this.portal.summary(user.sub, user.role, user.isMember);
+    return this.portal.summary(user.sub, user.role, user.personType);
   }
 
   @Get('spots')
@@ -26,7 +26,7 @@ export class PortalController {
 
   @Get('polls')
   polls(@CurrentUser() user: RequestUser) {
-    return this.portal.polls(user.isMember, user.sub);
+    return this.portal.polls(user.personType, user.sub);
   }
 
   @Get('tickets')

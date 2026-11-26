@@ -17,6 +17,25 @@ export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
 export const USER_ROLES = Object.values(UserRole);
 
+/**
+ * Тип лица (338-ФЗ). Это не.role и не «флаг собственника»:
+ * MEMBER — член ГСК и владелец машино-места,
+ * OWNER — собственник машино-места без членства в ГСК,
+ * STAFF — сотрудник ГСК (охрана, бухгалтер, сторонний председатель), не собственник.
+ */
+export const PersonType = {
+  MEMBER: 'MEMBER',
+  OWNER: 'OWNER',
+  STAFF: 'STAFF',
+} as const;
+export type PersonType = (typeof PersonType)[keyof typeof PersonType];
+export const PERSON_TYPES = Object.values(PersonType);
+
+/** Член ГСК (имеет право голоса в MEMBERS_ONLY и платит членский взнос). */
+export function isGskMember(personType: PersonType): boolean {
+  return personType === PersonType.MEMBER;
+}
+
 /** Роли, которым доступна панель управления (в разных объёмах). */
 export const ADMIN_PANEL_ROLES: UserRole[] = [
   UserRole.ADMIN,
@@ -122,9 +141,9 @@ export const VoterScope = {
 } as const;
 export type VoterScope = (typeof VoterScope)[keyof typeof VoterScope];
 
-/** 338-ФЗ: члена правления можно назначить только члену ГСК. */
-export function canAssignRole(role: UserRole, isMember: boolean): boolean {
+/** 338-ФЗ: члена правления можно назначить только члену ГСК (PersonType.MEMBER). */
+export function canAssignRole(role: UserRole, personType: PersonType): boolean {
   // Только BOARD_MEMBER ограничен 338-ФЗ. Председатель и бухгалтер могут быть
   // сторонними сотрудниками (по трудовому договору), но не голосуют в MEMBERS_ONLY.
-  return !(role === UserRole.BOARD_MEMBER && !isMember);
+  return !(role === UserRole.BOARD_MEMBER && personType !== PersonType.MEMBER);
 }

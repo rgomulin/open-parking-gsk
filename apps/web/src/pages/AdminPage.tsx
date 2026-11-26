@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { kopecksToRubles, UserRole } from '@gsk/shared';
+import { kopecksToRubles, PersonType, UserRole } from '@gsk/shared';
 import type {
   AdminInvoiceSummary,
   CreateUserDto,
@@ -25,7 +25,7 @@ import type { GskDoc, Poll, ProxyDoc, RegistryUser, SystemSettings } from '../ty
 
 interface RoleDraft {
   role: RegistryUser['role'];
-  isMember: boolean;
+  personType: PersonType;
 }
 
 export function AdminPage() {
@@ -48,13 +48,21 @@ export function AdminPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [newUser, setNewUser] = useState({
+  const [newUser, setNewUser] = useState<{
+    fullName: string;
+    phone: string;
+    email: string;
+    password: string;
+    role: RegistryUser['role'];
+    personType: PersonType;
+    egrnDetails: string;
+  }>({
     fullName: '',
     phone: '',
     email: '',
     password: '',
-    role: UserRole.USER as RegistryUser['role'],
-    isMember: true,
+    role: UserRole.USER,
+    personType: PersonType.MEMBER,
     egrnDetails: '',
   });
   const [drafts, setDrafts] = useState<Record<string, RoleDraft>>({});
@@ -69,7 +77,7 @@ export function AdminPage() {
     if (!users.data) return;
     setDrafts(
       Object.fromEntries(
-        users.data.map((item) => [item.id, { role: item.role, isMember: item.isMember }]),
+        users.data.map((item) => [item.id, { role: item.role, personType: item.personType }]),
       ),
     );
   }, [users.data]);
@@ -115,7 +123,7 @@ export function AdminPage() {
         fullName: newUser.fullName,
         password: newUser.password,
         role: newUser.role,
-        isMember: newUser.isMember,
+        personType: newUser.personType,
         egrnDetails: newUser.egrnDetails || null,
       };
       if (newUser.phone) body.phone = newUser.phone;
@@ -128,7 +136,7 @@ export function AdminPage() {
         email: '',
         password: '',
         role: UserRole.USER,
-        isMember: true,
+        personType: PersonType.MEMBER,
         egrnDetails: '',
       });
       users.reload();
@@ -547,7 +555,8 @@ export function AdminPage() {
                     setNewUser({
                       ...newUser,
                       role,
-                      isMember: role === UserRole.CHAIRMAN ? false : newUser.isMember,
+                      personType:
+                        role === UserRole.CHAIRMAN ? PersonType.STAFF : newUser.personType,
                     });
                   }}
                 >
@@ -556,32 +565,21 @@ export function AdminPage() {
                   ))}
                 </select>
               </div>
-              {newUser.role === UserRole.CHAIRMAN ? (
-                <div>
-                  <label className="label" htmlFor="new-chairman-type">Тип председателя</label>
-                  <select
-                    id="new-chairman-type"
-                    className="input"
-                    value={newUser.isMember ? 'member' : 'external'}
-                    onChange={(e) =>
-                      setNewUser({ ...newUser, isMember: e.target.value === 'member' })
-                    }
-                  >
-                    <option value="external">Сторонний (трудовой договор)</option>
-                    <option value="member">Член ГСК</option>
-                  </select>
-                </div>
-              ) : (
-                <label className="flex items-center gap-2 pt-6 text-sm text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={newUser.isMember}
-                    onChange={(e) => setNewUser({ ...newUser, isMember: e.target.checked })}
-                    className="h-4 w-4 accent-brand-600"
-                  />
-                  Член ГСК
-                </label>
-              )}
+              <div>
+                <label className="label" htmlFor="new-person-type">Тип лица</label>
+                <select
+                  id="new-person-type"
+                  className="input"
+                  value={newUser.personType}
+                  onChange={(e) =>
+                    setNewUser({ ...newUser, personType: e.target.value as PersonType })
+                  }
+                >
+                  <option value={PersonType.MEMBER}>Член ГСК</option>
+                  <option value={PersonType.OWNER}>Собственник без членства</option>
+                  <option value={PersonType.STAFF}>Сотрудник (не собственник)</option>
+                </select>
+              </div>
               <div className="sm:col-span-2">
                 <label className="label" htmlFor="new-egrn">Реквизиты ЕГРН (необязательно)</label>
                 <input
@@ -613,14 +611,20 @@ export function AdminPage() {
         <div className="space-y-2">
           {users.data?.map((item) => {
             const draft = drafts[item.id];
-            const invalid = draft?.role === UserRole.BOARD_MEMBER && !draft.isMember;
+            const invalid =
+              draft?.role === UserRole.BOARD_MEMBER && draft.personType !== PersonType.MEMBER;
             return (
               <div key={item.id} className="rounded-xl border border-slate-200 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold text-slate-900">{item.fullName}</p>
                     <p className="text-xs text-slate-500">
-                      {item.phone ?? '—'} · {item.email ?? '—'} · мест: {item._count.spots}
+                      {item.phone ?? '—'} · {item.email ?? '—'} · мест: {item._count.spots} ·{' '}
+                      {item.personType === PersonType.MEMBER
+                        ? 'член ГСК'
+                        : item.personType === PersonType.OWNER
+                          ? 'собственник-нечлен'
+                          : 'сотрудник'}
                     </p>
                   </div>
                   <RolePill role={item.role} />
@@ -639,7 +643,8 @@ export function AdminPage() {
                             [item.id]: {
                               ...draft,
                               role,
-                              isMember: role === UserRole.CHAIRMAN ? false : draft.isMember,
+                              personType:
+                                role === UserRole.CHAIRMAN ? PersonType.STAFF : draft.personType,
                             },
                           });
                         }}
@@ -651,39 +656,23 @@ export function AdminPage() {
                         ))}
                       </select>
                     </div>
-                    {draft.role === UserRole.CHAIRMAN ? (
-                      <div className="min-w-40 flex-1">
-                        <label className="label">Тип председателя</label>
-                        <select
-                          className="input"
-                          value={draft.isMember ? 'member' : 'external'}
-                          onChange={(e) =>
-                            setDrafts({
-                              ...drafts,
-                              [item.id]: { ...draft, isMember: e.target.value === 'member' },
-                            })
-                          }
-                        >
-                          <option value="external">Сторонний (трудовой договор)</option>
-                          <option value="member">Член ГСК</option>
-                        </select>
-                      </div>
-                    ) : (
-                      <label className="flex items-center gap-2 pb-2.5 text-sm text-slate-600">
-                        <input
-                          type="checkbox"
-                          checked={draft.isMember}
-                          onChange={(e) =>
-                            setDrafts({
-                              ...drafts,
-                              [item.id]: { ...draft, isMember: e.target.checked },
-                            })
-                          }
-                          className="h-4 w-4 accent-brand-600"
-                        />
-                        Член ГСК
-                      </label>
-                    )}
+                    <div className="min-w-40 flex-1">
+                      <label className="label">Тип лица</label>
+                      <select
+                        className="input"
+                        value={draft.personType}
+                        onChange={(e) =>
+                          setDrafts({
+                            ...drafts,
+                            [item.id]: { ...draft, personType: e.target.value as PersonType },
+                          })
+                        }
+                      >
+                        <option value={PersonType.MEMBER}>Член ГСК</option>
+                        <option value={PersonType.OWNER}>Собственник без членства</option>
+                        <option value={PersonType.STAFF}>Сотрудник (не собственник)</option>
+                      </select>
+                    </div>
                     <button
                       type="button"
                       className="btn !px-3 !py-2 text-xs"

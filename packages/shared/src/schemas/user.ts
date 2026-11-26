@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { UserRole, canAssignRole } from '../roles';
+import { canAssignRole, PersonType, UserRole } from '../roles';
 import { phoneSchema } from './auth';
+
+const personTypeSchema = z.enum([PersonType.MEMBER, PersonType.OWNER, PersonType.STAFF]);
 
 /** Создание пользователя администратором. Председатель может быть сторонним. */
 export const createUserSchema = z
@@ -17,11 +19,11 @@ export const createUserSchema = z
       UserRole.ADMIN,
       UserRole.SECURITY,
     ]),
-    isMember: z.boolean(),
+    personType: personTypeSchema,
     egrnDetails: z.string().trim().nullable().optional(),
   })
-  .refine((data) => canAssignRole(data.role, data.isMember), {
-    message: 'Членом правления можно назначить только члена ГСК (isMember = true)',
+  .refine((data) => canAssignRole(data.role, data.personType), {
+    message: 'Членом правления можно назначить только члена ГСК (personType = MEMBER)',
     path: ['role'],
   })
   .refine((data) => data.phone || data.email, {
@@ -35,8 +37,9 @@ export const updateProfileSchema = z.object({
 });
 
 /**
- * Назначение роли. 338-ФЗ: BOARD_MEMBER доступен только пользователям с isMember = true.
- * Проверка дублируется на бэкенде в UsersService.updateRole.
+ * Назначение роли. 338-ФЗ: BOARD_MEMBER доступен только пользователям с
+ * personType = MEMBER. Проверка дублируется на бэкенде в UsersService.updateRole
+ * и на уровне БД (CHECK + триггеры).
  */
 export const updateRoleSchema = z
   .object({
@@ -48,10 +51,10 @@ export const updateRoleSchema = z
       UserRole.ADMIN,
       UserRole.SECURITY,
     ]),
-    isMember: z.boolean(),
+    personType: personTypeSchema,
   })
-  .refine((data) => canAssignRole(data.role, data.isMember), {
-    message: 'Членом правления можно назначить только члена ГСК (isMember = true)',
+  .refine((data) => canAssignRole(data.role, data.personType), {
+    message: 'Членом правления можно назначить только члена ГСК (personType = MEMBER)',
     path: ['role'],
   });
 

@@ -1,4 +1,4 @@
-import type { UserRole } from './roles';
+import type { PersonType, UserRole } from './roles';
 import type { BankPayment, StatementCandidate } from './bankStatement';
 
 export interface AuthUser {
@@ -7,7 +7,7 @@ export interface AuthUser {
   email: string | null;
   fullName: string;
   role: UserRole;
-  isMember: boolean;
+  personType: PersonType;
   egrnDetails: string | null;
   pdnConsentAt: string | null;
   createdAt: string;
@@ -68,7 +68,7 @@ export interface BoardMeetingEvidencePackage {
   participants: Array<{
     fullName: string;
     role: string;
-    isMember: boolean;
+    personType: PersonType;
     response: {
       type: 'CONFIRM' | 'PROPOSE_DATE';
       agreedToAt: string | null;

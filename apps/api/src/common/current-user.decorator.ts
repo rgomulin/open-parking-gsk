@@ -1,10 +1,10 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import type { UserRole } from '@gsk/shared';
+import type { PersonType, UserRole } from '@gsk/shared';
 
 export interface RequestUser {
   sub: string;
   role: UserRole;
-  isMember: boolean;
+  personType: PersonType;
   fullName: string;
   pdnConsentAt: Date | null;
 }

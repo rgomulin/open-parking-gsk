@@ -30,7 +30,7 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 
 type InvoiceWithSpot = Prisma.InvoiceGetPayload<{
-  include: { spot: { select: { number: true; owner: { select: { fullName: true; isMember: true } } } } };
+  include: { spot: { select: { number: true; owner: { select: { fullName: true; personType: true } } } } };
 }>;
 
 /** Сервис начислений, сверки оплат и целевых фондов (Спринт 3). */
@@ -95,7 +95,7 @@ export class BillingService {
     const settings = await this.settings();
     const spots = await this.prisma.parkingSpot.findMany({
       include: {
-        owner: { select: { fullName: true, isMember: true } },
+        owner: { select: { fullName: true, personType: true } },
         meters: { include: { readings: true } },
       },
       orderBy: { number: 'asc' },
@@ -137,7 +137,7 @@ export class BillingService {
         Number(spot.areaSqm),
       );
       const purposeText = buildInvoicePurpose({
-        isMember: spot.owner.isMember,
+        personType: spot.owner.personType,
         period: dto.period,
         spotNumber: spot.number,
         ownerName: spot.owner.fullName,
@@ -299,7 +299,7 @@ export class BillingService {
         spot: {
           select: {
             number: true,
-            owner: { select: { fullName: true, isMember: true } },
+            owner: { select: { fullName: true, personType: true } },
           },
         },
       },

@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
-import { buildPaymentQR } from '@gsk/shared';
+import { buildPaymentQR, isGskMember, PersonType } from '@gsk/shared';
+import type { PersonType as PersonTypeId } from '@gsk/shared';
 import type { CreateAdDto, CreateTicketDto, PortalSummary } from '@gsk/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -14,14 +15,18 @@ export class PortalService {
     return role === UserRole.ADMIN ? {} : { ownerId: userId };
   }
 
-  private pollScope(isMember: boolean): Prisma.PollWhereInput {
+  private pollScope(personType: PersonTypeId): Prisma.PollWhereInput {
+    // Сотрудники не являются собственниками и не участвуют ни в каких голосованиях.
+    if (personType === PersonType.STAFF) return { id: '__none__', status: 'ACTIVE' };
     return {
       status: 'ACTIVE',
-      voterScope: isMember ? { in: ['ALL_OWNERS', 'MEMBERS_ONLY'] } : 'ALL_OWNERS',
+      voterScope: isGskMember(personType)
+        ? { in: ['ALL_OWNERS', 'MEMBERS_ONLY'] }
+        : 'ALL_OWNERS',
     };
   }
 
-  async summary(userId: string, role: UserRole, isMember: boolean): Promise<PortalSummary> {
+  async summary(userId: string, role: UserRole, personType: PersonTypeId): Promise<PortalSummary> {
     const spots = await this.prisma.parkingSpot.findMany({ where: this.spotScope(userId, role) });
     const spotIds = spots.map((spot) => spot.id);
     const [openTickets, unpaidInvoices, activePolls, unreadNotifications, meters] =
@@ -32,7 +37,7 @@ export class PortalService {
         this.prisma.invoice.count({
           where: { spotId: { in: spotIds }, status: { in: ['UNPAID', 'OVERDUE'] } },
         }),
-        this.prisma.poll.count({ where: this.pollScope(isMember) }),
+        this.prisma.poll.count({ where: this.pollScope(personType) }),
         this.prisma.notification.count({ where: { userId, isRead: false } }),
         this.prisma.meter.count({ where: { spotId: { in: spotIds } } }),
       ]);
@@ -51,12 +56,12 @@ export class PortalService {
   spots(userId: string, role: UserRole) {
     return this.prisma.parkingSpot.findMany({
       where: this.spotScope(userId, role),
-      include: { owner: { select: { id: true, fullName: true, isMember: true } } },
+      include: { owner: { select: { id: true, fullName: true, personType: true } } },
       orderBy: { number: 'asc' },
     });
   }
 
-  /** Квитанции с QR по ГОСТ Р 56042-2014, назначение платежа зависит от isMember. */
+  /** Квитанции с QR по ГОСТ Р 56042-2014, назначение платежа зависит от personType. */
   async invoices(userId: string, role: UserRole) {
     const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
     const invoices = await this.prisma.invoice.findMany({
@@ -65,7 +70,7 @@ export class PortalService {
         spot: {
           select: {
             number: true,
-            owner: { select: { id: true, fullName: true, isMember: true } },
+            owner: { select: { id: true, fullName: true, personType: true } },
           },
         },
       },
@@ -100,9 +105,9 @@ export class PortalService {
     });
   }
 
-  async polls(isMember: boolean, userId: string) {
+  async polls(personType: PersonTypeId, userId: string) {
     const polls = await this.prisma.poll.findMany({
-      where: this.pollScope(isMember),
+      where: this.pollScope(personType),
       include: {
         questions: { orderBy: { order: 'asc' }, include: { options: true } },
         _count: { select: { votes: true } },

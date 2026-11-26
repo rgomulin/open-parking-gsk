@@ -1,4 +1,4 @@
-import { FeeCalcMode, VoteWeightMode } from './roles';
+import { FeeCalcMode, PersonType, VoteWeightMode } from './roles';
 
 export interface FeeSettings {
   feeCalcMode: FeeCalcMode;
@@ -48,21 +48,24 @@ export function isQuorumReached(
 }
 
 /** Базовый текст назначения платежа по 338-ФЗ (без деталей периода и места). */
-export function invoicePurpose(isMember: boolean): string {
-  return isMember ? 'Членский взнос' : 'Плата за содержание общего имущества';
+export function invoicePurpose(personType: PersonType): string {
+  return personType === PersonType.MEMBER
+    ? 'Членский взнос'
+    : 'Плата за содержание общего имущества';
 }
 
 /**
  * Полное назначение платежа для квитанции. Для членов ГСК — членский взнос,
  * для собственников без членства — плата за содержание общего имущества (338-ФЗ).
+ * Сотрудники не владеют местами, поэтому квитанций у них быть не должно.
  */
 export function buildInvoicePurpose(input: {
-  isMember: boolean;
+  personType: PersonType;
   period: string;
   spotNumber: string;
   ownerName: string;
 }): string {
-  const prefix = invoicePurpose(input.isMember);
+  const prefix = invoicePurpose(input.personType);
   return `${prefix} и оплата э/э за ${input.period}, место №${input.spotNumber}, ${input.ownerName}`;
 }
 

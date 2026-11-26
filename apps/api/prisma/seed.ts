@@ -1,6 +1,11 @@
 import { PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@prisma/client';
 import { hashSync } from 'bcryptjs';
-import { buildInvoicePurpose, calcElectricityKopecks, calcFeeKopecks } from '@gsk/shared';
+import {
+  buildInvoicePurpose,
+  calcElectricityKopecks,
+  calcFeeKopecks,
+  PersonType,
+} from '@gsk/shared';
 
 const prisma = new PrismaClient();
 const period = new Date().toISOString().slice(0, 7);
@@ -24,7 +29,7 @@ const demoUsers = [
     email: 'admin@gsk.local',
     fullName: 'Иванов Иван Иванович (администратор)',
     role: 'ADMIN' as const,
-    isMember: true,
+    personType: PersonType.MEMBER,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-123 от 12.01.2024',
     consent: true,
   },
@@ -33,7 +38,7 @@ const demoUsers = [
     email: 'board@gsk.local',
     fullName: 'Петров Пётр Петрович (правление)',
     role: 'BOARD_MEMBER' as const,
-    isMember: true,
+    personType: PersonType.MEMBER,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-124 от 15.01.2024',
     consent: false, // демонстрация согласия по 152-ФЗ при первом входе
   },
@@ -42,8 +47,8 @@ const demoUsers = [
     email: 'chairman@gsk.local',
     fullName: 'Соколов Сергей Сергеевич (председатель правления, сторонний)',
     role: 'CHAIRMAN' as const,
-    isMember: false, // председатель по трудовому договору, не член ГСК
-    egrnDetails: 'Выписка ЕГРН № 77/001/2024-130 от 18.01.2024',
+    personType: PersonType.STAFF, // председатель по трудовому договору, не член ГСК
+    egrnDetails: null,
     consent: false,
   },
   {
@@ -51,7 +56,7 @@ const demoUsers = [
     email: 'accountant@gsk.local',
     fullName: 'Николаева Елена Николаевна (бухгалтер)',
     role: 'ACCOUNTANT' as const,
-    isMember: false, // сотрудник по трудовому договору
+    personType: PersonType.STAFF, // сотрудник по трудовому договору
     egrnDetails: null,
     consent: false,
   },
@@ -60,7 +65,7 @@ const demoUsers = [
     email: 'security@gsk.local',
     fullName: 'Сидоров Сидор Сидорович (охрана)',
     role: 'SECURITY' as const,
-    isMember: false,
+    personType: PersonType.STAFF,
     egrnDetails: null,
     consent: false,
   },
@@ -69,7 +74,7 @@ const demoUsers = [
     email: 'user1@gsk.local',
     fullName: 'Кузнецова Анна Сергеевна',
     role: 'USER' as const,
-    isMember: true,
+    personType: PersonType.MEMBER,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-201 от 02.02.2024',
     consent: false,
   },
@@ -78,7 +83,7 @@ const demoUsers = [
     email: 'user2@gsk.local',
     fullName: 'Смирнов Алексей Викторович',
     role: 'USER' as const,
-    isMember: true,
+    personType: PersonType.MEMBER,
     egrnDetails: null, // собственность не зарегистрирована — статус члена ГСК по реестру
     consent: false,
   },
@@ -87,7 +92,7 @@ const demoUsers = [
     email: 'user3@gsk.local',
     fullName: 'Орлова Мария Дмитриевна',
     role: 'USER' as const,
-    isMember: false,
+    personType: PersonType.OWNER,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-305 от 20.03.2024',
     consent: false,
   },
@@ -204,7 +209,7 @@ async function main(): Promise<void> {
         passwordHash,
         fullName: data.fullName,
         role: data.role as never,
-        isMember: data.isMember,
+        personType: data.personType,
         egrnDetails: data.egrnDetails,
         pdnConsentAt: data.consent ? new Date() : null,
       },
@@ -213,7 +218,7 @@ async function main(): Promise<void> {
         passwordHash,
         fullName: data.fullName,
         role: data.role as never,
-        isMember: data.isMember,
+        personType: data.personType,
         egrnDetails: data.egrnDetails,
         // Seed воспроизводим: согласие сбрасывается к демо-состоянию.
         pdnConsentAt: data.consent ? new Date() : null,
@@ -253,7 +258,7 @@ async function main(): Promise<void> {
     );
     const electricityKopecks = Math.round(settings.electricityT1Kopecks * 3);
     const purposeText = buildInvoicePurpose({
-      isMember: owner.isMember,
+      personType: owner.personType,
       period,
       spotNumber: spot.number,
       ownerName: owner.fullName,

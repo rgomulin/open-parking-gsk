@@ -1,3 +1,5 @@
+import type { PersonType } from '@gsk/shared';
+
 export interface BoardMeeting {
   id: string;
   title: string;
@@ -47,7 +49,7 @@ export interface Spot {
   number: string;
   level: string | null;
   areaSqm: string;
-  owner?: { fullName: string; isMember: boolean };
+  owner?: { fullName: string; personType: PersonType };
 }
 
 export interface MeterReading {
@@ -140,7 +142,7 @@ export interface RegistryUser {
   phone: string | null;
   email: string | null;
   role: 'USER' | 'BOARD_MEMBER' | 'CHAIRMAN' | 'ACCOUNTANT' | 'ADMIN' | 'SECURITY';
-  isMember: boolean;
+  personType: PersonType;
   egrnDetails: string | null;
   isActive: boolean;
   pdnConsentAt: string | null;
@@ -172,7 +174,7 @@ export interface ProxyDoc {
   fileUrl: string;
   validUntil: string;
   isApproved: boolean;
-  principal: { fullName: string; isMember: boolean };
+  principal: { fullName: string; personType: PersonType };
   agent: { fullName: string };
 }
 

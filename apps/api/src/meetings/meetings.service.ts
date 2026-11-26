@@ -313,7 +313,7 @@ export class MeetingsService {
         createdBy: { select: { fullName: true } },
         secretary: { select: { fullName: true } },
         participants: {
-          include: { user: { select: { fullName: true, role: true, isMember: true } } },
+          include: { user: { select: { fullName: true, role: true, personType: true } } },
         },
         responses: { include: { user: { select: { fullName: true } } } },
         documents: { include: { uploadedBy: { select: { fullName: true } } } },
@@ -327,7 +327,7 @@ export class MeetingsService {
       return {
         fullName: participant.user.fullName,
         role: participant.user.role,
-        isMember: participant.user.isMember,
+        personType: participant.user.personType,
         response: response
           ? {
               type: response.type as 'CONFIRM' | 'PROPOSE_DATE',

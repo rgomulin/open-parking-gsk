@@ -10,7 +10,7 @@ export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateUserDto) {
-    if (!canAssignRole(dto.role, dto.isMember)) {
+    if (!canAssignRole(dto.role, dto.personType)) {
       throw new ForbiddenException('Членом правления можно назначить только члена ГСК');
     }
     try {
@@ -21,7 +21,7 @@ export class UsersService {
           email: dto.email ?? null,
           passwordHash: await hash(dto.password, 10),
           role: dto.role as never,
-          isMember: dto.isMember,
+          personType: dto.personType,
           egrnDetails: dto.egrnDetails ?? null,
         },
         select: {
@@ -30,7 +30,7 @@ export class UsersService {
           phone: true,
           email: true,
           role: true,
-          isMember: true,
+          personType: true,
           egrnDetails: true,
         },
       });
@@ -51,7 +51,7 @@ export class UsersService {
         email: true,
         fullName: true,
         role: true,
-        isMember: true,
+        personType: true,
         egrnDetails: true,
         isActive: true,
         pdnConsentAt: true,
@@ -83,14 +83,14 @@ export class UsersService {
         email: true,
         phone: true,
         role: true,
-        isMember: true,
+        personType: true,
         egrnDetails: true,
       },
     });
   }
 
   /**
-   * 338-ФЗ: BOARD_MEMBER назначается только пользователям с isMember = true.
+   * 338-ФЗ: BOARD_MEMBER назначается только пользователям с personType = MEMBER.
    * CHAIRMAN может быть сторонним председателем по трудовому договору.
    * Проверка дублирует Zod-схему updateRoleSchema на случай прямых вызовов API.
    */
@@ -98,9 +98,9 @@ export class UsersService {
     const target = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!target) throw new NotFoundException('Пользователь не найден');
 
-    if (!canAssignRole(dto.role, dto.isMember)) {
+    if (!canAssignRole(dto.role, dto.personType)) {
       throw new ForbiddenException(
-        'Членом правления можно назначить только члена ГСК (isMember = true)',
+        'Членом правления можно назначить только члена ГСК (personType = MEMBER)',
       );
     }
     if (target.id === adminId && dto.role !== 'ADMIN') {
@@ -109,12 +109,12 @@ export class UsersService {
 
     return this.prisma.user.update({
       where: { id: userId },
-      data: { role: dto.role, isMember: dto.isMember },
+      data: { role: dto.role, personType: dto.personType },
       select: {
         id: true,
         fullName: true,
         role: true,
-        isMember: true,
+        personType: true,
         egrnDetails: true,
       },
     });
