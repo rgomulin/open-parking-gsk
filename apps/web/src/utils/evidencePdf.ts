@@ -4,17 +4,7 @@ import type {
   EvidencePackage,
   MemberEvidencePackage,
 } from '@gsk/shared';
-
-/** pdfmake с шрифтами грузится только при генерации PDF, не в стартовом бандле. */
-async function loadPdfMake() {
-  const [pdfMake, fontsModule] = await Promise.all([
-    import('pdfmake/build/pdfmake'),
-    import('pdfmake/build/vfs_fonts'),
-  ]);
-  const fonts = (fontsModule as { default?: unknown }).default ?? fontsModule;
-  Object.assign(pdfMake, { vfs: fonts });
-  return pdfMake;
-}
+import { loadPdfMake } from './pdfLoader';
 
 const styles = {
   title: { fontSize: 18, bold: true, margin: [0, 0, 0, 4] as [number, number, number, number] },

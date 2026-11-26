@@ -1,16 +1,6 @@
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { PortalInvoiceView } from '@gsk/shared';
-
-/** pdfmake с кириллицей грузится лениво, только при скачивании квитанции. */
-async function loadPdfMake() {
-  const [pdfMake, fontsModule] = await Promise.all([
-    import('pdfmake/build/pdfmake'),
-    import('pdfmake/build/vfs_fonts'),
-  ]);
-  const fonts = (fontsModule as { default?: unknown }).default ?? fontsModule;
-  Object.assign(pdfMake, { vfs: fonts });
-  return pdfMake;
-}
+import { loadPdfMake } from './pdfLoader';
 
 function money(kopecks: number): string {
   return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' }).format(
