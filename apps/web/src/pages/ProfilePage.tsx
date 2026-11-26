@@ -1,4 +1,3 @@
-import { PersonType } from '@gsk/shared';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBox, formatDate, Loading, PageHeader, RolePill } from '../components/ui';
@@ -23,12 +22,13 @@ export function ProfilePage() {
           <div>
             <p className="text-lg font-bold">{user?.fullName}</p>
             <p className="text-sm text-slate-500">
-              {user?.personType === PersonType.MEMBER
+              {user?.isMember
                 ? 'Член ГСК'
-                : user?.personType === PersonType.OWNER
+                : user?.isOwnerNonMember
                   ? 'Собственник без членства'
-                  : 'Сотрудник ГСК (не собственник)'}
+                  : 'Сотрудник ГСК (без машино-места)'}
             </p>
+            {user?.isStaff && <p className="text-xs text-slate-400">Работает в ГСК</p>}
           </div>
           {user && <RolePill role={user.role} />}
         </div>

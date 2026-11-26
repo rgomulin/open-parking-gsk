@@ -42,9 +42,9 @@ export function PrivacyPage() {
 
       <LegalSection title="2. Категории субъектов и состав обрабатываемых данных">
         <p>
-          Субъекты: члены ГСК (<code>personType = MEMBER</code>), собственники машино-мест без
-          членства (<code>OWNER</code>), сотрудники ГСК (<code>STAFF</code>), представители по
-          доверенности и посетители сайта.
+          Субъекты: члены ГСК (<code>isMember = true</code>), собственники машино-мест без
+          членства (<code>isOwnerNonMember = true</code>), сотрудники ГСК (<code>isStaff = true</code>,
+          может сочетаться с членством или владением), представители по доверенности и посетители сайта.
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>

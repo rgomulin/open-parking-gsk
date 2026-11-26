@@ -1,10 +1,21 @@
 import { z } from 'zod';
-import { canAssignRole, PersonType, UserRole } from '../roles';
+import { canAssignRole, UserRole } from '../roles';
 import { phoneSchema } from './auth';
 
-const personTypeSchema = z.enum([PersonType.MEMBER, PersonType.OWNER, PersonType.STAFF]);
+/** Признаки лица: STAFF не исключает членство и владение, а MEMBER и OWNER_NON_MEMBER несовместимы. */
+const flags = {
+  isMember: z.boolean(),
+  isOwnerNonMember: z.boolean(),
+  isStaff: z.boolean(),
+};
 
-/** Создание пользователя администратором. Председатель может быть сторонним. */
+const exclusive = (data: {
+  isMember: boolean;
+  isOwnerNonMember: boolean;
+}): boolean => !(data.isMember && data.isOwnerNonMember);
+
+const exclusiveMessage = 'Нельзя быть одновременно членом ГСК и собственником без членства';
+
 export const createUserSchema = z
   .object({
     fullName: z.string().trim().min(2, 'Укажите ФИО'),
@@ -19,11 +30,12 @@ export const createUserSchema = z
       UserRole.ADMIN,
       UserRole.SECURITY,
     ]),
-    personType: personTypeSchema,
+    ...flags,
     egrnDetails: z.string().trim().nullable().optional(),
   })
-  .refine((data) => canAssignRole(data.role, data.personType), {
-    message: 'Членом правления можно назначить только члена ГСК (personType = MEMBER)',
+  .refine(exclusive, { message: exclusiveMessage, path: ['isOwnerNonMember'] })
+  .refine((data) => canAssignRole(data.role, data.isMember), {
+    message: 'Членом правления можно назначить только члена ГСК (isMember = true)',
     path: ['role'],
   })
   .refine((data) => data.phone || data.email, {
@@ -37,9 +49,8 @@ export const updateProfileSchema = z.object({
 });
 
 /**
- * Назначение роли. 338-ФЗ: BOARD_MEMBER доступен только пользователям с
- * personType = MEMBER. Проверка дублируется на бэкенде в UsersService.updateRole
- * и на уровне БД (CHECK + триггеры).
+ * Изменение роли и признаков лица. 338-ФЗ: BOARD_MEMBER только для isMember = true.
+ * Проверки дублируются в UsersService и в CHECK-ограничениях БД.
  */
 export const updateRoleSchema = z
   .object({
@@ -51,10 +62,11 @@ export const updateRoleSchema = z
       UserRole.ADMIN,
       UserRole.SECURITY,
     ]),
-    personType: personTypeSchema,
+    ...flags,
   })
-  .refine((data) => canAssignRole(data.role, data.personType), {
-    message: 'Членом правления можно назначить только члена ГСК (personType = MEMBER)',
+  .refine(exclusive, { message: exclusiveMessage, path: ['isOwnerNonMember'] })
+  .refine((data) => canAssignRole(data.role, data.isMember), {
+    message: 'Членом правления можно назначить только члена ГСК (isMember = true)',
     path: ['role'],
   });
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { kopecksToRubles, PersonType, UserRole } from '@gsk/shared';
+import { kopecksToRubles, UserRole } from '@gsk/shared';
 import type {
   AdminInvoiceSummary,
   CreateUserDto,
@@ -25,7 +25,9 @@ import type { GskDoc, Poll, ProxyDoc, RegistryUser, SystemSettings } from '../ty
 
 interface RoleDraft {
   role: RegistryUser['role'];
-  personType: PersonType;
+  isMember: boolean;
+  isOwnerNonMember: boolean;
+  isStaff: boolean;
 }
 
 export function AdminPage() {
@@ -54,7 +56,9 @@ export function AdminPage() {
     email: string;
     password: string;
     role: RegistryUser['role'];
-    personType: PersonType;
+    isMember: boolean;
+    isOwnerNonMember: boolean;
+    isStaff: boolean;
     egrnDetails: string;
   }>({
     fullName: '',
@@ -62,7 +66,9 @@ export function AdminPage() {
     email: '',
     password: '',
     role: UserRole.USER,
-    personType: PersonType.MEMBER,
+    isMember: true,
+    isOwnerNonMember: false,
+    isStaff: false,
     egrnDetails: '',
   });
   const [drafts, setDrafts] = useState<Record<string, RoleDraft>>({});
@@ -77,7 +83,15 @@ export function AdminPage() {
     if (!users.data) return;
     setDrafts(
       Object.fromEntries(
-        users.data.map((item) => [item.id, { role: item.role, personType: item.personType }]),
+        users.data.map((item) => [
+          item.id,
+          {
+            role: item.role,
+            isMember: item.isMember,
+            isOwnerNonMember: item.isOwnerNonMember,
+            isStaff: item.isStaff,
+          },
+        ]),
       ),
     );
   }, [users.data]);
@@ -123,7 +137,9 @@ export function AdminPage() {
         fullName: newUser.fullName,
         password: newUser.password,
         role: newUser.role,
-        personType: newUser.personType,
+        isMember: newUser.isMember,
+        isOwnerNonMember: newUser.isOwnerNonMember,
+        isStaff: newUser.isStaff,
         egrnDetails: newUser.egrnDetails || null,
       };
       if (newUser.phone) body.phone = newUser.phone;
@@ -136,7 +152,9 @@ export function AdminPage() {
         email: '',
         password: '',
         role: UserRole.USER,
-        personType: PersonType.MEMBER,
+        isMember: true,
+        isOwnerNonMember: false,
+        isStaff: false,
         egrnDetails: '',
       });
       users.reload();
@@ -555,8 +573,9 @@ export function AdminPage() {
                     setNewUser({
                       ...newUser,
                       role,
-                      personType:
-                        role === UserRole.CHAIRMAN ? PersonType.STAFF : newUser.personType,
+                      ...(role === UserRole.CHAIRMAN
+                        ? { isMember: false, isOwnerNonMember: false, isStaff: true }
+                        : {}),
                     });
                   }}
                 >
@@ -565,20 +584,53 @@ export function AdminPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="label" htmlFor="new-person-type">Тип лица</label>
-                <select
-                  id="new-person-type"
-                  className="input"
-                  value={newUser.personType}
-                  onChange={(e) =>
-                    setNewUser({ ...newUser, personType: e.target.value as PersonType })
-                  }
-                >
-                  <option value={PersonType.MEMBER}>Член ГСК</option>
-                  <option value={PersonType.OWNER}>Собственник без членства</option>
-                  <option value={PersonType.STAFF}>Сотрудник (не собственник)</option>
-                </select>
+              <div className="sm:col-span-2">
+                <p className="label">Признаки лица</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-600">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={newUser.isMember}
+                      onChange={(e) =>
+                        setNewUser({
+                          ...newUser,
+                          isMember: e.target.checked,
+                          ...(e.target.checked ? { isOwnerNonMember: false } : {}),
+                        })
+                      }
+                      className="h-4 w-4 accent-brand-600"
+                    />
+                    Член ГСК
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={newUser.isOwnerNonMember}
+                      onChange={(e) =>
+                        setNewUser({
+                          ...newUser,
+                          isOwnerNonMember: e.target.checked,
+                          ...(e.target.checked ? { isMember: false } : {}),
+                        })
+                      }
+                      className="h-4 w-4 accent-brand-600"
+                    />
+                    Собственник без членства
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={newUser.isStaff}
+                      onChange={(e) => setNewUser({ ...newUser, isStaff: e.target.checked })}
+                      className="h-4 w-4 accent-brand-600"
+                    />
+                    Работает в ГСК
+                  </label>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Сотрудник может быть одновременно членом или собственником. Членство и
+                  «собственник без членства» несовместимы.
+                </p>
               </div>
               <div className="sm:col-span-2">
                 <label className="label" htmlFor="new-egrn">Реквизиты ЕГРН (необязательно)</label>
@@ -611,8 +663,7 @@ export function AdminPage() {
         <div className="space-y-2">
           {users.data?.map((item) => {
             const draft = drafts[item.id];
-            const invalid =
-              draft?.role === UserRole.BOARD_MEMBER && draft.personType !== PersonType.MEMBER;
+            const invalid = draft?.role === UserRole.BOARD_MEMBER && !draft.isMember;
             return (
               <div key={item.id} className="rounded-xl border border-slate-200 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -620,11 +671,12 @@ export function AdminPage() {
                     <p className="font-semibold text-slate-900">{item.fullName}</p>
                     <p className="text-xs text-slate-500">
                       {item.phone ?? '—'} · {item.email ?? '—'} · мест: {item._count.spots} ·{' '}
-                      {item.personType === PersonType.MEMBER
+                      {item.isMember
                         ? 'член ГСК'
-                        : item.personType === PersonType.OWNER
+                        : item.isOwnerNonMember
                           ? 'собственник-нечлен'
-                          : 'сотрудник'}
+                          : 'без машино-места'}
+                      {item.isStaff ? ' · работает в ГСК' : ''}
                     </p>
                   </div>
                   <RolePill role={item.role} />
@@ -643,8 +695,9 @@ export function AdminPage() {
                             [item.id]: {
                               ...draft,
                               role,
-                              personType:
-                                role === UserRole.CHAIRMAN ? PersonType.STAFF : draft.personType,
+                              ...(role === UserRole.CHAIRMAN
+                                ? { isMember: false, isOwnerNonMember: false, isStaff: true }
+                                : {}),
                             },
                           });
                         }}
@@ -656,22 +709,60 @@ export function AdminPage() {
                         ))}
                       </select>
                     </div>
-                    <div className="min-w-40 flex-1">
-                      <label className="label">Тип лица</label>
-                      <select
-                        className="input"
-                        value={draft.personType}
-                        onChange={(e) =>
-                          setDrafts({
-                            ...drafts,
-                            [item.id]: { ...draft, personType: e.target.value as PersonType },
-                          })
-                        }
-                      >
-                        <option value={PersonType.MEMBER}>Член ГСК</option>
-                        <option value={PersonType.OWNER}>Собственник без членства</option>
-                        <option value={PersonType.STAFF}>Сотрудник (не собственник)</option>
-                      </select>
+                    <div className="w-full sm:w-auto">
+                      <p className="label">Признаки лица</p>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
+                        <label className="flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={draft.isMember}
+                            onChange={(e) =>
+                              setDrafts({
+                                ...drafts,
+                                [item.id]: {
+                                  ...draft,
+                                  isMember: e.target.checked,
+                                  ...(e.target.checked ? { isOwnerNonMember: false } : {}),
+                                },
+                              })
+                            }
+                            className="h-4 w-4 accent-brand-600"
+                          />
+                          Член ГСК
+                        </label>
+                        <label className="flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={draft.isOwnerNonMember}
+                            onChange={(e) =>
+                              setDrafts({
+                                ...drafts,
+                                [item.id]: {
+                                  ...draft,
+                                  isOwnerNonMember: e.target.checked,
+                                  ...(e.target.checked ? { isMember: false } : {}),
+                                },
+                              })
+                            }
+                            className="h-4 w-4 accent-brand-600"
+                          />
+                          Собственник-нечлен
+                        </label>
+                        <label className="flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={draft.isStaff}
+                            onChange={(e) =>
+                              setDrafts({
+                                ...drafts,
+                                [item.id]: { ...draft, isStaff: e.target.checked },
+                              })
+                            }
+                            className="h-4 w-4 accent-brand-600"
+                          />
+                          Работает в ГСК
+                        </label>
+                      </div>
                     </div>
                     <button
                       type="button"

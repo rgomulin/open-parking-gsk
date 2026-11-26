@@ -5,12 +5,18 @@ import type { CreateUserDto, UpdateProfileDto, UpdateRoleDto } from '@gsk/shared
 import { hash } from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 
+const flagsSelect = {
+  isMember: true,
+  isOwnerNonMember: true,
+  isStaff: true,
+} as const;
+
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateUserDto) {
-    if (!canAssignRole(dto.role, dto.personType)) {
+    if (!canAssignRole(dto.role, dto.isMember)) {
       throw new ForbiddenException('Членом правления можно назначить только члена ГСК');
     }
     try {
@@ -21,7 +27,9 @@ export class UsersService {
           email: dto.email ?? null,
           passwordHash: await hash(dto.password, 10),
           role: dto.role as never,
-          personType: dto.personType,
+          isMember: dto.isMember,
+          isOwnerNonMember: dto.isOwnerNonMember,
+          isStaff: dto.isStaff,
           egrnDetails: dto.egrnDetails ?? null,
         },
         select: {
@@ -30,7 +38,7 @@ export class UsersService {
           phone: true,
           email: true,
           role: true,
-          personType: true,
+          ...flagsSelect,
           egrnDetails: true,
         },
       });
@@ -51,7 +59,7 @@ export class UsersService {
         email: true,
         fullName: true,
         role: true,
-        personType: true,
+        ...flagsSelect,
         egrnDetails: true,
         isActive: true,
         pdnConsentAt: true,
@@ -83,24 +91,24 @@ export class UsersService {
         email: true,
         phone: true,
         role: true,
-        personType: true,
+        ...flagsSelect,
         egrnDetails: true,
       },
     });
   }
 
   /**
-   * 338-ФЗ: BOARD_MEMBER назначается только пользователям с personType = MEMBER.
-   * CHAIRMAN может быть сторонним председателем по трудовому договору.
-   * Проверка дублирует Zod-схему updateRoleSchema на случай прямых вызовов API.
+   * 338-ФЗ: BOARD_MEMBER назначается только пользователям с isMember = true.
+   * CHAIRMAN может быть как членом/собственником, так и сторонним сотрудником.
+   * Проверки дублируют Zod-схему и CHECK-ограничения БД.
    */
   async updateRole(adminId: string, userId: string, dto: UpdateRoleDto) {
     const target = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!target) throw new NotFoundException('Пользователь не найден');
 
-    if (!canAssignRole(dto.role, dto.personType)) {
+    if (!canAssignRole(dto.role, dto.isMember)) {
       throw new ForbiddenException(
-        'Членом правления можно назначить только члена ГСК (personType = MEMBER)',
+        'Членом правления можно назначить только члена ГСК (isMember = true)',
       );
     }
     if (target.id === adminId && dto.role !== 'ADMIN') {
@@ -109,12 +117,17 @@ export class UsersService {
 
     return this.prisma.user.update({
       where: { id: userId },
-      data: { role: dto.role, personType: dto.personType },
+      data: {
+        role: dto.role,
+        isMember: dto.isMember,
+        isOwnerNonMember: dto.isOwnerNonMember,
+        isStaff: dto.isStaff,
+      },
       select: {
         id: true,
         fullName: true,
         role: true,
-        personType: true,
+        ...flagsSelect,
         egrnDetails: true,
       },
     });

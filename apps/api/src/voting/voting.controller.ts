@@ -16,7 +16,11 @@ export class VotingController {
     @Param('pollId') pollId: string,
     @Query(new ZodPipe(ballotQuerySchema)) query: BallotQueryDto,
   ): Promise<BallotPreview> {
-    return this.voting.getBallot(user.sub, user.personType, pollId, query);
+    return this.voting.getBallot(user.sub, {
+      isMember: user.isMember,
+      isOwnerNonMember: user.isOwnerNonMember,
+      isStaff: user.isStaff,
+    }, pollId, query);
   }
 
   /** Пакет для пайщика: обезличенные итоги и только его бюллетени. */
@@ -38,7 +42,11 @@ export class VotingController {
   ) {
     return this.voting.castVote(
       user.sub,
-      user.personType,
+      {
+      isMember: user.isMember,
+      isOwnerNonMember: user.isOwnerNonMember,
+      isStaff: user.isStaff,
+    },
       pollId,
       dto,
       request.ip,

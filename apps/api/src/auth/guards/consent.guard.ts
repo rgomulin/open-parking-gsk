@@ -36,7 +36,9 @@ export class ConsentGuard implements CanActivate {
     request.user = {
       sub: user.id,
       role: user.role as RequestUser['role'],
-      personType: user.personType as RequestUser['personType'],
+      isMember: user.isMember,
+      isOwnerNonMember: user.isOwnerNonMember,
+      isStaff: user.isStaff,
       fullName: user.fullName,
       pdnConsentAt: user.pdnConsentAt,
     };

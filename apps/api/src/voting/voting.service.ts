@@ -6,13 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, UserRole, VoteAuditAction } from '@prisma/client';
-import { buildBallotCanonical, calcVoteWeight, isGskMember, PersonType } from '@gsk/shared';
+import { buildBallotCanonical, calcVoteWeight, isGskMember, isOwner } from '@gsk/shared';
 import type {
   BallotPreview,
   BallotQueryDto,
   CastVoteDto,
   EvidencePackage,
   MemberEvidencePackage,
+  PersonFlags,
 } from '@gsk/shared';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -40,11 +41,11 @@ export class VotingService {
   /** Сервер отдаёт канонический текст и его хеш — клиент подписывает именно их. */
   async getBallot(
     userId: string,
-    personType: PersonType,
+    flags: PersonFlags,
     pollId: string,
     query: BallotQueryDto,
   ): Promise<BallotPreview> {
-    const ballot = await this.validateBallot(userId, personType, pollId, query);
+    const ballot = await this.validateBallot(userId, flags, pollId, query);
     return {
       spotId: ballot.spotId,
       ownerId: ballot.ownerId,
@@ -56,13 +57,13 @@ export class VotingService {
 
   async castVote(
     userId: string,
-    personType: PersonType,
+    flags: PersonFlags,
     pollId: string,
     dto: CastVoteDto,
     ipAddress?: string,
     userAgent?: string,
   ) {
-    const ballot = await this.validateBallot(userId, personType, pollId, dto);
+    const ballot = await this.validateBallot(userId, flags, pollId, dto);
 
     if (dto.ballotHash !== ballot.hash) {
       await this.audit(pollId, userId, VoteAuditAction.SIGNATURE_REJECTED, {
@@ -354,7 +355,7 @@ export class VotingService {
     const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
     const mode = (settings?.voteWeightMode as 'BY_AREA' | 'BY_SPOT') ?? 'BY_AREA';
     const spots = await this.prisma.parkingSpot.findMany({
-      where: scope === 'MEMBERS_ONLY' ? { owner: { personType: PersonType.MEMBER } } : {},
+      where: scope === 'MEMBERS_ONLY' ? { owner: { isMember: true } } : {},
       select: { areaSqm: true },
     });
     return spots.reduce((sum, spot) => sum + calcVoteWeight(mode, spot.areaSqm.toNumber(), 1), 0);
@@ -383,7 +384,7 @@ export class VotingService {
 
   private async validateBallot(
     userId: string,
-    personType: PersonType,
+    flags: PersonFlags,
     pollId: string,
     query: BallotQueryDto,
   ): Promise<ValidatedBallot> {
@@ -392,15 +393,15 @@ export class VotingService {
       include: { questions: { include: { options: true } } },
     });
     if (!poll) throw new NotFoundException('Голосование не найдено');
-    if (personType === PersonType.STAFF) {
-      throw new ForbiddenException('Сотрудники ГСК не участвуют в голосованиях');
-    }
     if (poll.status !== 'ACTIVE') throw new BadRequestException('Голосование не активно');
     const now = Date.now();
     if (poll.startsAt.getTime() > now) throw new BadRequestException('Голосование ещё не началось');
     if (poll.endsAt.getTime() < now) throw new BadRequestException('Голосование уже завершено');
-    if (poll.voterScope === 'MEMBERS_ONLY' && !isGskMember(personType)) {
+    if (poll.voterScope === 'MEMBERS_ONLY' && !isGskMember(flags)) {
       throw new ForbiddenException('Голосование доступно только членам ГСК');
+    }
+    if (!isOwner(flags)) {
+      throw new ForbiddenException('В голосовании участвуют только члены ГСК и собственники');
     }
 
     const question = poll.questions.find((item) => item.id === query.questionId);

@@ -15,7 +15,7 @@ import {
   VoteWeightMode,
   canAssignRole,
   isGskMember,
-  PersonType,
+  isOwner,
   UserRole,
 } from './roles';
 
@@ -106,7 +106,7 @@ describe('buildInvoicePurpose', () => {
   it('для члена ГСК использует членский взнос', () => {
     expect(
       buildInvoicePurpose({
-        personType: PersonType.MEMBER,
+        isMember: true,
         period: '2026-11',
         spotNumber: 'A-101',
         ownerName: 'Иванов Иван Иванович',
@@ -117,7 +117,7 @@ describe('buildInvoicePurpose', () => {
   it('для собственника без членства — плату за содержание общего имущества', () => {
     expect(
       buildInvoicePurpose({
-        personType: PersonType.OWNER,
+        isMember: false,
         period: '2026-11',
         spotNumber: 'C-301',
         ownerName: 'Петров Пётр',
@@ -198,17 +198,23 @@ describe('голосование и 338-ФЗ', () => {
   });
 
   it('338-ФЗ: правление — только для членов ГСК', () => {
-    expect(canAssignRole(UserRole.BOARD_MEMBER, PersonType.OWNER)).toBe(false);
-    expect(canAssignRole(UserRole.BOARD_MEMBER, PersonType.STAFF)).toBe(false);
-    expect(canAssignRole(UserRole.BOARD_MEMBER, PersonType.MEMBER)).toBe(true);
-    expect(canAssignRole(UserRole.ACCOUNTANT, PersonType.STAFF)).toBe(true);
-    expect(canAssignRole(UserRole.CHAIRMAN, PersonType.STAFF)).toBe(true);
+    expect(canAssignRole(UserRole.BOARD_MEMBER, false)).toBe(false);
+    expect(canAssignRole(UserRole.BOARD_MEMBER, true)).toBe(true);
+    expect(canAssignRole(UserRole.CHAIRMAN, false)).toBe(true);
+    expect(canAssignRole(UserRole.ACCOUNTANT, true)).toBe(true);
   });
 
-  it('MEMBERS_ONLY доступен только MEMBER, не OWNER и не STAFF', () => {
-    expect(isGskMember(PersonType.MEMBER)).toBe(true);
-    expect(isGskMember(PersonType.OWNER)).toBe(false);
-    expect(isGskMember(PersonType.STAFF)).toBe(false);
+  it('STAFF может быть членом ГСК, но сам по себе голосования не даёт', () => {
+    const memberStaff = { isMember: true, isOwnerNonMember: false, isStaff: true };
+    const ownerStaff = { isMember: false, isOwnerNonMember: true, isStaff: true };
+    const staffOnly = { isMember: false, isOwnerNonMember: false, isStaff: true };
+
+    expect(isGskMember(memberStaff)).toBe(true);
+    expect(isOwner(memberStaff)).toBe(true);
+    expect(isGskMember(ownerStaff)).toBe(false);
+    expect(isOwner(ownerStaff)).toBe(true);
+    expect(isGskMember(staffOnly)).toBe(false);
+    expect(isOwner(staffOnly)).toBe(false);
   });
 
   it('вес голоса считается по площади или по числу мест', () => {

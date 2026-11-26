@@ -1,4 +1,4 @@
-import { PersonType, UserRole } from '@gsk/shared';
+import { UserRole } from '@gsk/shared';
 import type { PortalSummary } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
 import { useApi } from '../hooks/useApi';
@@ -11,12 +11,11 @@ export function DashboardPage() {
   const spots = useApi<Spot[]>('/portal/spots');
 
   const isAccountant = user?.role === UserRole.ACCOUNTANT;
-  const personLabel =
-    user?.personType === PersonType.MEMBER
-      ? 'Вы — член ГСК'
-      : user?.personType === PersonType.OWNER
-        ? 'Вы — собственник без членства в ГСК'
-        : 'Вы — сотрудник ГСК';
+  const personLabel = user?.isMember
+    ? 'Вы — член ГСК'
+    : user?.isOwnerNonMember
+      ? 'Вы — собственник без членства в ГСК'
+      : 'Вы — сотрудник ГСК (без машино-места)';
   const cards = [
     { label: 'Машино-мест', value: summary.data?.spots ?? '—', icon: 'home' },
     { label: 'Общая площадь', value: summary.data ? `${formatNumber(summary.data.totalAreaSqm)} м²` : '—', icon: 'meter' },
@@ -36,7 +35,7 @@ export function DashboardPage() {
         subtitle={isAccountant ? 'Бухгалтер ГСК' : personLabel}
       />
 
-      {user?.personType === PersonType.OWNER && (
+      {!user?.isMember && user?.isOwnerNonMember && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           Как собственник-нечлен вы участвуете в голосованиях по общему имуществу и смете.
           Назначение платежа в квитанции — «Плата за содержание общего имущества».

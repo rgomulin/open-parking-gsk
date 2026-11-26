@@ -1,8 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
-import { buildPaymentQR, isGskMember, PersonType } from '@gsk/shared';
-import type { PersonType as PersonTypeId } from '@gsk/shared';
-import type { CreateAdDto, CreateTicketDto, PortalSummary } from '@gsk/shared';
+import { buildPaymentQR, isGskMember, isOwner } from '@gsk/shared';
+import type { CreateAdDto, CreateTicketDto, PersonFlags, PortalSummary } from '@gsk/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 const TICKET_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.BOARD_MEMBER, UserRole.SECURITY];
@@ -15,18 +14,19 @@ export class PortalService {
     return role === UserRole.ADMIN ? {} : { ownerId: userId };
   }
 
-  private pollScope(personType: PersonTypeId): Prisma.PollWhereInput {
-    // Сотрудники не являются собственниками и не участвуют ни в каких голосованиях.
-    if (personType === PersonType.STAFF) return { id: '__none__', status: 'ACTIVE' };
+  private pollScope(flags: PersonFlags): Prisma.PollWhereInput {
+    // Голосование зависит от членства и владения, а не от признака STAFF:
+    // сотрудник-член голосует как член, сотрудник-собственник — как собственник.
+    if (!isOwner(flags)) return { id: '__none__', status: 'ACTIVE' };
     return {
       status: 'ACTIVE',
-      voterScope: isGskMember(personType)
+      voterScope: isGskMember(flags)
         ? { in: ['ALL_OWNERS', 'MEMBERS_ONLY'] }
         : 'ALL_OWNERS',
     };
   }
 
-  async summary(userId: string, role: UserRole, personType: PersonTypeId): Promise<PortalSummary> {
+  async summary(userId: string, role: UserRole, flags: PersonFlags): Promise<PortalSummary> {
     const spots = await this.prisma.parkingSpot.findMany({ where: this.spotScope(userId, role) });
     const spotIds = spots.map((spot) => spot.id);
     const [openTickets, unpaidInvoices, activePolls, unreadNotifications, meters] =
@@ -37,7 +37,7 @@ export class PortalService {
         this.prisma.invoice.count({
           where: { spotId: { in: spotIds }, status: { in: ['UNPAID', 'OVERDUE'] } },
         }),
-        this.prisma.poll.count({ where: this.pollScope(personType) }),
+        this.prisma.poll.count({ where: this.pollScope(flags) }),
         this.prisma.notification.count({ where: { userId, isRead: false } }),
         this.prisma.meter.count({ where: { spotId: { in: spotIds } } }),
       ]);
@@ -56,12 +56,16 @@ export class PortalService {
   spots(userId: string, role: UserRole) {
     return this.prisma.parkingSpot.findMany({
       where: this.spotScope(userId, role),
-      include: { owner: { select: { id: true, fullName: true, personType: true } } },
+      include: {
+        owner: {
+          select: { id: true, fullName: true, isMember: true, isOwnerNonMember: true, isStaff: true },
+        },
+      },
       orderBy: { number: 'asc' },
     });
   }
 
-  /** Квитанции с QR по ГОСТ Р 56042-2014, назначение платежа зависит от personType. */
+  /** Квитанции с QR по ГОСТ Р 56042-2014, назначение платежа зависит от isMember. */
   async invoices(userId: string, role: UserRole) {
     const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
     const invoices = await this.prisma.invoice.findMany({
@@ -70,7 +74,15 @@ export class PortalService {
         spot: {
           select: {
             number: true,
-            owner: { select: { id: true, fullName: true, personType: true } },
+            owner: {
+              select: {
+                id: true,
+                fullName: true,
+                isMember: true,
+                isOwnerNonMember: true,
+                isStaff: true,
+              },
+            },
           },
         },
       },
@@ -105,9 +117,9 @@ export class PortalService {
     });
   }
 
-  async polls(personType: PersonTypeId, userId: string) {
+  async polls(flags: PersonFlags, userId: string) {
     const polls = await this.prisma.poll.findMany({
-      where: this.pollScope(personType),
+      where: this.pollScope(flags),
       include: {
         questions: { orderBy: { order: 'asc' }, include: { options: true } },
         _count: { select: { votes: true } },

@@ -1,11 +1,6 @@
 import { PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@prisma/client';
 import { hashSync } from 'bcryptjs';
-import {
-  buildInvoicePurpose,
-  calcElectricityKopecks,
-  calcFeeKopecks,
-  PersonType,
-} from '@gsk/shared';
+import { buildInvoicePurpose, calcElectricityKopecks, calcFeeKopecks } from '@gsk/shared';
 
 const prisma = new PrismaClient();
 const period = new Date().toISOString().slice(0, 7);
@@ -29,7 +24,9 @@ const demoUsers = [
     email: 'admin@gsk.local',
     fullName: 'Иванов Иван Иванович (администратор)',
     role: 'ADMIN' as const,
-    personType: PersonType.MEMBER,
+    isMember: true,
+    isOwnerNonMember: false,
+    isStaff: false,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-123 от 12.01.2024',
     consent: true,
   },
@@ -38,7 +35,9 @@ const demoUsers = [
     email: 'board@gsk.local',
     fullName: 'Петров Пётр Петрович (правление)',
     role: 'BOARD_MEMBER' as const,
-    personType: PersonType.MEMBER,
+    isMember: true,
+    isOwnerNonMember: false,
+    isStaff: false,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-124 от 15.01.2024',
     consent: false, // демонстрация согласия по 152-ФЗ при первом входе
   },
@@ -47,7 +46,10 @@ const demoUsers = [
     email: 'chairman@gsk.local',
     fullName: 'Соколов Сергей Сергеевич (председатель правления, сторонний)',
     role: 'CHAIRMAN' as const,
-    personType: PersonType.STAFF, // председатель по трудовому договору, не член ГСК
+    // Сторонний председатель по трудовому договору: не член и не собственник.
+    isMember: false,
+    isOwnerNonMember: false,
+    isStaff: true,
     egrnDetails: null,
     consent: false,
   },
@@ -56,7 +58,9 @@ const demoUsers = [
     email: 'accountant@gsk.local',
     fullName: 'Николаева Елена Николаевна (бухгалтер)',
     role: 'ACCOUNTANT' as const,
-    personType: PersonType.STAFF, // сотрудник по трудовому договору
+    isMember: false,
+    isOwnerNonMember: false,
+    isStaff: true, // сотрудник по трудовому договору
     egrnDetails: null,
     consent: false,
   },
@@ -65,7 +69,9 @@ const demoUsers = [
     email: 'security@gsk.local',
     fullName: 'Сидоров Сидор Сидорович (охрана)',
     role: 'SECURITY' as const,
-    personType: PersonType.STAFF,
+    isMember: false,
+    isOwnerNonMember: false,
+    isStaff: true,
     egrnDetails: null,
     consent: false,
   },
@@ -74,7 +80,9 @@ const demoUsers = [
     email: 'user1@gsk.local',
     fullName: 'Кузнецова Анна Сергеевна',
     role: 'USER' as const,
-    personType: PersonType.MEMBER,
+    isMember: true,
+    isOwnerNonMember: false,
+    isStaff: false,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-201 от 02.02.2024',
     consent: false,
   },
@@ -83,7 +91,9 @@ const demoUsers = [
     email: 'user2@gsk.local',
     fullName: 'Смирнов Алексей Викторович',
     role: 'USER' as const,
-    personType: PersonType.MEMBER,
+    isMember: true,
+    isOwnerNonMember: false,
+    isStaff: false,
     egrnDetails: null, // собственность не зарегистрирована — статус члена ГСК по реестру
     consent: false,
   },
@@ -92,7 +102,9 @@ const demoUsers = [
     email: 'user3@gsk.local',
     fullName: 'Орлова Мария Дмитриевна',
     role: 'USER' as const,
-    personType: PersonType.OWNER,
+    isMember: false,
+    isOwnerNonMember: true,
+    isStaff: false,
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-305 от 20.03.2024',
     consent: false,
   },
@@ -209,7 +221,9 @@ async function main(): Promise<void> {
         passwordHash,
         fullName: data.fullName,
         role: data.role as never,
-        personType: data.personType,
+        isMember: data.isMember,
+        isOwnerNonMember: data.isOwnerNonMember,
+        isStaff: data.isStaff,
         egrnDetails: data.egrnDetails,
         pdnConsentAt: data.consent ? new Date() : null,
       },
@@ -218,7 +232,9 @@ async function main(): Promise<void> {
         passwordHash,
         fullName: data.fullName,
         role: data.role as never,
-        personType: data.personType,
+        isMember: data.isMember,
+        isOwnerNonMember: data.isOwnerNonMember,
+        isStaff: data.isStaff,
         egrnDetails: data.egrnDetails,
         // Seed воспроизводим: согласие сбрасывается к демо-состоянию.
         pdnConsentAt: data.consent ? new Date() : null,
@@ -258,7 +274,7 @@ async function main(): Promise<void> {
     );
     const electricityKopecks = Math.round(settings.electricityT1Kopecks * 3);
     const purposeText = buildInvoicePurpose({
-      personType: owner.personType,
+      isMember: owner.isMember,
       period,
       spotNumber: spot.number,
       ownerName: owner.fullName,

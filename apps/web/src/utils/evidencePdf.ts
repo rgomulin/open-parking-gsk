@@ -3,17 +3,16 @@ import type {
   BoardMeetingEvidencePackage,
   EvidencePackage,
   MemberEvidencePackage,
-  PersonType,
+  PersonFlags,
 } from '@gsk/shared';
-import { PersonType as PersonTypeValue } from '@gsk/shared';
 import { loadPdfMake } from './pdfLoader';
 
-function personTypeLabel(type: PersonType): string {
-  return type === PersonTypeValue.MEMBER
+function personTypeLabel(flags: PersonFlags): string {
+  return flags.isMember
     ? 'член ГСК'
-    : type === PersonTypeValue.OWNER
+    : flags.isOwnerNonMember
       ? 'собственник без членства'
-      : 'сотрудник ГСК';
+      : 'не член ГСК';
 }
 
 const styles = {
@@ -219,7 +218,7 @@ export function boardMeetingEvidencePdf(pkg: BoardMeetingEvidencePackage): TDocu
   const rows = pkg.participants.map((participant) => [
     participant.fullName,
     participant.role,
-    personTypeLabel(participant.personType),
+    personTypeLabel(participant.flags),
     participant.response
       ? participant.response.type === 'CONFIRM'
         ? 'подтвердил'

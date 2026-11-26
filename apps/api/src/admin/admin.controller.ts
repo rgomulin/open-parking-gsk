@@ -14,7 +14,9 @@ export class AdminController {
   proxies() {
     return this.prisma.proxyDocument.findMany({
       include: {
-        principal: { select: { fullName: true, personType: true } },
+        principal: {
+          select: { fullName: true, isMember: true, isOwnerNonMember: true, isStaff: true },
+        },
         agent: { select: { fullName: true } },
       },
       orderBy: { createdAt: 'desc' },
