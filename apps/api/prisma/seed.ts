@@ -1,6 +1,8 @@
-import { PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@prisma/client';
+import { Prisma, PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@prisma/client';
 import { hashSync } from 'bcryptjs';
 import { buildInvoicePurpose, calcElectricityKopecks, calcFeeKopecks } from '@gsk/shared';
+import * as Minio from 'minio';
+import { buildProtocolPdf } from '../src/voting/protocol-pdf';
 
 const prisma = new PrismaClient();
 const period = new Date().toISOString().slice(0, 7);
@@ -208,8 +210,57 @@ const demoMeters: DemoMeter[] = [
   },
 ];
 
+/**
+ * Демо-файлы в локальном MinIO. Если хранилище не поднято — seed всё равно
+ * создаёт записи в БД, но скачивание ссылок будет недоступно.
+ */
+let demoStorage: Minio.Client | null = null;
+const demoBucket = process.env.MINIO_BUCKET || 'gsk-docs';
+
+async function putDemoPdf(key: string, title: string): Promise<number | null> {
+  if (!demoStorage) return null;
+  try {
+    const pdf = await buildProtocolPdf({
+      pageSize: 'A4',
+      content: [
+        { text: title, fontSize: 16, bold: true, margin: [0, 0, 0, 12] as [number, number, number, number] },
+        { text: 'Демонстрационный документ тестового ГСК. Спринт 4.' },
+      ],
+    });
+    // pdfmake под tsx может вернуть Uint8Array — MinIO принимает только Buffer.
+    const buffer = Buffer.from(pdf);
+    await demoStorage.putObject(demoBucket, key, buffer, buffer.length, {
+      'Content-Type': 'application/pdf',
+    });
+    return buffer.length;
+  } catch (error) {
+    console.warn(`Не удалось загрузить демо-файл ${key}: ${String(error)}`);
+    return null;
+  }
+}
+
+async function initDemoStorage(): Promise<void> {
+  try {
+    const client = new Minio.Client({
+      endPoint: process.env.MINIO_ENDPOINT || 'localhost',
+      port: Number(process.env.MINIO_PORT || 9000),
+      useSSL: process.env.MINIO_USE_SSL === 'true',
+      accessKey: process.env.MINIO_ROOT_USER || 'minioadmin',
+      secretKey: process.env.MINIO_ROOT_PASSWORD || 'minioadmin',
+    });
+    if (!(await client.bucketExists(demoBucket))) {
+      await client.makeBucket(demoBucket, 'us-east-1');
+    }
+    demoStorage = client;
+  } catch (error) {
+    console.warn(`MinIO недоступен, демо-файлы не загружены: ${String(error)}`);
+    demoStorage = null;
+  }
+}
+
 async function main(): Promise<void> {
   console.log('🌱 Seed: начало');
+  await initDemoStorage();
   // Импорт выписки — демо-операция: сбрасываем её, чтобы seed оставался воспроизводимым.
   await prisma.bankPayment.deleteMany({});
 
@@ -463,6 +514,86 @@ async function main(): Promise<void> {
     });
   }
 
+  // --- Спринт 4: доверенность, второй вопрос повестки и демо-голоса ---
+  const principalId = users.get('+79160000004')!; // Кузнецова А.С., член ГСК
+  const agentId = users.get('+79160000005')!; // Смирнов А.В., член ГСК
+  let proxy = await prisma.proxyDocument.findFirst({ where: { principalId, agentId } });
+  if (!proxy) {
+    const key = 'proxies/seed/proxy-kuznetsova-smirnov.pdf';
+    await putDemoPdf(key, 'Доверенность на голосование');
+    proxy = await prisma.proxyDocument.create({
+      data: {
+        principalId,
+        agentId,
+        fileUrl: key,
+        validUntil: new Date(Date.now() + 90 * 864e5),
+        isApproved: true,
+      },
+    });
+  }
+
+  const activePoll = await prisma.poll.findFirst({
+    where: { title: 'Утверждение сметы на текущий год' },
+    include: { questions: { include: { options: true }, orderBy: { order: 'asc' } } },
+  });
+  if (activePoll) {
+    if (activePoll.questions.length < 2) {
+      await prisma.pollQuestion.create({
+        data: {
+          pollId: activePoll.id,
+          text: 'Утвердить отчёт ревизионной комиссии за прошлый год?',
+          order: 2,
+          options: { create: [{ text: 'За' }, { text: 'Против' }, { text: 'Воздержался' }] },
+        },
+      });
+    }
+    const questions = await prisma.pollQuestion.findMany({
+      where: { pollId: activePoll.id },
+      include: { options: true },
+      orderBy: { order: 'asc' },
+    });
+    const spotA = await prisma.parkingSpot.findUniqueOrThrow({ where: { number: 'A-101' } });
+    const spotB = await prisma.parkingSpot.findUniqueOrThrow({ where: { number: 'B-205' } });
+
+    const castDemoVote = async (
+      questionId: string,
+      optionId: string,
+      spot: { id: string; ownerId: string; areaSqm: Prisma.Decimal },
+      voterId: string,
+      proxyId: string | null,
+    ) => {
+      const exists = await prisma.vote.findFirst({ where: { questionId, spotId: spot.id } });
+      if (!exists) {
+        await prisma.vote.create({
+          data: {
+            pollId: activePoll.id,
+            questionId,
+            optionId,
+            spotId: spot.id,
+            ownerId: spot.ownerId,
+            voterId,
+            proxyId,
+            weightSnapshot: new Prisma.Decimal(spot.areaSqm.toString()),
+            ipAddress: '127.0.0.1',
+          },
+        });
+      }
+    };
+
+    const firstQuestion = questions[0];
+    const yes = firstQuestion?.options.find((option) => option.text === 'За');
+    if (firstQuestion && yes) {
+      await castDemoVote(firstQuestion.id, yes.id, spotA, principalId, null);
+      await castDemoVote(firstQuestion.id, yes.id, spotB, users.get('+79160000006')!, null);
+    }
+    // Голос по подтверждённой доверенности: представитель голосует местом доверителя.
+    const secondQuestion = questions[1];
+    const yesSecond = secondQuestion?.options.find((option) => option.text === 'За');
+    if (secondQuestion && yesSecond && proxy) {
+      await castDemoVote(secondQuestion.id, yesSecond.id, spotA, agentId, proxy.id);
+    }
+  }
+
   const ticketDescription = 'Не работает шлагбаум на въезде с улицы.';
   const ticket = await prisma.ticket.findFirst({ where: { description: ticketDescription } });
   if (!ticket) {
@@ -526,15 +657,38 @@ async function main(): Promise<void> {
     });
   }
 
-  const document = await prisma.gskDocument.findFirst({ where: { title: 'Устав ГСК' } });
-  if (!document) {
-    await prisma.gskDocument.create({
-      data: {
-        title: 'Устав ГСК',
-        category: 'CHARTER',
-        fileUrl: 's3://gsk-docs/charter.pdf',
-      },
-    });
+  // Три тестовых документа ГСК разных категорий.
+  for (const document of [
+    { title: 'Устав ГСК', category: 'CHARTER', slug: 'charter' },
+    { title: 'Смета доходов и расходов на текущий год', category: 'BUDGET', slug: 'budget' },
+    { title: 'Протокол общего собрания (прошлый год)', category: 'PROTOCOL', slug: 'protocol' },
+  ]) {
+    const key = `documents/seed/${document.slug}.pdf`;
+    const sizeBytes = await putDemoPdf(key, document.title);
+    const existing = await prisma.gskDocument.findFirst({ where: { title: document.title } });
+    if (!existing) {
+      await prisma.gskDocument.create({
+        data: {
+          title: document.title,
+          category: document.category,
+          fileUrl: key,
+          fileName: `${document.slug}.pdf`,
+          mimeType: 'application/pdf',
+          sizeBytes,
+        },
+      });
+    } else if (existing.fileUrl === 's3://gsk-docs/charter.pdf') {
+      // Легаси-запись предыдущего спринта: переводим на реальный ключ MinIO.
+      await prisma.gskDocument.update({
+        where: { id: existing.id },
+        data: {
+          fileUrl: key,
+          fileName: `${document.slug}.pdf`,
+          mimeType: 'application/pdf',
+          sizeBytes,
+        },
+      });
+    }
   }
 
   for (const fund of [

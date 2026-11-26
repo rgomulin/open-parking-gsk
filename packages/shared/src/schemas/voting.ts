@@ -4,6 +4,8 @@ export const ballotQuerySchema = z.object({
   spotId: z.string().uuid('Укажите машино-место'),
   questionId: z.string().uuid(),
   optionId: z.string().uuid(),
+  /** Идентификатор подтверждённой входящей доверенности, если голосуют за другое место. */
+  proxyId: z.string().uuid().nullable().optional(),
 });
 
 /** Пакет для другого пайщика: запрашивается правлением/администратором. */
@@ -24,7 +26,15 @@ export const castVoteSchema = z.object({
   timestampToken: z.string().nullable().optional(),
   signerSnils: z.string().nullable().optional(),
   signerName: z.string().nullable().optional(),
+  /** Голос по доверенности: ownerId берётся из доверенности, voterId — текущий пользователь. */
+  proxyId: z.string().uuid().nullable().optional(),
 });
+
+/** Голосование сразу по нескольким местам (своим и по доверенности). */
+export const batchVoteSchema = z.object({
+  votes: z.array(castVoteSchema).min(1, 'Выберите хотя бы одно место').max(20),
+});
+export type BatchVoteDto = z.infer<typeof batchVoteSchema>;
 
 export type MemberEvidenceQueryDto = z.infer<typeof memberEvidenceQuerySchema>;
 export type BallotQueryDto = z.infer<typeof ballotQuerySchema>;

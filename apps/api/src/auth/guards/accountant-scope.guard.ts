@@ -20,6 +20,12 @@ const ACCOUNTANT_ALLOWED = [
   /^\/api\/portal\/(?:summary|spots|invoices|notifications)(?:\/.*)?$/,
   /^\/api\/portal\/meters(?:\/.*)?$/,
   /^\/api\/portal\/billing(?:\/.*)?$/,
+  // Спринт 4: бухгалтер не управляет собраниями/доверенностями/документами,
+  // но если у него есть своё место, он голосует и просматривает их как пайщик.
+  // Админские маршруты (/api/admin/polls, /proxies, /documents) намеренно не разрешены.
+  /^\/api\/portal\/polls(?:\/.*)?$/,
+  /^\/api\/portal\/proxies(?:\/.*)?$/,
+  /^\/api\/portal\/documents(?:\/.*)?$/,
   /^\/api\/admin\/meters(?:\/.*)?$/,
   /^\/api\/admin\/invoices(?:\/.*)?$/,
   /^\/api\/admin\/billing(?:\/.*)?$/,

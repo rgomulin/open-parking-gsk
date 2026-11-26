@@ -9,25 +9,8 @@ import { PrismaService } from '../prisma/prisma.service';
 export class AdminController {
   constructor(private readonly prisma: PrismaService) {}
 
-  @Get('proxies')
-  @Roles(UserRole.ADMIN, UserRole.CHAIRMAN, UserRole.BOARD_MEMBER)
-  proxies() {
-    return this.prisma.proxyDocument.findMany({
-      include: {
-        principal: {
-          select: { fullName: true, isMember: true, isOwnerNonMember: true, isStaff: true },
-        },
-        agent: { select: { fullName: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-  }
-
-  @Get('documents')
-  @Roles(UserRole.ADMIN, UserRole.CHAIRMAN, UserRole.BOARD_MEMBER)
-  documents() {
-    return this.prisma.gskDocument.findMany({ orderBy: { publishedAt: 'desc' } });
-  }
+  // Чтение/модерация доверенностей и документов ГСК вынесено в ProxiesModule
+  // и DocumentsModule (Спринт 4), чтобы не дублировать маршруты admin/*.
 
   /** Платежи и начисления — только администратор и бухгалтер. */
   @Get('invoices')

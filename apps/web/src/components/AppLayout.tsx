@@ -13,6 +13,8 @@ const tabs = [
   { to: '/invoices', label: 'Квитанции', icon: 'invoice', end: false },
   { to: '/funds', label: 'Целевые сборы', icon: 'target', end: false },
   { to: '/polls', label: 'Голосования', icon: 'poll', end: false },
+  { to: '/documents', label: 'Документы', icon: 'file', end: false },
+  { to: '/proxies', label: 'Доверенности', icon: 'proxy', end: false },
   { to: '/tickets', label: 'Заявки', icon: 'ticket', end: false },
   { to: '/ads', label: 'Объявления', icon: 'board', end: false },
   { to: '/profile', label: 'Профиль', icon: 'profile', end: false },
@@ -42,9 +44,14 @@ export function AppLayout() {
   const canAdmin = ADMIN_PANEL_ROLES.includes(user.role as Role);
   const canMeetings = meetingsAvailable;
   const isAccountant = user.role === UserRole.ACCOUNTANT;
-  // Бухгалтеру — только главная, счётчики, квитанции, целевые сборы и профиль.
+  // Бухгалтер не управляет собраниями, но если у него есть место, он голосует
+  // и просматривает документы как обычный пайщик (управление остаётся в /admin).
   const baseTabs = isAccountant
-    ? tabs.filter((tab) => ['/', '/meters', '/invoices', '/funds', '/profile'].includes(tab.to))
+    ? tabs.filter((tab) =>
+        ['/', '/meters', '/invoices', '/funds', '/polls', '/documents', '/proxies', '/profile'].includes(
+          tab.to,
+        ),
+      )
     : tabs;
   const visibleTabs = canMeetings
     ? [

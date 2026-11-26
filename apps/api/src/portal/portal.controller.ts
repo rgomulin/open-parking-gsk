@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
-import { createAdSchema, createTicketSchema } from '@gsk/shared';
+import { OWNER_PORTAL_ROLES, createAdSchema, createTicketSchema } from '@gsk/shared';
 import type { CreateAdDto, CreateTicketDto } from '@gsk/shared';
 import { CurrentUser, RequestUser } from '../common/current-user.decorator';
+import { Roles } from '../common/roles.decorator';
 import { ZodPipe } from '../common/zod.pipe';
 import { PortalService } from './portal.service';
 
@@ -29,6 +30,7 @@ export class PortalController {
   }
 
   @Get('polls')
+  @Roles(...OWNER_PORTAL_ROLES)
   polls(@CurrentUser() user: RequestUser) {
     return this.portal.polls(
       {

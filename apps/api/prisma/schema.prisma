@@ -220,8 +220,14 @@ model GskDocument {
   id          String   @id @default(uuid())
   title       String
   category    String   // CHARTER, BUDGET, PROTOCOL, OTHER
+  /** Ключ объекта в локальном MinIO. */
   fileUrl     String
+  /** Имя исходного файла для скачивания (подставляется в Content-Disposition). */
+  fileName    String?
+  mimeType    String?
+  sizeBytes   Int?
   publishedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 // ==================== ГОЛОСОВАНИЯ (338-ФЗ) И ДОВЕРЕННОСТИ ====================
@@ -246,7 +252,13 @@ model ProxyDocument {
   fileUrl     String
   validUntil  DateTime
   isApproved  Boolean   @default(false)
+  /** Причина отклонения: правление отклоняет скан, но оставляет запись в журнале. */
+  rejectionReason String?
+  rejectedAt      DateTime?
   createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([agentId, isApproved, validUntil])
 }
 
 model Poll {

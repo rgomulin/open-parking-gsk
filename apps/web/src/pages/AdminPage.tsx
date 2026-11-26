@@ -13,7 +13,6 @@ import { useAuth } from '../auth/AuthContext';
 import { EvidenceActions } from '../components/EvidenceActions';
 import {
   ErrorBox,
-  formatDate,
   formatMoney,
   Loading,
   PageHeader,
@@ -21,7 +20,7 @@ import {
   SuccessNote,
 } from '../components/ui';
 import { useApi } from '../hooks/useApi';
-import type { GskDoc, Poll, ProxyDoc, RegistryUser, SystemSettings } from '../types';
+import type { Poll, RegistryUser, SystemSettings } from '../types';
 
 interface RoleDraft {
   role: RegistryUser['role'];
@@ -38,8 +37,6 @@ export function AdminPage() {
   const canFullSettings = isAdmin || isAccountant || isChairman; // тарифы, реквизиты, срок сдачи
   const canViewRegistry = !isAccountant;
   const users = useApi<RegistryUser[]>(canViewRegistry ? '/users' : null);
-  const proxies = useApi<ProxyDoc[]>(canViewRegistry ? '/admin/proxies' : null);
-  const documents = useApi<GskDoc[]>(canViewRegistry ? '/admin/documents' : null);
   const settings = useApi<SystemSettings>(canFullSettings ? '/settings' : null);
   const publicSettings = useApi<PublicMeterSettings>(isChairman ? '/settings/public' : null);
   const polls = useApi<Poll[]>(canViewRegistry ? '/portal/polls' : null);
@@ -838,35 +835,22 @@ export function AdminPage() {
       )}
 
       {canViewRegistry && (
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="card">
-          <h2 className="mb-3 text-lg font-bold">Доверенности</h2>
-          {proxies.loading && <Loading />}
-          {proxies.error && <ErrorBox message={proxies.error} onRetry={proxies.reload} />}
-          {proxies.data?.length === 0 && <p className="text-sm text-slate-500">Доверенностей нет.</p>}
-          {proxies.data?.map((proxy) => (
-            <div key={proxy.id} className="border-t border-slate-100 py-2 text-sm first:border-0">
-              <p className="font-medium">{proxy.principal.fullName} → {proxy.agent.fullName}</p>
-              <p className="text-xs text-slate-500">
-                до {formatDate(proxy.validUntil)} · {proxy.isApproved ? 'одобрена' : 'на проверке'}
-              </p>
-            </div>
-          ))}
-        </section>
-
-        <section className="card">
-          <h2 className="mb-3 text-lg font-bold">Документы ГСК</h2>
-          {documents.loading && <Loading />}
-          {documents.error && <ErrorBox message={documents.error} onRetry={documents.reload} />}
-          {documents.data?.length === 0 && <p className="text-sm text-slate-500">Документов нет.</p>}
-          {documents.data?.map((doc) => (
-            <div key={doc.id} className="border-t border-slate-100 py-2 text-sm first:border-0">
-              <p className="font-medium">{doc.title}</p>
-              <p className="truncate text-xs text-slate-500">{doc.fileUrl}</p>
-            </div>
-          ))}
-        </section>
-      </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <NavLink to="/admin/polls" className="card block hover:border-brand-300">
+            <p className="font-bold text-slate-900">Голосования</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Собрания по 338-ФЗ, повестка, кворум и протоколы
+            </p>
+          </NavLink>
+          <NavLink to="/admin/proxies" className="card block hover:border-brand-300">
+            <p className="font-bold text-slate-900">Доверенности</p>
+            <p className="mt-1 text-xs text-slate-500">Проверка сканов и подтверждение права голоса</p>
+          </NavLink>
+          <NavLink to="/admin/documents" className="card block hover:border-brand-300">
+            <p className="font-bold text-slate-900">Документы ГСК</p>
+            <p className="mt-1 text-xs text-slate-500">Устав, сметы, протоколы и акты</p>
+          </NavLink>
+        </div>
       )}
 
       {canFullSettings && (

@@ -5,19 +5,23 @@ import {
   BILLING_EDITOR_ROLES,
   BOARD_MEETING_ROLES,
   FINANCE_ROLES,
-  USER_ROLES,
-  UserRole,
+  GOVERNANCE_MANAGER_ROLES,
+  OWNER_PORTAL_ROLES,
   type UserRole as Role,
 } from '@gsk/shared';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AppLayout } from './components/AppLayout';
 import { ConsentModal } from './components/ConsentModal';
 import { AdsPage } from './pages/AdsPage';
+import { AdminDocumentsPage } from './pages/AdminDocumentsPage';
 import { AdminPage } from './pages/AdminPage';
+import { AdminPollsPage } from './pages/AdminPollsPage';
+import { AdminProxiesPage } from './pages/AdminProxiesPage';
 import { BillingAdminPage } from './pages/BillingAdminPage';
 import { ConsentPage } from './pages/ConsentPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
+import { GskDocumentsPage } from './pages/GskDocumentsPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { LoginPage } from './pages/LoginPage';
 import { PrivacyPage } from './pages/PrivacyPage';
@@ -26,11 +30,9 @@ import { MeterReportsPage } from './pages/MeterReportsPage';
 import { MetersPage } from './pages/MetersPage';
 import { PollsPage } from './pages/PollsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { ProxiesPage } from './pages/ProxiesPage';
 import { TicketsPage } from './pages/TicketsPage';
 import { TargetFundsPage } from './pages/TargetFundsPage';
-
-/** Бухгалтер не участвует в голосованиях, заявках и объявлениях. */
-const NON_ACCOUNTANT_ROLES = USER_ROLES.filter((role) => role !== UserRole.ACCOUNTANT);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
@@ -53,6 +55,9 @@ function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }
   return children;
 }
 
+/** Заявки и объявления: бухгалтер и охрана не участвуют. */
+const NON_ACCOUNTANT_ROLES = OWNER_PORTAL_ROLES.filter((role) => role !== 'ACCOUNTANT');
+
 export function App() {
   return (
     <BrowserRouter>
@@ -70,8 +75,24 @@ export function App() {
             <Route
               path="polls"
               element={
-                <RequireRole roles={NON_ACCOUNTANT_ROLES}>
+                <RequireRole roles={OWNER_PORTAL_ROLES}>
                   <PollsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="documents"
+              element={
+                <RequireRole roles={OWNER_PORTAL_ROLES}>
+                  <GskDocumentsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="proxies"
+              element={
+                <RequireRole roles={OWNER_PORTAL_ROLES}>
+                  <ProxiesPage />
                 </RequireRole>
               }
             />
@@ -97,6 +118,30 @@ export function App() {
               element={
                 <RequireRole roles={BOARD_MEETING_ROLES}>
                   <MeetingsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/polls"
+              element={
+                <RequireRole roles={GOVERNANCE_MANAGER_ROLES}>
+                  <AdminPollsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/proxies"
+              element={
+                <RequireRole roles={GOVERNANCE_MANAGER_ROLES}>
+                  <AdminProxiesPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/documents"
+              element={
+                <RequireRole roles={GOVERNANCE_MANAGER_ROLES}>
+                  <AdminDocumentsPage />
                 </RequireRole>
               }
             />

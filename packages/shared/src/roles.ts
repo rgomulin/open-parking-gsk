@@ -132,6 +132,22 @@ export const EVIDENCE_ISSUER_ROLES: UserRole[] = [
   UserRole.BOARD_MEMBER,
 ];
 
+/**
+ * Управление собраниями, доверенностями и документами ГСК (Спринт 4).
+ * Бухгалтер и охрана сюда не входят: при наличии своего места бухгалтер
+ * участвует в голосовании только через кабинет пайщика (/portal/...).
+ */
+export const GOVERNANCE_MANAGER_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
+
+/** Портал пайщика: все роли, кроме охраны. Бухгалтер-собственник голосует здесь же. */
+export const OWNER_PORTAL_ROLES: UserRole[] = USER_ROLES.filter(
+  (role) => role !== UserRole.SECURITY,
+);
+
 export const FeeCalcMode = {
   FIXED_PER_SPOT: 'FIXED_PER_SPOT',
   PER_SQM: 'PER_SQM',

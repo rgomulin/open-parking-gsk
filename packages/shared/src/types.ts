@@ -1,5 +1,7 @@
 import type { PersonFlags, UserRole } from './roles';
 import type { BankPayment, StatementCandidate } from './bankStatement';
+import type { GskDocumentCategory } from './schemas/governance';
+import type { QuorumResult } from './quorum';
 
 export interface AuthUser {
   id: string;
@@ -378,3 +380,139 @@ export interface TargetFundView {
   /** QR на оставшуюся сумму сбора (если сбор ещё открыт). */
   qrString?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Спринт 4: документы ГСК, доверенности и голосования по 338-ФЗ
+// ---------------------------------------------------------------------------
+
+/** Документ ГСК: в БД лежит ключ MinIO, наружу отдаётся подписанная ссылка. */
+export interface GskDocumentView {
+  id: string;
+  title: string;
+  category: GskDocumentCategory;
+  fileKey: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number | null;
+  publishedAt: string;
+  url: string | null;
+}
+
+/** Пользователь, которому можно выдать доверенность. */
+export interface ProxyCandidate {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  isMember: boolean;
+  isOwnerNonMember: boolean;
+  isStaff: boolean;
+}
+
+export interface ProxyDocumentView {
+  id: string;
+  principalId: string;
+  principalName: string;
+  principalIsMember: boolean;
+  principalIsOwnerNonMember: boolean;
+  agentId: string;
+  agentName: string;
+  fileKey: string;
+  url: string | null;
+  validUntil: string;
+  isApproved: boolean;
+  rejectionReason: string | null;
+  createdAt: string;
+  /** true — доверенность действует прямо сейчас и подтверждена правлением. */
+  isActive: boolean;
+}
+
+export interface PortalProxyList {
+  given: ProxyDocumentView[];
+  received: ProxyDocumentView[];
+  candidates: ProxyCandidate[];
+}
+
+/** Собрание в панели управления (question/option включены). */
+export interface PollAdminView {
+  id: string;
+  title: string;
+  description: string | null;
+  voterScope: 'ALL_OWNERS' | 'MEMBERS_ONLY';
+  quorumPercent: string;
+  status: 'DRAFT' | 'ACTIVE' | 'CLOSED';
+  startsAt: string;
+  endsAt: string;
+  questions: Array<{
+    id: string;
+    text: string;
+    order: number;
+    options: Array<{ id: string; text: string }>;
+  }>;
+}
+
+/** Место, за которое пользователь может голосовать: своё или по доверенности. */
+export interface BallotSpot {
+  spotId: string;
+  spotNumber: string;
+  areaSqm: number;
+  ownerId: string;
+  ownerName: string;
+  ownerIsMember: boolean;
+  ownerIsOwnerNonMember: boolean;
+  proxyId: string | null;
+  /** Номер доверенности для протокола (короткий идентификатор). */
+  proxyNumber: string | null;
+  isMine: boolean;
+  weight: number;
+  /** Вопросы, по которым это место уже проголосовало. */
+  votedQuestionIds: string[];
+}
+
+/** Итоги собрания: кворум и распределение голосов по каждому вопросу. */
+export interface PollResultsView {
+  pollId: string;
+  title: string;
+  status: 'DRAFT' | 'ACTIVE' | 'CLOSED';
+  voterScope: 'ALL_OWNERS' | 'MEMBERS_ONLY';
+  startsAt: string;
+  endsAt: string;
+  quorumPercent: number;
+  voteWeightMode: 'BY_AREA' | 'BY_SPOT';
+  quorum: QuorumResult;
+  questions: Array<{
+    id: string;
+    text: string;
+    options: Array<{
+      id: string;
+      text: string;
+      voteCount: number;
+      weight: number;
+      percent: number;
+    }>;
+  }>;
+  eligibleSpotCount: number;
+  votedSpotCount: number;
+}
+
+/** Строка реестра решений собрания (Excel + печатный протокол). */
+export interface PollRegistryRow {
+  spotNumber: string;
+  areaSqm: number;
+  ownerName: string;
+  ownerStatus: 'Член ГСК' | 'Собственник-нечлен';
+  rightDocument: string;
+  voterName: string | null;
+  proxyNumber: string | null;
+  decisions: string[];
+  totalWeight: number;
+  votedAt: string | null;
+  ipAddress: string | null;
+}
+
+export interface PollRegistry {
+  poll: PollResultsView;
+  gskName: string;
+  rows: PollRegistryRow[];
+  generatedAt: string;
+}
+
