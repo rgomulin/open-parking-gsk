@@ -1,5 +1,5 @@
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
-import type { PortalInvoiceView } from '@gsk/shared';
+import { invoiceDueDate, type PortalInvoiceView } from '@gsk/shared';
 import { loadPdfMake } from './pdfLoader';
 
 function money(kopecks: number): string {
@@ -36,9 +36,34 @@ function qrFields(qrString: string | null): Record<string, string> {
 function doc(invoice: PortalInvoiceView, qrImage: string | null): TDocumentDefinitions {
   const requisites = invoice.requisites;
   const fields = qrFields(invoice.qrString);
+  const due = invoiceDueDate(invoice.period);
+  const dueText = due ? `${due.slice(8, 10)}.${due.slice(5, 7)}.${due.slice(0, 4)}` : '—';
+
+  // Шапка: заголовок слева, QR того же размера справа, верхушки выровнены по колонкам.
+  const header: Content = {
+    columns: [
+      {
+        width: '*',
+        stack: [
+          { text: `Квитанция за ${invoice.period}`, style: 'title' },
+          {
+            text: `Машино-место № ${invoice.spotNumber} · ${invoice.ownerName}`,
+            style: 'subtitle',
+          },
+          { text: `Срок оплаты: ${dueText}`, style: 'small', margin: [0, 0, 0, 4] as [number, number, number, number] },
+          ...(invoice.qrString
+            ? [{ text: invoice.qrString, style: 'faint', margin: [0, 2, 0, 0] as [number, number, number, number] }]
+            : []),
+        ],
+      },
+      ...(qrImage ? [{ width: 140, image: qrImage, margin: [0, 0, 0, 0] as [number, number, number, number] }] : []),
+    ],
+    margin: [0, 0, 0, 10] as [number, number, number, number],
+  };
+
   const body: Content[] = [
-    { text: `Квитанция за ${invoice.period}`, style: 'title' },
-    { text: `Машино-место № ${invoice.spotNumber}`, style: 'subtitle' },
+    header,
+    { text: 'Начисления', style: 'h2' },
     {
       table: {
         widths: ['*', '*'],
@@ -59,57 +84,37 @@ function doc(invoice: PortalInvoiceView, qrImage: string | null): TDocumentDefin
           ['Итого к оплате', money(invoice.totalKopecks)],
         ],
       },
-      margin: [0, 8, 0, 8] as [number, number, number, number],
+      margin: [0, 0, 0, 4] as [number, number, number, number],
     },
-    { text: invoice.purposeText, style: 'small', margin: [0, 0, 0, 8] as [number, number, number, number] },
-  ];
-
-  if (qrImage) {
-    body.push(
-      { text: 'QR-код для оплаты (ГОСТ Р 56042-2014)', style: 'h2', alignment: 'center' },
-      {
-        image: qrImage,
-        width: 140,
-        alignment: 'center',
-        margin: [0, 2, 0, 8] as [number, number, number, number],
+    { text: invoice.purposeText, style: 'small', margin: [0, 0, 0, 4] as [number, number, number, number] },
+    { text: 'Банковские реквизиты', style: 'h2' },
+    {
+      table: {
+        widths: [110, '*'],
+        body: [
+          ...(requisites
+            ? [
+                ['Получатель', requisites.name],
+                ['ИНН', requisites.inn],
+                ...(requisites.kpp ? ([['КПП', requisites.kpp]] as string[][]) : []),
+                ['Расчётный счёт', requisites.account],
+                ['Банк', requisites.bankName],
+                ['БИК', requisites.bik],
+                ['Корр. счёт', requisites.corrAccount],
+              ]
+            : []),
+          ['Назначение платежа', fields.Purpose ?? invoice.purposeText],
+          ['Сумма', money(invoice.totalKopecks)],
+        ],
       },
-    );
-  }
-
-  if (requisites) {
-    body.push(
-      { text: 'Банковские реквизиты', style: 'h2' },
-      {
-        table: {
-          widths: [110, '*'],
-          body: [
-            ['Получатель', requisites.name],
-            ['ИНН', requisites.inn],
-            ...(requisites.kpp ? ([['КПП', requisites.kpp]] as string[][]) : []),
-            ['Расчётный счёт', requisites.account],
-            ['Банк', requisites.bankName],
-            ['БИК', requisites.bik],
-            ['Корр. счёт', requisites.corrAccount],
-            ['Назначение платежа', fields.Purpose ?? invoice.purposeText],
-            ['Сумма', money(invoice.totalKopecks)],
-          ],
-        },
-        style: 'small',
-      },
-    );
-  }
-  if (invoice.qrString) {
-    body.push({
-      text: `Строка QR: ${invoice.qrString}`,
       style: 'small',
-      margin: [0, 10, 0, 0] as [number, number, number, number],
-    });
-  }
-  body.push({
-    text: 'Квитанция сформирована в личном кабинете ГСК. Оплата проверяется правлением.',
-    style: 'small',
-    margin: [0, 14, 0, 0] as [number, number, number, number],
-  });
+    },
+    {
+      text: 'Квитанция сформирована в личном кабинете ГСК. Оплата проверяется правлением.',
+      style: 'small',
+      margin: [0, 14, 0, 0] as [number, number, number, number],
+    },
+  ];
 
   return {
     pageSize: 'A4',
@@ -117,9 +122,10 @@ function doc(invoice: PortalInvoiceView, qrImage: string | null): TDocumentDefin
     info: { title: `Квитанция ${invoice.period} — место №${invoice.spotNumber}` },
     styles: {
       title: { fontSize: 18, bold: true },
-      subtitle: { fontSize: 10, color: '#666666', margin: [0, 2, 0, 8] as [number, number, number, number] },
+      subtitle: { fontSize: 10, color: '#666666', margin: [0, 2, 0, 4] as [number, number, number, number] },
       h2: { fontSize: 13, bold: true, margin: [0, 10, 0, 4] as [number, number, number, number] },
       small: { fontSize: 9, color: '#333333' },
+      faint: { fontSize: 7, color: '#9ca3af' },
     },
     content: body,
   };

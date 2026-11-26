@@ -126,6 +126,18 @@ export function kopecksToRubles(kopecks: number): string {
   return (Math.round(kopecks) / 100).toFixed(2);
 }
 
+/**
+ * Срок оплаты квитанции: указанный день месяца, следующего за периодом начисления.
+ * Если в следующем месяце меньше дней, дата сдвигается на его последний день.
+ */
+export function invoiceDueDate(period: string, dueDay = 10): string {
+  const [year, month] = period.split('-').map(Number);
+  if (!year || !month || month < 1 || month > 12) return '';
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const day = Math.min(Math.max(1, dueDay), lastDay);
+  return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
+}
+
 export interface BallotData {
   pollId: string;
   questionId: string;

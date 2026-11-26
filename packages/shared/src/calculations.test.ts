@@ -5,6 +5,7 @@ import {
   calcElectricityKopecks,
   calcVoteWeight,
   calcFeeKopecks,
+  invoiceDueDate,
   isQuorumReached,
   kopecksToRubles,
   rublesToKopecks,
@@ -151,6 +152,21 @@ describe('buildPaymentQR', () => {
     });
     expect(qr).toContain('Purpose=Взнос за 11.2026');
     expect(qr.split('|').length).toBe(10);
+  });
+});
+
+describe('invoiceDueDate', () => {
+  it('указывает 10-е число месяца, следующего за периодом', () => {
+    expect(invoiceDueDate('2026-11')).toBe('2026-12-10');
+    expect(invoiceDueDate('2026-01')).toBe('2026-02-10');
+  });
+
+  it('сдвигает дату на последний день короткого месяца', () => {
+    expect(invoiceDueDate('2026-01', 31)).toBe('2026-02-28');
+  });
+
+  it('возвращает пустую строку для некорректного периода', () => {
+    expect(invoiceDueDate('непериод')).toBe('');
   });
 });
 
