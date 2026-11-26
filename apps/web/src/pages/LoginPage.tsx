@@ -19,6 +19,8 @@ const demoUsers = [
   { role: 'Пайщик (ЕГРН)', login: 'user1@gsk.local', phone: '+79160000004' },
   { role: 'Пайщик (без ЕГРН)', login: 'user2@gsk.local', phone: '+79160000005' },
   { role: 'Собственник-нечлен', login: 'user3@gsk.local', phone: '+79160000006' },
+  { role: 'Сотрудник-собственник', login: 'staff-owner@gsk.local', phone: '+79160000009' },
+  { role: 'Сотрудник-член ГСК', login: 'staff-member@gsk.local', phone: '+79160000010' },
 ];
 
 export function LoginPage() {

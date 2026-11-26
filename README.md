@@ -58,6 +58,8 @@ pnpm dev            # API: http://localhost:3001/api  Web: http://localhost:5173
 | USER | user1@gsk.local | +79160000004 | member | заполнено |
 | USER | user2@gsk.local | +79160000005 | member | **не заполнено** |
 | USER | user3@gsk.local | +79160000006 | owner_non_member | заполнено |
+| USER | staff-owner@gsk.local | +79160000009 | owner_non_member + staff | заполнено |
+| USER | staff-member@gsk.local | +79160000010 | member + staff | — |
 
 Признаки независимы от роли: `isMember` (член ГСК), `isOwnerNonMember` (собственник без
 членства), `isStaff` (работает в ГСК). Сотрудник может одновременно быть членом или

@@ -108,6 +108,30 @@ const demoUsers = [
     egrnDetails: 'Выписка ЕГРН № 77/001/2024-305 от 20.03.2024',
     consent: false,
   },
+  {
+    // Сотрудник ГСК, который не является членом, но владеет машино-местом.
+    phone: '+79160000009',
+    email: 'staff-owner@gsk.local',
+    fullName: 'Гаврилов Гавриил Гаврилович (сотрудник-собственник)',
+    role: 'USER' as const,
+    isMember: false,
+    isOwnerNonMember: true,
+    isStaff: true,
+    egrnDetails: 'Выписка ЕГРН № 77/001/2024-306 от 22.03.2024',
+    consent: false,
+  },
+  {
+    // Сотрудник ГСК, одновременно являющийся членом кооператива.
+    phone: '+79160000010',
+    email: 'staff-member@gsk.local',
+    fullName: 'Дмитриева Дарья Дмитриевна (сотрудник-член ГСК)',
+    role: 'USER' as const,
+    isMember: true,
+    isOwnerNonMember: false,
+    isStaff: true,
+    egrnDetails: null,
+    consent: false,
+  },
 ];
 
 const demoSpots = [
@@ -116,6 +140,8 @@ const demoSpots = [
   { number: 'B-205', level: '-2', areaSqm: 13.8, ownerPhone: '+79160000006' },
   { number: 'B-206', level: '-2', areaSqm: 18.0, ownerPhone: '+79160000001' },
   { number: 'C-301', level: '-3', areaSqm: 15.5, ownerPhone: '+79160000002' },
+  { number: 'A-103', level: '-1', areaSqm: 15.1, ownerPhone: '+79160000009' },
+  { number: 'C-302', level: '-3', areaSqm: 14.2, ownerPhone: '+79160000010' },
 ];
 
 interface DemoMeter {
