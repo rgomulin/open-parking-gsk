@@ -14,6 +14,7 @@
     "@gsk/shared": "workspace:*",
     "jszip": "3.10.2",
     "pdfmake": "0.2.23",
+    "qrcode": "1.5.4",
     "qrcode.react": "4.2.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@types/pdfmake": "0.2.13",
+    "@types/qrcode": "1.5.5",
     "@types/react": "19.1.8",
     "@types/react-dom": "19.1.6",
     "@vitejs/plugin-react": "4.7.0",

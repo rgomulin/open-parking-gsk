@@ -8,6 +8,18 @@ function money(kopecks: number): string {
   );
 }
 
+/** Библиотеку QR грузим лениво — она нужна только при скачивании квитанции. */
+async function renderQr(value: string): Promise<string> {
+  const module = await import('qrcode');
+  const QRCode = (module as unknown as { default?: typeof import('qrcode') }).default ?? module;
+  return QRCode.toDataURL(value, {
+    errorCorrectionLevel: 'M',
+    margin: 1,
+    width: 320,
+    color: { dark: '#0f172a', light: '#ffffff' },
+  });
+}
+
 function qrFields(qrString: string | null): Record<string, string> {
   if (!qrString) return {};
   return Object.fromEntries(
@@ -21,7 +33,7 @@ function qrFields(qrString: string | null): Record<string, string> {
   );
 }
 
-function doc(invoice: PortalInvoiceView): TDocumentDefinitions {
+function doc(invoice: PortalInvoiceView, qrImage: string | null): TDocumentDefinitions {
   const requisites = invoice.requisites;
   const fields = qrFields(invoice.qrString);
   const body: Content[] = [
@@ -49,8 +61,20 @@ function doc(invoice: PortalInvoiceView): TDocumentDefinitions {
       },
       margin: [0, 8, 0, 8] as [number, number, number, number],
     },
-    { text: invoice.purposeText, style: 'small', margin: [0, 0, 0, 10] as [number, number, number, number] },
+    { text: invoice.purposeText, style: 'small', margin: [0, 0, 0, 8] as [number, number, number, number] },
   ];
+
+  if (qrImage) {
+    body.push(
+      { text: 'QR-код для оплаты (ГОСТ Р 56042-2014)', style: 'h2', alignment: 'center' },
+      {
+        image: qrImage,
+        width: 140,
+        alignment: 'center',
+        margin: [0, 2, 0, 8] as [number, number, number, number],
+      },
+    );
+  }
 
   if (requisites) {
     body.push(
@@ -76,7 +100,7 @@ function doc(invoice: PortalInvoiceView): TDocumentDefinitions {
   }
   if (invoice.qrString) {
     body.push({
-      text: `QR-код (ГОСТ Р 56042-2014): ${invoice.qrString}`,
+      text: `Строка QR: ${invoice.qrString}`,
       style: 'small',
       margin: [0, 10, 0, 0] as [number, number, number, number],
     });
@@ -102,6 +126,10 @@ function doc(invoice: PortalInvoiceView): TDocumentDefinitions {
 }
 
 export async function downloadInvoicePdf(invoice: PortalInvoiceView): Promise<void> {
-  const pdfMake = await loadPdfMake();
-  pdfMake.createPdf(doc(invoice)).download(`KVITANTSIYA_${invoice.period}_${invoice.spotNumber.replace(/[^\wА-Яа-я-]/g, '')}.pdf`);
+  const [qrImage, pdfMake] = await Promise.all([
+    invoice.qrString ? renderQr(invoice.qrString) : Promise.resolve(null),
+    loadPdfMake(),
+  ]);
+  const fileName = `KVITANTSIYA_${invoice.period}_${invoice.spotNumber.replace(/[^\wА-Яа-я-]/g, '')}.pdf`;
+  pdfMake.createPdf(doc(invoice, qrImage)).download(fileName);
 }
