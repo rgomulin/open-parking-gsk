@@ -27,7 +27,9 @@ export function InvoicesPage() {
     setActionError(null);
     try {
       await api(`/portal/billing/invoices/${invoice.id}/mark-paid`, { method: 'POST' });
-      setNotice('Квитанция отправлена на проверку. Бухгалтер и председатель уведомлены.');
+      setNotice(
+        `Квитанция за ${invoice.period} отправлена на проверку. Бухгалтер и председатель уведомлены.`,
+      );
       reload();
     } catch (err) {
       setActionError(errorMessage(err));
