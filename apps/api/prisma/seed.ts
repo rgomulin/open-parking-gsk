@@ -2,6 +2,7 @@ import { Prisma, PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@
 import { hashSync } from 'bcryptjs';
 import { buildInvoicePurpose, calcElectricityKopecks, calcFeeKopecks } from '@gsk/shared';
 import * as Minio from 'minio';
+import { randomBytes } from 'node:crypto';
 import { buildProtocolPdf } from '../src/voting/protocol-pdf';
 
 const prisma = new PrismaClient();
@@ -514,17 +515,18 @@ async function main(): Promise<void> {
     });
   }
 
-  // --- Спринт 4: доверенность, второй вопрос повестки и демо-голоса ---
+  // --- Спринт 4.1: доверенность на внешнего представителя по защищённой ссылке ---
   const principalId = users.get('+79160000004')!; // Кузнецова А.С., член ГСК
-  const agentId = users.get('+79160000005')!; // Смирнов А.В., член ГСК
-  let proxy = await prisma.proxyDocument.findFirst({ where: { principalId, agentId } });
+  const agentFullName = 'Смирнов Алексей Викторович (внешний представитель)';
+  let proxy = await prisma.proxyDocument.findFirst({ where: { principalId, agentFullName } });
   if (!proxy) {
     const key = 'proxies/seed/proxy-kuznetsova-smirnov.pdf';
     await putDemoPdf(key, 'Доверенность на голосование');
     proxy = await prisma.proxyDocument.create({
       data: {
         principalId,
-        agentId,
+        agentFullName,
+        token: randomBytes(32).toString('hex'),
         fileUrl: key,
         validUntil: new Date(Date.now() + 90 * 864e5),
         isApproved: true,
@@ -559,7 +561,7 @@ async function main(): Promise<void> {
       questionId: string,
       optionId: string,
       spot: { id: string; ownerId: string; areaSqm: Prisma.Decimal },
-      voterId: string,
+      voterId: string | null,
       proxyId: string | null,
     ) => {
       const exists = await prisma.vote.findFirst({ where: { questionId, spotId: spot.id } });
@@ -586,11 +588,11 @@ async function main(): Promise<void> {
       await castDemoVote(firstQuestion.id, yes.id, spotA, principalId, null);
       await castDemoVote(firstQuestion.id, yes.id, spotB, users.get('+79160000006')!, null);
     }
-    // Голос по подтверждённой доверенности: представитель голосует местом доверителя.
+    // Голос внешнего представителя по ссылке: voterId = null, владелец места — доверитель.
     const secondQuestion = questions[1];
     const yesSecond = secondQuestion?.options.find((option) => option.text === 'За');
     if (secondQuestion && yesSecond && proxy) {
-      await castDemoVote(secondQuestion.id, yesSecond.id, spotA, agentId, proxy.id);
+      await castDemoVote(secondQuestion.id, yesSecond.id, spotA, null, proxy.id);
     }
   }
 

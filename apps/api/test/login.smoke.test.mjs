@@ -96,3 +96,8 @@ test('неверный пароль отклоняется', async () => {
   const response = await post('login/email', { email, password: 'WrongPassword123!' });
   assert.equal(response.status, 401, 'неверный пароль должен отклоняться');
 });
+
+test('гостевой маршрут доверенности доступен без JWT', async () => {
+  const response = await fetch(`${baseUrl}/api/proxy-vote/not-a-real-token`);
+  assert.equal(response.status, 404, 'неизвестный токен должен отклоняться без требования входа');
+});

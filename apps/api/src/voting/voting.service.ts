@@ -42,7 +42,6 @@ interface ValidatedBallot {
   spotId: string;
   ownerId: string;
   voterId: string;
-  proxyId: string | null;
   weight: number;
   canonical: string;
   hash: string;
@@ -118,7 +117,6 @@ export class VotingService {
             spotId: ballot.spotId,
             ownerId: ballot.ownerId,
             voterId: ballot.voterId,
-            proxyId: ballot.proxyId,
             weightSnapshot: new Prisma.Decimal(ballot.weight),
             ipAddress: ipAddress ?? null,
           },
@@ -165,10 +163,7 @@ export class VotingService {
     }
   }
 
-  /**
-   * Места, за которые пользователь может голосовать: свои + подтверждённые
-   * входящие доверенности. Используется в кабинете для выбора места/представителя.
-   */
+  /** Места пользователя, допущенные к собранию. Внешние представители голосуют по /proxy-vote. */
   async myBallotSpots(
     userId: string,
     flags: PersonFlags,
@@ -180,33 +175,12 @@ export class VotingService {
     if (poll.voterScope === 'MEMBERS_ONLY' && !isGskMember(flags)) {
       throw new ForbiddenException('Голосование доступно только членам ГСК');
     }
-    if (!isOwner(flags) && poll.voterScope === 'ALL_OWNERS') {
-      // Представитель без своего места может голосовать только по доверенности.
-      const hasProxy = await this.prisma.proxyDocument.count({
-        where: {
-          agentId: userId,
-          isApproved: true,
-          validUntil: { gte: new Date() },
-        },
-      });
-      if (!hasProxy) {
-        throw new ForbiddenException('В голосовании участвуют только члены ГСК и собственники');
-      }
+    if (!isOwner(flags)) {
+      throw new ForbiddenException('В голосовании участвуют только члены ГСК и собственники');
     }
 
-    const proxies = await this.prisma.proxyDocument.findMany({
-      where: {
-        agentId: userId,
-        isApproved: true,
-        validUntil: { gte: new Date() },
-      },
-    });
-    const proxyByPrincipal = new Map(proxies.map((proxy) => [proxy.principalId, proxy]));
-    const principalIds = [...proxyByPrincipal.keys()];
     const spots = await this.prisma.parkingSpot.findMany({
-      where: {
-        OR: [{ ownerId: userId }, { ownerId: { in: principalIds } }],
-      },
+      where: { ownerId: userId },
       include: {
         owner: {
           select: { fullName: true, isMember: true, isOwnerNonMember: true, isStaff: true },
@@ -222,25 +196,22 @@ export class VotingService {
     const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
     const mode = (settings?.voteWeightMode as 'BY_AREA' | 'BY_SPOT') ?? 'BY_AREA';
 
-    return eligible.map((spot) => {
-      const proxy = spot.ownerId === userId ? undefined : proxyByPrincipal.get(spot.ownerId);
-      return {
-        spotId: spot.id,
-        spotNumber: spot.number,
-        areaSqm: spot.areaSqm.toNumber(),
-        ownerId: spot.ownerId,
-        ownerName: spot.owner.fullName,
-        ownerIsMember: spot.owner.isMember,
-        ownerIsOwnerNonMember: spot.owner.isOwnerNonMember,
-        proxyId: proxy?.id ?? null,
-        proxyNumber: proxy ? proxy.id.slice(0, 8).toUpperCase() : null,
-        isMine: spot.ownerId === userId,
-        weight: calcVoteWeight(mode, spot.areaSqm.toNumber(), 1),
-        votedQuestionIds: existingVotes
-          .filter((vote) => vote.spotId === spot.id)
-          .map((vote) => vote.questionId),
-      };
-    });
+    return eligible.map((spot) => ({
+      spotId: spot.id,
+      spotNumber: spot.number,
+      areaSqm: spot.areaSqm.toNumber(),
+      ownerId: spot.ownerId,
+      ownerName: spot.owner.fullName,
+      ownerIsMember: spot.owner.isMember,
+      ownerIsOwnerNonMember: spot.owner.isOwnerNonMember,
+      proxyId: null,
+      proxyNumber: null,
+      isMine: true,
+      weight: calcVoteWeight(mode, spot.areaSqm.toNumber(), 1),
+      votedQuestionIds: existingVotes
+        .filter((vote) => vote.spotId === spot.id)
+        .map((vote) => vote.questionId),
+    }));
   }
 
   /** Итоги собрания: кворум + распределение голосов. Доступно и до закрытия. */
@@ -380,7 +351,6 @@ export class VotingService {
               spotId: ballot.spotId,
               ownerId: ballot.ownerId,
               voterId: ballot.voterId,
-              proxyId: ballot.proxyId,
               weightSnapshot: new Prisma.Decimal(ballot.weight),
               ipAddress: ipAddress ?? null,
             },
@@ -405,10 +375,7 @@ export class VotingService {
               pollId,
               userId,
               action: VoteAuditAction.VOTE_CAST,
-              detail:
-                ballot.proxyId
-                  ? `Голос по доверенности, вес ${ballot.weight.toFixed(2)}`
-                  : `Голос принят, вес ${ballot.weight.toFixed(2)}`,
+              detail: `Голос принят, вес ${ballot.weight.toFixed(2)}`,
               ballotHash: ballot.hash,
               ipAddress: ipAddress ?? null,
               userAgent: userAgent ?? null,
@@ -466,7 +433,7 @@ export class VotingService {
           optionText: vote.option.text,
           spotNumber: vote.spot.number,
           ownerName: vote.owner.fullName,
-          voterName: vote.voter.fullName,
+          voterName: vote.voter?.fullName ?? 'Внешний представитель по доверенности',
           weight: vote.weightSnapshot.toNumber(),
           ballotHash: signature.ballotHash,
           ballotCanonical: signature.ballotCanonical,
@@ -718,23 +685,11 @@ export class VotingService {
       throw new ForbiddenException('Это место не допущено к данному собранию');
     }
 
-    let proxyId: string | null = null;
-    if (query.proxyId) {
-      const proxy = await this.prisma.proxyDocument.findUnique({ where: { id: query.proxyId } });
-      if (!proxy || proxy.agentId !== userId || proxy.principalId !== spot.ownerId) {
-        throw new ForbiddenException('Доверенность не привязана к этому месту');
-      }
-      if (!proxy.isApproved || proxy.validUntil.getTime() < now) {
-        throw new ForbiddenException('Доверенность не подтверждена или срок её действия истёк');
-      }
-      proxyId = proxy.id;
-    } else {
-      if (spot.ownerId !== userId) {
-        throw new ForbiddenException('Можно голосовать только своим машино-местом или по доверенности');
-      }
-      if (!isOwner(flags)) {
-        throw new ForbiddenException('В голосовании участвуют только члены ГСК и собственники');
-      }
+    if (spot.ownerId !== userId) {
+      throw new ForbiddenException('Можно голосовать только своим машино-местом');
+    }
+    if (!isOwner(flags)) {
+      throw new ForbiddenException('В голосовании участвуют только члены ГСК и собственники');
     }
 
     const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
@@ -750,7 +705,6 @@ export class VotingService {
       spotId: spot.id,
       ownerId: spot.ownerId,
       voterId: userId,
-      proxyId,
       weight,
     };
     const canonical = buildBallotCanonical(ballot);

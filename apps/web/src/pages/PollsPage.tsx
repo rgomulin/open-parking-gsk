@@ -26,7 +26,6 @@ interface VoteDraft {
   spotId: string;
   questionId: string;
   optionId: string;
-  proxyId: string | null;
 }
 
 /** ДЕМО: мок-подпись с хешом бюллетеня (заменяется УКЭП в бою). */
@@ -106,7 +105,6 @@ function PollCard({
       questionId: draft.questionId,
       optionId: draft.optionId,
     });
-    if (draft.proxyId) query.set('proxyId', draft.proxyId);
     const ballot = await api<BallotPreview>(`/portal/polls/${poll.id}/ballot?${query}`);
     return {
       spotId: draft.spotId,
@@ -115,7 +113,6 @@ function PollCard({
       ballotHash: ballot.hash,
       signerName: userName ?? null,
       ...mockSignature(ballot.hash, userName),
-      ...(draft.proxyId ? { proxyId: draft.proxyId } : {}),
     };
   };
 
@@ -149,8 +146,7 @@ function PollCard({
       setErrorText('Выберите вариант ответа и машино-место');
       return;
     }
-    const spot = (spots.data ?? []).find((item) => item.spotId === spotId);
-    void submit([{ spotId, questionId, optionId, proxyId: spot?.proxyId ?? null }]);
+    void submit([{ spotId, questionId, optionId }]);
   };
 
   const voteAll = () => {
@@ -163,7 +159,6 @@ function PollCard({
           spotId: spot.spotId,
           questionId: question.id,
           optionId,
-          proxyId: spot.proxyId,
         });
       }
     }

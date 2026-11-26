@@ -154,7 +154,7 @@ export class PollAdminService {
 
   /** Реестр решений: по одной строке на допущенное к собранию место. */
   async registry(pollId: string): Promise<PollRegistry> {
-    const [poll, results, settings, spots] = await Promise.all([
+    const [poll, results, settings, spots, proxyDocuments] = await Promise.all([
       this.prisma.poll.findUnique({
         where: { id: pollId },
         include: {
@@ -173,20 +173,26 @@ export class PollAdminService {
         include: { owner: true },
         orderBy: { number: 'asc' },
       }),
+      this.prisma.proxyDocument.findMany({
+        select: { id: true, agentFullName: true, token: true, isApproved: true },
+      }),
     ]);
     if (!poll) throw new NotFoundException('Голосование не найдено');
 
+    const proxyById = new Map(proxyDocuments.map((proxy) => [proxy.id, proxy]));
     const eligible = spots.filter((spot) => isSpotEligible(spot.owner, poll.voterScope));
     const rows: PollRegistryRow[] = eligible.map((spot) => {
       const spotVotes = poll.votes.filter((vote) => vote.spotId === spot.id);
       const firstVote = spotVotes[0];
       const voter = firstVote?.voter;
-      const votedBy =
-        !firstVote || voter?.fullName === spot.owner.fullName
-          ? firstVote
+      const proxy = firstVote?.proxyId ? proxyById.get(firstVote.proxyId) : undefined;
+      const votedBy = !firstVote
+        ? '—'
+        : proxy
+          ? `Представитель: ${proxy.agentFullName} по доверенности (скан подтверждён: ${proxy.isApproved ? 'Да' : 'Нет'})`
+          : voter?.fullName === spot.owner.fullName
             ? 'сам'
-            : '—'
-          : `${voter?.fullName ?? 'представитель'} по доверенности №${(firstVote.proxyId ?? '').slice(0, 8).toUpperCase()}`;
+            : (voter?.fullName ?? '—');
       const decisions = poll.questions.map((question) => {
         const vote = spotVotes.find((item) => item.questionId === question.id);
         return vote ? vote.option.text : 'Не голосовал';
@@ -199,7 +205,7 @@ export class PollAdminService {
         rightDocument:
           spot.owner.egrnDetails?.trim() || 'Член ГСК, реестр членов кооператива',
         voterName: votedBy,
-        proxyNumber: firstVote?.proxyId ? firstVote.proxyId.slice(0, 8).toUpperCase() : null,
+        proxyNumber: proxy ? proxy.token.slice(0, 8).toUpperCase() : null,
         decisions,
         totalWeight:
           firstVote?.weightSnapshot.toNumber() ??

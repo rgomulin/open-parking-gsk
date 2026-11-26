@@ -78,7 +78,6 @@ model User {
   votesCast              Vote[]          @relation("VoterUser")
   votesRepresented       Vote[]          @relation("OwnerUser")
   proxiesGiven           ProxyDocument[] @relation("PrincipalUser")
-  proxiesReceived        ProxyDocument[] @relation("AgentUser")
   ads                    ClassifiedAd[]
   notifications          Notification[]
   notifPrefs             NotificationPreference?
@@ -247,18 +246,26 @@ model ProxyDocument {
   id          String    @id @default(uuid())
   principalId String
   principal   User      @relation("PrincipalUser", fields: [principalId], references: [id])
-  agentId     String
-  agent       User      @relation("AgentUser", fields: [agentId], references: [id])
-  fileUrl     String
-  validUntil  DateTime
-  isApproved  Boolean   @default(false)
-  /** Причина отклонения: правление отклоняет скан, но оставляет запись в журнале. */
+  /** ФИО внешнего представителя: аккаунт в системе не требуется. */
+  agentFullName String
+  /** Криптостойкий токен одноразовой защищённой ссылки /proxy-vote/:token. */
+  token         String    @unique
+  fileUrl       String
+  validUntil    DateTime
+  isApproved    Boolean   @default(false)
+  isRevoked     Boolean   @default(false)
+  /** Причина отклонения скана правлением (для журнала). */
   rejectionReason String?
   rejectedAt      DateTime?
+  /** Телеметрия переходов по гостевой ссылке. */
+  accessCount     Int       @default(0)
+  firstAccessedAt DateTime?
+  lastAccessedAt  DateTime?
+  lastAccessIp    String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  @@index([agentId, isApproved, validUntil])
+  @@index([principalId, createdAt])
 }
 
 model Poll {
@@ -396,8 +403,9 @@ model Vote {
   spot           ParkingSpot  @relation(fields: [spotId], references: [id])
   ownerId        String
   owner          User         @relation("OwnerUser", fields: [ownerId], references: [id])
-  voterId        String
-  voter          User         @relation("VoterUser", fields: [voterId], references: [id])
+  /** null — голос подан внешним представителем по гостевой ссылке. */
+  voterId        String?
+  voter          User?        @relation("VoterUser", fields: [voterId], references: [id], onDelete: SetNull)
   proxyId        String?
   weightSnapshot Decimal      @db.Decimal(10, 2)
   ipAddress      String?

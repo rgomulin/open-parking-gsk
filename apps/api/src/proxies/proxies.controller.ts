@@ -7,7 +7,6 @@ import {
   Param,
   Patch,
   Post,
-  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -16,13 +15,11 @@ import {
   GOVERNANCE_MANAGER_ROLES,
   OWNER_PORTAL_ROLES,
   createProxySchema,
-  proxyCandidateQuerySchema,
   proxyRejectSchema,
 } from '@gsk/shared';
 import type {
   CreateProxyDto,
   PortalProxyList,
-  ProxyCandidateQueryDto,
   ProxyDocumentView,
   ProxyRejectDto,
 } from '@gsk/shared';
@@ -45,17 +42,15 @@ const proxyUpload = FileInterceptor('file', {
   },
 });
 
+/** Кабинет собственника и панель правления. */
 @Controller()
 export class ProxiesController {
   constructor(private readonly proxies: ProxiesService) {}
 
   @Get('portal/proxies')
   @Roles(...OWNER_PORTAL_ROLES)
-  list(
-    @CurrentUser() user: RequestUser,
-    @Query(new ZodPipe(proxyCandidateQuerySchema)) query: ProxyCandidateQueryDto,
-  ): Promise<PortalProxyList> {
-    return this.proxies.portalList(user.sub, query);
+  list(@CurrentUser() user: RequestUser): Promise<PortalProxyList> {
+    return this.proxies.portalList(user.sub);
   }
 
   @Get('portal/proxies/:id/url')
@@ -76,9 +71,9 @@ export class ProxiesController {
     return this.proxies.create(user.sub, dto, file);
   }
 
-  @Delete('portal/proxies/:id')
+  @Patch('portal/proxies/:id/revoke')
   @Roles(...OWNER_PORTAL_ROLES)
-  revoke(@CurrentUser() user: RequestUser, @Param('id') id: string): Promise<{ id: string }> {
+  revoke(@CurrentUser() user: RequestUser, @Param('id') id: string): Promise<ProxyDocumentView> {
     return this.proxies.revoke(id, user.sub);
   }
 
@@ -94,10 +89,16 @@ export class ProxiesController {
     return this.proxies.signedUrl(id);
   }
 
-  @Post('admin/proxies/:id/approve')
+  @Patch('admin/proxies/:id/approve')
   @Roles(...GOVERNANCE_MANAGER_ROLES)
   approve(@Param('id') id: string): Promise<ProxyDocumentView> {
     return this.proxies.approve(id);
+  }
+
+  @Patch('admin/proxies/:id/revoke')
+  @Roles(...GOVERNANCE_MANAGER_ROLES)
+  revokeByAdmin(@Param('id') id: string): Promise<ProxyDocumentView> {
+    return this.proxies.revokeByAdmin(id);
   }
 
   @Post('admin/proxies/:id/reject')

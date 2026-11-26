@@ -398,38 +398,70 @@ export interface GskDocumentView {
   url: string | null;
 }
 
-/** Пользователь, которому можно выдать доверенность. */
-export interface ProxyCandidate {
-  id: string;
-  fullName: string;
-  phone: string | null;
-  isMember: boolean;
-  isOwnerNonMember: boolean;
-  isStaff: boolean;
-}
-
+/** Доверенность на внешнего представителя (гостевая ссылка /proxy-vote/:token). */
 export interface ProxyDocumentView {
   id: string;
   principalId: string;
   principalName: string;
-  principalIsMember: boolean;
-  principalIsOwnerNonMember: boolean;
-  agentId: string;
-  agentName: string;
+  /** Номера мест доверителя — нужны правлению для проверки. */
+  spotNumbers: string[];
+  agentFullName: string;
+  token: string;
+  /** Относительная ссылка, которую собственник копирует и отправляет представителю. */
+  link: string;
   fileKey: string;
+  /** Подписанная ссылка MinIO на скан (только для участников и правления). */
   url: string | null;
   validUntil: string;
   isApproved: boolean;
+  isRevoked: boolean;
   rejectionReason: string | null;
+  accessCount: number;
+  firstAccessedAt: string | null;
+  lastAccessedAt: string | null;
+  lastAccessIp: string | null;
+  /** Проголосовал ли представитель по этой доверенности. */
+  hasVoted: boolean;
   createdAt: string;
-  /** true — доверенность действует прямо сейчас и подтверждена правлением. */
+  /** true — ссылка активна: не отозвана, не истекла. */
   isActive: boolean;
 }
 
 export interface PortalProxyList {
-  given: ProxyDocumentView[];
-  received: ProxyDocumentView[];
-  candidates: ProxyCandidate[];
+  items: ProxyDocumentView[];
+}
+
+/** Безопасный DTO, отдаваемый по гостевой ссылке (без финансов и ПДн доверителя). */
+export interface ProxyVoteAccess {
+  principalName: string;
+  spots: Array<{
+    spotId: string;
+    number: string;
+    areaSqm: number;
+    weight: number;
+  }>;
+  polls: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    voterScope: 'ALL_OWNERS' | 'MEMBERS_ONLY';
+    status: 'DRAFT' | 'ACTIVE' | 'CLOSED';
+    startsAt: string;
+    endsAt: string;
+    quorumPercent: number;
+    questions: Array<{
+      id: string;
+      text: string;
+      options: Array<{ id: string; text: string }>;
+    }>;
+    /** Уже учтённые голоса по местам доверителя. */
+    voted: Array<{ questionId: string; spotId: string }>;
+  }>;
+}
+
+export interface ProxyVoteResult {
+  count: number;
+  message: string;
 }
 
 /** Собрание в панели управления (question/option включены). */

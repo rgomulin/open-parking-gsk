@@ -31,6 +31,7 @@ import { MetersPage } from './pages/MetersPage';
 import { PollsPage } from './pages/PollsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProxiesPage } from './pages/ProxiesPage';
+import { ProxyVotePage } from './pages/ProxyVotePage';
 import { TicketsPage } from './pages/TicketsPage';
 import { TargetFundsPage } from './pages/TargetFundsPage';
 
@@ -64,6 +65,8 @@ export function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          {/* Гостевой голос по доверенности: без аккаунта и без меню личного кабинета. */}
+          <Route path="/proxy-vote/:token" element={<ProxyVotePage />} />
           {/* Публичные документы по 152-ФЗ: доступны без входа и без согласия. */}
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/consent" element={<ConsentPage />} />

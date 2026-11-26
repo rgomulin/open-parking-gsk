@@ -18,17 +18,27 @@ export const updateDocumentSchema = z.object({
 });
 export type UpdateDocumentDto = z.infer<typeof updateDocumentSchema>;
 
-export const proxyCandidateQuerySchema = z.object({
-  phone: z.string().trim().min(3).max(30).optional(),
-});
-export type ProxyCandidateQueryDto = z.infer<typeof proxyCandidateQuerySchema>;
-
-/** multipart-поля приходят строками, поэтому validUntil приводится через coerce. */
+/** Внешний представитель не обязан иметь аккаунт — достаточно ФИО и скана. */
 export const createProxySchema = z.object({
-  agentId: z.string().uuid('Выберите представителя из списка'),
+  agentFullName: z.string().trim().min(3, 'Укажите ФИО представителя').max(200),
   validUntil: z.coerce.date({ invalid_type_error: 'Укажите срок действия доверенности' }),
 });
 export type CreateProxyDto = z.infer<typeof createProxySchema>;
+
+/** Ответы представителя по гостевой ссылке (без подписи и аккаунта). */
+export const guestVoteSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        spotId: z.string().uuid(),
+        questionId: z.string().uuid(),
+        optionId: z.string().uuid(),
+      }),
+    )
+    .min(1, 'Выберите хотя бы один вариант ответа')
+    .max(20),
+});
+export type GuestVoteDto = z.infer<typeof guestVoteSchema>;
 
 export const proxyRejectSchema = z.object({
   reason: z.string().trim().min(3, 'Укажите причину отклонения').max(500),
