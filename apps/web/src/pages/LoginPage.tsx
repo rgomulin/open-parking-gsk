@@ -8,6 +8,8 @@ import { LegalLinks } from '../components/LegalLinks';
 
 type Mode = 'password' | 'flash';
 
+const DEMO_PASSWORD = 'Password123!';
+
 const demoUsers = [
   { role: 'Администратор', login: 'admin@gsk.local', phone: '+79160000001' },
   { role: 'Правление', login: 'board@gsk.local', phone: '+79160000002' },
@@ -26,7 +28,7 @@ export function LoginPage() {
   // Одно поле: presence of '@' означает email, иначе это номер телефона.
   const [identity, setIdentity] = useState('+79160000004');
   const [flashPhone, setFlashPhone] = useState('+79160000004');
-  const [password, setPassword] = useState('Password123!');
+  const [password, setPassword] = useState(DEMO_PASSWORD);
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,6 +47,15 @@ export function LoginPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Быстрый вход по демо-номеру: подставляем номер в поле и сразу логинимся. */
+  const loginAsDemo = (phone: string): void => {
+    if (busy) return;
+    setMode('password');
+    setIdentity(phone);
+    setPassword(DEMO_PASSWORD);
+    void run(() => loginPhone({ phone, password: DEMO_PASSWORD }));
   };
 
   const isEmail = identity.trim().includes('@');
@@ -205,18 +216,29 @@ export function LoginPage() {
 
         <details className="card mt-4 text-xs">
           <summary className="cursor-pointer font-semibold text-slate-700">
-            Демо-учётные данные (пароль Password123!)
+            Демо-учётные данные (пароль {DEMO_PASSWORD})
           </summary>
           <div className="mt-3 space-y-1 text-slate-600">
             {demoUsers.map((item) => (
-              <div key={item.login} className="flex flex-wrap justify-between gap-2">
+              <div key={item.login} className="flex flex-wrap items-center justify-between gap-2">
                 <span>{item.role}</span>
                 <span className="font-mono text-[11px]">
-                  {item.login} · {item.phone}
+                  {item.login} ·{' '}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    title={`Войти как ${item.role}`}
+                    aria-label={`Войти как ${item.role} (${item.phone})`}
+                    onClick={() => loginAsDemo(item.phone)}
+                    className="text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800 hover:decoration-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {item.phone}
+                  </button>
                 </span>
               </div>
             ))}
             <p className="pt-2 text-slate-400">
+              Нажмите на номер телефона — он подставится в поле и вход выполнится сразу.
               В первом поле можно ввести email или телефон; для звонка-сброса — телефон.
             </p>
           </div>
