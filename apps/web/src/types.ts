@@ -164,6 +164,7 @@ export interface SystemSettings {
   electricityT2Kopecks: number;
   requireMeterPhoto: boolean;
   meterSubmissionDeadlineDay: number;
+  invoiceDueDay: number;
 }
 
 export interface ProxyDoc {

@@ -1,5 +1,5 @@
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
-import { invoiceDueDate, type PortalInvoiceView } from '@gsk/shared';
+import type { PortalInvoiceView } from '@gsk/shared';
 import { loadPdfMake } from './pdfLoader';
 
 function money(kopecks: number): string {
@@ -36,7 +36,7 @@ function qrFields(qrString: string | null): Record<string, string> {
 function doc(invoice: PortalInvoiceView, qrImage: string | null): TDocumentDefinitions {
   const requisites = invoice.requisites;
   const fields = qrFields(invoice.qrString);
-  const due = invoiceDueDate(invoice.period);
+  const due = invoice.dueDate;
   const dueText = due ? `${due.slice(8, 10)}.${due.slice(5, 7)}.${due.slice(0, 4)}` : '—';
 
   // Шапка: заголовок слева, QR того же размера справа, верхушки выровнены по колонкам.
@@ -86,7 +86,6 @@ function doc(invoice: PortalInvoiceView, qrImage: string | null): TDocumentDefin
       },
       margin: [0, 0, 0, 4] as [number, number, number, number],
     },
-    { text: invoice.purposeText, style: 'small', margin: [0, 0, 0, 4] as [number, number, number, number] },
     { text: 'Банковские реквизиты', style: 'h2' },
     {
       table: {

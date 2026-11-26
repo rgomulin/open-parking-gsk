@@ -33,6 +33,12 @@ export const updateSettingsSchema = z.object({
     .min(1, 'Укажите день от 1 до 31')
     .max(31, 'Укажите день от 1 до 31')
     .optional(),
+  invoiceDueDay: z
+    .number()
+    .int()
+    .min(1, 'Укажите день от 1 до 31')
+    .max(31, 'Укажите день от 1 до 31')
+    .optional(),
 });
 
 export type UpdateSettingsDto = z.infer<typeof updateSettingsSchema>;

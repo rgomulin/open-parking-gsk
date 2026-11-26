@@ -332,6 +332,8 @@ export interface PortalInvoiceView {
   purposeText: string;
   status: 'UNPAID' | 'VERIFYING' | 'PAID' | 'OVERDUE';
   paidAt: string | null;
+  /** Срок оплаты из SystemSettings.invoiceDueDay, ISO «YYYY-MM-DD». */
+  dueDate: string;
   qrString: string | null;
   requisites: BankRequisites | null;
   consumption: InvoiceConsumption;

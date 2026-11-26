@@ -162,6 +162,7 @@ export function AdminPage() {
           meterSubmissionDeadlineDay: Number(
             deadlineDraft ?? settingsDraft.meterSubmissionDeadlineDay,
           ),
+          invoiceDueDay: Number(settingsDraft.invoiceDueDay),
           // Технические настройки доступны только администратору.
           ...(isAdmin
             ? {
@@ -448,6 +449,25 @@ export function AdminPage() {
                   max={31}
                   value={deadlineDraft ?? 10}
                   onChange={(event) => setDeadlineDraft(Number(event.target.value))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="invoice-due-day">
+                  Срок оплаты квитанций, число месяца следующего за периодом
+                </label>
+                <input
+                  id="invoice-due-day"
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={settingsDraft.invoiceDueDay}
+                  onChange={(event) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      invoiceDueDay: Number(event.target.value),
+                    })
+                  }
                 />
               </div>
               <div className="sm:col-span-2">

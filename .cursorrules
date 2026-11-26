@@ -50,7 +50,7 @@
 - Бухгалтер: `/admin/finance`, `GET /api/admin/invoices` и `/api/admin/invoices/summary`; на странице входа демо-учётка `accountant@gsk.local`.
 
 ## 5. Биллинг, квитанции и целевые фонды (Спринт 3)
-- `SystemSettings`: реквизиты ГСК (`inn`, `kpp`, `bankAccount`, `bankName`, `bik`, `corrAccount`), тарифы в копейках и `feeCalcMode` (`FIXED_PER_SPOT`/`PER_SQM`/`HYBRID`). `PATCH /api/settings` — `ADMIN`/`CHAIRMAN`/`ACCOUNTANT`; технические поля (`voteWeightMode`, `requireMeterPhoto`) — только `ADMIN`.
+- `SystemSettings`: реквизиты ГСК (`inn`, `kpp`, `bankAccount`, `bankName`, `bik`, `corrAccount`), тарифы в копейках, `feeCalcMode` (`FIXED_PER_SPOT`/`PER_SQM`/`HYBRID`) и `invoiceDueDay` — срок оплаты квитанций (по умолчанию 10). `PATCH /api/settings` — `ADMIN`/`CHAIRMAN`/`ACCOUNTANT`; технические поля (`voteWeightMode`, `requireMeterPhoto`) — только `ADMIN`.
 - Генерация `POST /api/admin/billing/invoices/generate` (`YYYY-MM`): взнос по формуле и площади + э/э по расходу Т1/Т2; без показаний — `0` с пометкой «Нет показаний». Оплаченные квитанции не перезаписываются.
 - Сверка: `PATCH /api/admin/billing/invoices/:id/status`, импорт `1c_to_kl.txt` через `preview`/`apply` (`BankPayment.externalId` защищает от дублей). Сопоставление по номеру места, ФИО и сумме.
 - Кабинет: `GET /api/portal/billing/invoices` (детализация + ГОСТ-QR + реквизиты), `POST .../mark-paid` → `VERIFYING` + уведомление бухгалтеру/председателю. QR рисуется `qrcode.react`, реквизиты полупрозрачны (`opacity-40`) и проявляются при hover/тапе (`transition-opacity`), есть копирование и PDF-квитанция (`pdfmake`).

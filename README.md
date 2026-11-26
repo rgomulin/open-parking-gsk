@@ -259,8 +259,8 @@ Do not use: Telegram, WhatsApp, Google Auth, Apple ID, зарубежные S3/C
 
 - **Реквизиты и тарифы.** `GET/PATCH /api/settings` — `ADMIN`, `CHAIRMAN`, `ACCOUNTANT`. В настройках
   реквизиты ГСК (название, ИНН, КПП, р/с, банк, БИК, к/с), режим расчёта `feeCalcMode`
-  (`FIXED_PER_SPOT`, `PER_SQM`, `HYBRID`), ставки и тарифы э/э Т1/Т2. Ввод в рублях, в API и БД —
-  целые копейки. Технические поля `voteWeightMode` и `requireMeterPhoto` меняет только `ADMIN`.
+  (`FIXED_PER_SPOT`, `PER_SQM`, `HYBRID`), ставки и тарифы э/э Т1/Т2, `invoiceDueDay` — срок
+  оплаты квитанций (день следующего месяца, по умолчанию 10). Ввод в рублях, в API и БД — целые копейки. Технические поля `voteWeightMode` и `requireMeterPhoto` меняет только `ADMIN`.
 - **Генерация.** `POST /api/admin/billing/invoices/generate` с телом `{"period":"YYYY-MM"}`.
   Базовый взнос считается по формуле из настроек и площади места; э/э — как расход между
   текущим и предыдущим показанием × тарифы Т1/Т2 (без показаний — `0` и «Нет показаний»);

@@ -188,8 +188,10 @@ async function main(): Promise<void> {
       electricityT1Kopecks: 380,
       electricityT2Kopecks: 210,
       meterSubmissionDeadlineDay: 10,
+      invoiceDueDay: 10,
     },
-    update: {},
+    // Повторный seed сбрасывает демо-настройки срока оплаты к 10-му числу.
+    update: { invoiceDueDay: 10 },
   });
 
   const users = new Map<string, string>();

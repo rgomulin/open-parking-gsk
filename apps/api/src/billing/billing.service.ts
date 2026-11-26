@@ -10,6 +10,7 @@ import {
   buildPaymentQR,
   calcElectricityKopecks,
   calcFeeKopecks,
+  invoiceDueDate,
   matchStatementPayments,
   parse1cBankStatement,
 } from '@gsk/shared';
@@ -351,6 +352,7 @@ export class BillingService {
         purposeText: invoice.purposeText,
         status: invoice.status as PortalInvoiceView['status'],
         paidAt: invoice.paidAt?.toISOString() ?? null,
+        dueDate: invoiceDueDate(invoice.period, settings.invoiceDueDay),
         qrString: buildPaymentQR(requisites, {
           purpose: invoice.purposeText,
           amountKopecks: invoice.totalKopecks,
