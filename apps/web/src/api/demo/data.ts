@@ -129,7 +129,8 @@ export function createInitialState(): DemoState {
     {
       id: 'u-accountant', phone: '+70000000008', email: 'accountant@demo.invalid',
       fullName: 'Бухгалтерова Анна Примеровна (бухгалтер)', role: UserRole.ACCOUNTANT,
-      isMember: false, isOwnerNonMember: false, isStaff: true, egrnDetails: null,
+      isMember: false, isOwnerNonMember: true, isStaff: true,
+      egrnDetails: 'Выписка ЕГРН № DEMO-000008 от 08.01.2024 (вымышленная)',
       pdnConsentAt: daysFromNow(-22), createdAt: daysFromNow(-119), password: DEMO_PASSWORD,
     },
     {
@@ -156,6 +157,7 @@ export function createInitialState(): DemoState {
     { id: 's-c301', number: 'C-301', level: '-3', areaSqm: '16.5', ownerId: 'u-board' },
     { id: 's-c302', number: 'C-302', level: '-3', areaSqm: '15.0', ownerId: 'u-staff-owner' },
     { id: 's-c303', number: 'C-303', level: '-3', areaSqm: '17.2', ownerId: 'u-staff-member' },
+    { id: 's-c304', number: 'C-304', level: '-3', areaSqm: '16.0', ownerId: 'u-accountant' },
   ];
 
   const meters: DemoMeter[] = spots.map((spot) => ({
