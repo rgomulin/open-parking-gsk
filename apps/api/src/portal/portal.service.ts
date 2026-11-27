@@ -379,6 +379,11 @@ export class PortalService {
     const replyRequested = dto.replyRequested === true;
     const senderName = replyRequested ? dto.senderName?.trim() ?? null : null;
     const senderPhone = replyRequested ? dto.senderPhone ?? null : null;
+    // Контакты отправителя попадают в уведомление только по его явному желанию.
+    const contact = replyRequested && senderName && senderPhone
+      ? ` Обратная связь: ${senderName}, ${senderPhone}.`
+      : '';
+    const notificationBody = `${reasonText}${message ? `. ${message}` : ''}. Пройдите на пост охраны или свяжитесь с правлением.${contact}`;
     let notified = 0;
 
     for (const ownerId of ownerIds) {
@@ -393,19 +398,17 @@ export class PortalService {
           replyRequested,
           senderName,
           senderPhone,
+          // Текст сохраняется даже при отключённых уведомлениях: журнал восстанавливает историю.
+          notificationBody,
         },
       });
       if (!pref?.notifyVehicleBlock || !pref.channelInApp) continue;
-      // Контакты отправителя попадают в уведомление только по его явному желанию.
-      const contact = replyRequested && senderName && senderPhone
-        ? ` Обратная связь: ${senderName}, ${senderPhone}.`
-        : '';
       await this.prisma.notification.create({
         data: {
           userId: ownerId,
           type: 'VEHICLE_BLOCK',
           title: 'Срочно: проблема с вашим автомобилем',
-          body: `${reasonText}${message ? `. ${message}` : ''}. Пройдите на пост охраны или свяжитесь с правлением.${contact}`,
+          body: notificationBody,
           link: '/vehicles',
         },
       });

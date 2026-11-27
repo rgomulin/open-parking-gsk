@@ -63,11 +63,27 @@ export function AdminVehicleAlertsPage() {
               )}
             </div>
             {alert.message && <p className="mt-2 text-sm text-slate-700">{alert.message}</p>}
-            {alert.replyRequested && (
-              <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-                <span className="font-semibold">Отправитель: </span>
-                {alert.senderName ?? '—'}, {alert.senderPhone ?? '—'}
+            <div className="mt-3 grid gap-1 text-xs text-slate-600">
+              <p>
+                <span className="font-semibold">Кто отправил: </span>
+                {alert.fromUser.fullName}
+                {alert.fromUser.phone ? ` · ${alert.fromUser.phone}` : ''}
+                {alert.replyRequested && alert.senderName
+                  ? ` · указал для связи: ${alert.senderName}${alert.senderPhone ? `, ${alert.senderPhone}` : ''}`
+                  : ' · без запроса обратной связи'}
               </p>
+              <p>
+                <span className="font-semibold">Кому: </span>
+                {alert.toUser.fullName}
+                {alert.toUser.phone ? ` · ${alert.toUser.phone}` : ''}
+                {` · ${alert.plateNumber}`}
+              </p>
+            </div>
+            {alert.notificationBody && (
+              <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                <span className="font-semibold">Отправленное уведомление: </span>
+                {alert.notificationBody}
+              </div>
             )}
           </div>
         ))}

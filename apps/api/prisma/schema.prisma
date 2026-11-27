@@ -523,6 +523,8 @@ model VehicleBlockAlert {
   replyRequested Boolean @default(false)
   senderName     String?
   senderPhone    String?
+  /** Точный текст уведомления, отправленного владельцу (для восстановления истории). */
+  notificationBody String?
   createdAt      DateTime @default(now())
 
   @@index([plateNumber, fromUserId, createdAt])

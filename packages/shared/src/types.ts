@@ -606,8 +606,9 @@ export interface NotifyBlockResult {
 }
 
 /**
- * Обращение в журнале руководства. Намеренно не содержит данных владельца авто:
- * по 152-ФЗ они не передаются на frontend, уведомление уходит только на бэкенде.
+ * Обращение в журнале руководства. Данные доступны только ADMIN/CHAIRMAN/BOARD_MEMBER:
+ * инициатору поиска они не отдаются (152-ФЗ), но для разбора конфликтов администрация
+ * должна видеть, кто и кому отправил сообщение, и точный текст уведомления.
  */
 export interface VehicleAlertView {
   id: string;
@@ -619,7 +620,12 @@ export interface VehicleAlertView {
   /** Имя и телефон отправителя, только если он сам пожелал обратную связь. */
   senderName: string | null;
   senderPhone: string | null;
-  fromUserId: string;
+  /** Аккаунт отправителя в системе. */
+  fromUser: { fullName: string; phone: string | null };
+  /** Владелец автомобиля, которому ушло уведомление. */
+  toUser: { fullName: string; phone: string | null };
+  /** Точный текст уведомления для восстановления переписки. */
+  notificationBody: string | null;
   createdAt: string;
 }
 

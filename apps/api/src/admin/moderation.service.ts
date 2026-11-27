@@ -157,13 +157,27 @@ export class ModerationService {
 
   /**
    * Журнал обращений «Мешает выехать» для руководства паркинга.
-   * Данные владельца авто на frontend не попадают (152-ФЗ).
+   * Данные доступны только ADMIN/CHAIRMAN/BOARD_MEMBER: инициатору поиска они не
+   * отдаются (152-ФЗ), но для разбора конфликтов администрация видит отправителя,
+   * владельца и точный текст отправленного уведомления.
    */
   async vehicleAlerts(query: VehicleAlertQueryDto): Promise<VehicleAlertView[]> {
     const alerts = await this.prisma.vehicleBlockAlert.findMany({
       where: query.reason ? { reason: query.reason } : {},
       orderBy: { createdAt: 'desc' },
       take: 200,
+    });
+    const userIds = [
+      ...new Set([...alerts.map((alert) => alert.fromUserId), ...alerts.map((alert) => alert.toUserId)]),
+    ];
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, fullName: true, phone: true },
+    });
+    const byId = new Map(users.map((user) => [user.id, user]));
+    const person = (id: string) => ({
+      fullName: byId.get(id)?.fullName ?? 'Неизвестный пользователь',
+      phone: byId.get(id)?.phone ?? null,
     });
     return alerts.map((alert) => ({
       id: alert.id,
@@ -173,7 +187,9 @@ export class ModerationService {
       replyRequested: alert.replyRequested,
       senderName: alert.senderName,
       senderPhone: alert.senderPhone,
-      fromUserId: alert.fromUserId,
+      fromUser: person(alert.fromUserId),
+      toUser: person(alert.toUserId),
+      notificationBody: alert.notificationBody,
       createdAt: alert.createdAt.toISOString(),
     }));
   }

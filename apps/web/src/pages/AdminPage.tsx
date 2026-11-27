@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { kopecksToRubles, UserRole } from '@gsk/shared';
+import { kopecksToRubles, UserRole, VEHICLE_ALERT_VIEWER_ROLES } from '@gsk/shared';
 import type {
   AdminInvoiceSummary,
   CreateUserDto,
@@ -36,6 +36,7 @@ export function AdminPage() {
   const isChairman = user?.role === UserRole.CHAIRMAN;
   const canFullSettings = isAdmin || isAccountant || isChairman; // тарифы, реквизиты, срок сдачи
   const canViewRegistry = !isAccountant;
+  const canViewAlerts = Boolean(user && VEHICLE_ALERT_VIEWER_ROLES.includes(user.role));
   const users = useApi<RegistryUser[]>(canViewRegistry ? '/users' : null);
   const settings = useApi<SystemSettings>(canFullSettings ? '/settings' : null);
   const publicSettings = useApi<PublicMeterSettings>(isChairman ? '/settings/public' : null);
@@ -231,6 +232,14 @@ export function AdminPage() {
         >
           Показания счётчиков
         </NavLink>
+        {canViewAlerts && (
+          <NavLink
+            to="/admin/vehicle-alerts"
+            className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
+          >
+            Обращения по авто
+          </NavLink>
+        )}
         {canFullSettings && (
           <>
             <NavLink
@@ -850,6 +859,14 @@ export function AdminPage() {
             <p className="font-bold text-slate-900">Документы ГСК</p>
             <p className="mt-1 text-xs text-slate-500">Устав, сметы, протоколы и акты</p>
           </NavLink>
+          {canViewAlerts && (
+            <NavLink to="/admin/vehicle-alerts" className="card block hover:border-brand-300">
+              <p className="font-bold text-slate-900">Обращения по авто</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Кто, кому и что отправил по красной кнопке
+              </p>
+            </NavLink>
+          )}
         </div>
       )}
 
