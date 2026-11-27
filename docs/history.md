@@ -2,6 +2,16 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-27 12:31:40 +0300 — ci: upgrade GitHub Actions to Node 24 versions
+
+Оказалось, что предупреждение GitHub о Node.js 20 относится не к `node-version`, а к версиям
+самих actions: `checkout@v4`, `configure-pages@v5`, `setup-node@v4`, `deploy-pages@v4` и
+`pnpm/action-setup@v4` по-прежнему запускаются на Node 20 (раннер принудительно использует 24).
+В workflow обновлены мажорные версии: `actions/checkout@v6`, `pnpm/action-setup@v6`,
+`actions/setup-node@v6`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`,
+`actions/deploy-pages@v5` — все они используют Node 24. Логика сборки и `VITE_BASE_PATH`
+не изменилась; после пуша нужно убедиться, что annotations о deprecated Node больше нет.
+
 ## 2026-11-27 12:28:50 +0300 — ci: use Node.js 24 for demo deploy
 
 В `.github/workflows/deploy-demo.yml` `actions/setup-node` обновлён с Node.js 20 на 24 — по
