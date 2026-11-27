@@ -6,6 +6,7 @@ import {
   type PollResultsView,
 } from '@gsk/shared';
 import { api, apiBlob, errorMessage } from '../api/client';
+import { AdminBackButton } from '../components/AdminBackButton';
 import { AdminSectionNav } from '../components/AdminSectionNav';
 import { Icon } from '../components/Icon';
 import {
@@ -98,10 +99,13 @@ export function AdminPollsPage() {
         title="Голосования по 338-ФЗ"
         subtitle="Создание собраний, повестка, кворум и экспорт протоколов"
         action={
-          <button type="button" className="btn !px-3 !py-2 text-xs" onClick={() => setCreating(!creating)}>
-            <Icon name={creating ? 'close' : 'plus'} size={16} />
-            {creating ? 'Закрыть' : 'Новое собрание'}
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <AdminBackButton />
+            <button type="button" className="btn !px-3 !py-2 text-xs" onClick={() => setCreating(!creating)}>
+              <Icon name={creating ? 'close' : 'plus'} size={16} />
+              {creating ? 'Закрыть' : 'Новое собрание'}
+            </button>
+          </div>
         }
       />
       {notice && <SuccessNote>{notice}</SuccessNote>}

@@ -9,6 +9,7 @@ import type {
   MeterReportStatus,
 } from '@gsk/shared';
 import { api, apiBlob, errorMessage } from '../api/client';
+import { AdminBackButton } from '../components/AdminBackButton';
 import { PhotoModal } from '../components/PhotoModal';
 import type { PhotoPreview } from '../components/PhotoModal';
 import { ErrorBox, formatDate, formatNumber, Loading, PageHeader } from '../components/ui';
@@ -57,6 +58,7 @@ export function MeterReportsPage() {
       <PageHeader
         title="Показания счётчиков"
         subtitle="Сводка по машино-местам за выбранный месяц"
+        action={<AdminBackButton />}
       />
 
       <nav className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">

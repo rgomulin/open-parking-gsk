@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AD_CATEGORIES } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
+import { AdminBackButton } from '../components/AdminBackButton';
 import { AdminSectionNav } from '../components/AdminSectionNav';
 import { EmptyState, ErrorBox, formatDate, Loading, PageHeader } from '../components/ui';
 import { useApi } from '../hooks/useApi';
@@ -37,7 +38,11 @@ export function AdminAdsPage() {
 
   return (
     <div>
-      <PageHeader title="Модерация объявлений" subtitle="Скрытие и удаление некорректных объявлений" />
+      <PageHeader
+        title="Модерация объявлений"
+        subtitle="Скрытие и удаление некорректных объявлений"
+        action={<AdminBackButton />}
+      />
       <AdminSectionNav />
 
       <div className="mb-4">

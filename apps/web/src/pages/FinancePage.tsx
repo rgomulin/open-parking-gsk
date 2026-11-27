@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { AdminInvoiceRow, AdminInvoiceSummary } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
+import { AdminBackButton } from '../components/AdminBackButton';
 import {
   ErrorBox,
   formatDate,
@@ -32,6 +33,7 @@ export function FinancePage() {
       <PageHeader
         title="Начисления и платежи"
         subtitle={`Все квитанции ГСК · ${user?.fullName ?? ''}`}
+        action={<AdminBackButton />}
       />
 
       <nav className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">

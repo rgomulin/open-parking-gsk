@@ -9,6 +9,7 @@ import {
 } from '@gsk/shared';
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
+import { AdminBackButton } from '../components/AdminBackButton';
 import { Icon } from '../components/Icon';
 import {
   ErrorBox,
@@ -73,9 +74,12 @@ export function BillingAdminPage() {
         title="Начисления и квитанции"
         subtitle="Формирование взносов, сверка оплат и целевые сборы"
         action={
-          <Link to="/admin/finance" className="btn-secondary !px-3 !py-2 text-xs">
-            Сводка
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <AdminBackButton />
+            <Link to="/admin/finance" className="btn-secondary !px-3 !py-2 text-xs">
+              Сводка
+            </Link>
+          </div>
         }
       />
       {notice && <SuccessNote>{notice}</SuccessNote>}

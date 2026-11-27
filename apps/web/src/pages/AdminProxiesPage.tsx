@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ProxyDocumentView } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
+import { AdminBackButton } from '../components/AdminBackButton';
 import { AdminSectionNav } from '../components/AdminSectionNav';
 import { Icon } from '../components/Icon';
 import {
@@ -69,6 +70,7 @@ export function AdminProxiesPage() {
       <PageHeader
         title="Доверенности"
         subtitle="Проверка сканов и контроль голосования внешних представителей"
+        action={<AdminBackButton />}
       />
       {notice && <SuccessNote>{notice}</SuccessNote>}
       {error && <ErrorBox message={error} />}

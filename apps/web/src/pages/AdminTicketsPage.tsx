@@ -7,6 +7,7 @@ import {
 } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
 import { api, errorMessage } from '../api/client';
+import { AdminBackButton } from '../components/AdminBackButton';
 import { AdminSectionNav } from '../components/AdminSectionNav';
 import { PhotoModal, type PhotoPreview } from '../components/PhotoModal';
 import { EmptyState, ErrorBox, formatDate, Loading, PageHeader, StatusBadge } from '../components/ui';
@@ -76,6 +77,7 @@ export function AdminTicketsPage() {
       <PageHeader
         title="Обработка заявок"
         subtitle={isSecurity ? 'Заявки по воротам и пропускам' : 'Все обращения пайщиков'}
+        action={<AdminBackButton />}
       />
       <AdminSectionNav />
 

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { DOCUMENT_CATEGORIES, type GskDocumentCategory, type GskDocumentView } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
+import { AdminBackButton } from '../components/AdminBackButton';
 import { AdminSectionNav } from '../components/AdminSectionNav';
 import { Icon } from '../components/Icon';
 import { ErrorBox, formatDate, Loading, PageHeader, SuccessNote } from '../components/ui';
@@ -97,7 +98,11 @@ export function AdminDocumentsPage() {
   return (
     <div>
       <AdminSectionNav />
-      <PageHeader title="Документы ГСК" subtitle="Устав, сметы, протоколы и акты ревизионной комиссии" />
+      <PageHeader
+        title="Документы ГСК"
+        subtitle="Устав, сметы, протоколы и акты ревизионной комиссии"
+        action={<AdminBackButton />}
+      />
       {notice && <SuccessNote>{notice}</SuccessNote>}
       {error && <ErrorBox message={error} />}
 
