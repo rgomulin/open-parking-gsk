@@ -41,14 +41,15 @@ export function DashboardPage() {
       <div className="mb-5 rounded-2xl border-2 border-rose-200 bg-rose-50 p-4">
         <p className="text-sm font-bold text-rose-900">Мешает выехать или сработала сигнализация?</p>
         <p className="mt-1 text-xs text-rose-700">
-          Сообщим владельцу по госномеру без раскрытия его данных.
+          Сообщим владельцу по его госномеру, не раскрывая его данные. Ваши данные для обратной
+          связи можете указать по желанию.
         </p>
         <Link
           to="/vehicles?notify=1"
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-4 text-base font-bold text-white shadow-sm active:bg-rose-700"
         >
           <Icon name="bell" size={22} />
-          Мешает выехать / Сработала сигнализация
+          Мешает выехать / Сработала сигнализация / Сообщение водителю
         </Link>
       </div>
 
