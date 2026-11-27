@@ -2,6 +2,13 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-27 12:28:50 +0300 — ci: use Node.js 24 for demo deploy
+
+В `.github/workflows/deploy-demo.yml` `actions/setup-node` обновлён с Node.js 20 на 24 — по
+рекомендации GitHub после предупреждения об устаревшем Node 20 на раннерах GitHub Actions. Остальные шаги
+(pnpm 10.17, сборка `@gsk/shared` и демо-фронтенда, публикация `apps/web/dist`) не изменились.
+После пуша workflow должен пройти без annotations о устаревшей версии Node.
+
 ## 2026-11-27 12:15:00 +0300 — docs: publish demo on GitHub Pages
 
 Проект выложен на GitHub: `https://github.com/rgomulin/open-parking-gsk` (публичный репозиторий,
