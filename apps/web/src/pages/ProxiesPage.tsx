@@ -57,8 +57,33 @@ export function ProxiesPage() {
     }
   };
 
+  /** Полный адрес с учётом базы GitHub Pages (/<repo-name>/). */
+  const proxyUrl = (proxy: ProxyDocumentView) =>
+    `${window.location.origin}${import.meta.env.BASE_URL}${proxy.link.replace(/^\//, '')}`;
+
+  /** Clipboard API недоступен в незащищённом контексте — оставляем запасной способ. */
+  const copyText = async (url: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        return true;
+      }
+    } catch {
+      // Переходим к textarea + execCommand.
+    }
+    const input = document.createElement('textarea');
+    input.value = url;
+    input.style.position = 'fixed';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    input.select();
+    const copied = document.execCommand('copy');
+    input.remove();
+    return copied;
+  };
+
   const share = async (proxy: ProxyDocumentView) => {
-    const url = `${window.location.origin}${proxy.link}`;
+    const url = proxyUrl(proxy);
     if (navigator.share) {
       try {
         await navigator.share({
@@ -71,8 +96,9 @@ export function ProxiesPage() {
         // Пользователь отменил системный диалог — fallback на копирование.
       }
     }
-    await navigator.clipboard.writeText(url);
-    setNotice('Ссылка скопирована в буфер обмена.');
+    setError(null);
+    if (await copyText(url)) setNotice('Ссылка скопирована в буфер обмена.');
+    else setError('Не удалось скопировать ссылку — откройте её в новой вкладке и скопируйте из адресной строки.');
   };
 
   const revoke = async (proxy: ProxyDocumentView) => {
@@ -130,6 +156,15 @@ export function ProxiesPage() {
           <Icon name="copy" size={14} />
           Скопировать ссылку
         </button>
+        <a
+          href={proxyUrl(proxy)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-secondary !px-2.5 !py-1.5 text-[11px]"
+        >
+          <Icon name="proxy" size={14} />
+          Открыть в новой вкладке
+        </a>
         <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-[11px]" onClick={() => void openScan(proxy)}>
           <Icon name="download" size={14} />
           Скан
