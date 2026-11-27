@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { DEMO_MODE } from '../api/demo/flag';
 
 const linkClass = 'underline decoration-slate-300 underline-offset-2 hover:text-brand-700 hover:decoration-brand-600';
 
@@ -15,6 +16,16 @@ export function LegalLinks({ className = '' }: { className?: string }) {
       <Link to="/consent" target="_blank" rel="noopener noreferrer" className={linkClass}>
         Согласие на обработку персональных данных
       </Link>
+      {DEMO_MODE && (
+        <a
+          href="https://github.com/rgomulin/open-parking-gsk"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
+        >
+          GitHub проекта
+        </a>
+      )}
     </div>
   );
 }

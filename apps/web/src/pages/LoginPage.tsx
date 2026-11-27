@@ -222,6 +222,14 @@ export function LoginPage() {
           )}
         </div>
 
+        {DEMO_MODE && (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <strong>Все данные вымышленные.</strong> ФИО, телефоны, адреса, номера автомобилей и
+            банковские реквизиты созданы только для демонстрации — реальных персональных данных
+            здесь нет. Демо работает полностью в браузере, без бэкенда и базы данных.
+          </p>
+        )}
+
         <details className="card mt-4 text-xs">
           <summary className="cursor-pointer font-semibold text-slate-700">
             Демо-учётные данные (пароль {loginPassword})

@@ -14,22 +14,30 @@ export function DemoBadge() {
   };
 
   return (
-    <div className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-2 border-b border-amber-200 bg-amber-100 px-3 py-1.5 text-[11px] font-semibold text-amber-900 shadow-sm">
-      <span className="rounded-full bg-amber-300/70 px-2 py-0.5">Демо-режим (тестовые данные)</span>
-      <span className="hidden font-normal sm:inline">Пароль: {DEMO_PASSWORD}</span>
-      <Link
-        to="/proxy-vote/demo-proxy-token-2026"
-        className="underline decoration-amber-400 underline-offset-2 hover:text-amber-700"
-      >
-        Ссылка-доверенность
-      </Link>
-      <button
-        type="button"
-        onClick={reset}
-        className="rounded-lg border border-amber-400 bg-white/80 px-2 py-0.5 font-semibold hover:bg-white"
-      >
-        Сбросить демо-данные
-      </button>
+    <div className="sticky top-0 z-50 border-b border-amber-200 bg-amber-100 shadow-sm">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5 text-[11px] font-semibold text-amber-900">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-amber-300/70 px-2 py-0.5">Демо-режим (тестовые данные)</span>
+          <span className="hidden font-normal sm:inline">Пароль: {DEMO_PASSWORD}</span>
+          <Link
+            to="/proxy-vote/demo-proxy-token-2026"
+            className="underline decoration-amber-400 underline-offset-2 hover:text-amber-700"
+          >
+            Ссылка-доверенность
+          </Link>
+          <button
+            type="button"
+            onClick={reset}
+            className="rounded-lg border border-amber-400 bg-white/80 px-2 py-0.5 font-semibold hover:bg-white"
+          >
+            Сбросить демо-данные
+          </button>
+        </div>
+        {/* Индикатор в правом верхнем углу: демо работает без бэкенда и БД. */}
+        <span className="ml-auto rounded-full border border-amber-400 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+          Лёгкий демо-интерфейс · без бэкенда
+        </span>
+      </div>
     </div>
   );
 }

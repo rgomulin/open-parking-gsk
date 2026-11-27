@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { ProxyVoteAccess } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
+import { DEMO_MODE } from '../api/demo/flag';
+import { LegalLinks } from '../components/LegalLinks';
 import { ErrorBox, formatDate, Loading, PageHeader, StatusBadge, SuccessNote } from '../components/ui';
 import { useApi } from '../hooks/useApi';
 
@@ -165,6 +167,11 @@ export function ProxyVotePage() {
             );
           })}
         </>
+      )}
+      {DEMO_MODE && (
+        <footer className="py-8">
+          <LegalLinks />
+        </footer>
       )}
     </div>
   );
