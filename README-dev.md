@@ -17,9 +17,11 @@ pnpm workspaces + Turborepo, NestJS + Prisma (PostgreSQL 16), React 19 + Vite + 
 
 **Демо онлайн:** https://rgomulin.github.io/open-parking-gsk/ · репозиторий: https://github.com/rgomulin/open-parking-gsk
 
-| Голосования: председатель | Главная: пайщик | Квитанции: бухгалтер |
-| --- | --- | --- |
-| ![Голосования, председатель](docs/screenshots/demo-chairman-polls.jpg) | ![Главная, пайщик](docs/screenshots/demo-member.jpg) | ![Квитанции, бухгалтер](docs/screenshots/demo-accountant-invoices.jpg) |
+| Главная: пайщик | Квитанция с QR: пайщик |
+| --- | --- |
+| ![Главная, пайщик](docs/screenshots/demo-member.jpg) | ![Квитанция с QR, пайщик](docs/screenshots/demo-member-invoices.jpg) |
+| Голосования: председатель | Начисления и платежи: бухгалтер |
+| ![Голосования, председатель](docs/screenshots/demo-chairman-polls.jpg) | ![Начисления и платежи, бухгалтер](docs/screenshots/demo-accountant-finance.jpg) |
 
 Демо работает полностью в браузере, без бэкенда, PostgreSQL и MinIO: быстрый вход в 1 клик
 под всеми ролями (пароль `Demo12345!`), все данные вымышленные. Сайт автоматически
