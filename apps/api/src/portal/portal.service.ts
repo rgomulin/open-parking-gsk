@@ -30,6 +30,7 @@ const blockReasonLabels: Record<string, string> = {
   BLOCK_EXIT: 'Перекрыл выезд',
   ALARM: 'Сработала сигнализация',
   WINDOW_LIGHTS: 'Открыто окно / горят фары',
+  FREE_TEXT: 'Свободное обращение',
 };
 
 @Injectable()
@@ -374,20 +375,37 @@ export class PortalService {
     const ownerIds = [...new Set(vehicles.map((vehicle) => vehicle.userId))];
     const reason = VEHICLE_BLOCK_REASONS.includes(dto.reason) ? dto.reason : 'BLOCK_EXIT';
     const reasonText = blockReasonLabels[reason] ?? 'Мешает выезду';
+    const message = dto.message?.trim() || null;
+    const replyRequested = dto.replyRequested === true;
+    const senderName = replyRequested ? dto.senderName?.trim() ?? null : null;
+    const senderPhone = replyRequested ? dto.senderPhone ?? null : null;
     let notified = 0;
 
     for (const ownerId of ownerIds) {
       const pref = await this.prisma.notificationPreference.findUnique({ where: { userId: ownerId } });
       await this.prisma.vehicleBlockAlert.create({
-        data: { plateNumber, fromUserId: userId, toUserId: ownerId, reason },
+        data: {
+          plateNumber,
+          fromUserId: userId,
+          toUserId: ownerId,
+          reason,
+          message,
+          replyRequested,
+          senderName,
+          senderPhone,
+        },
       });
       if (!pref?.notifyVehicleBlock || !pref.channelInApp) continue;
+      // Контакты отправителя попадают в уведомление только по его явному желанию.
+      const contact = replyRequested && senderName && senderPhone
+        ? ` Обратная связь: ${senderName}, ${senderPhone}.`
+        : '';
       await this.prisma.notification.create({
         data: {
           userId: ownerId,
           type: 'VEHICLE_BLOCK',
           title: 'Срочно: проблема с вашим автомобилем',
-          body: `${reasonText}. Пройдите на пост охраны или свяжитесь с правлением.`,
+          body: `${reasonText}${message ? `. ${message}` : ''}. Пройдите на пост охраны или свяжитесь с правлением.${contact}`,
           link: '/vehicles',
         },
       });

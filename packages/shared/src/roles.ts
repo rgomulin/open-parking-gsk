@@ -132,6 +132,17 @@ export const AD_MODERATOR_ROLES: UserRole[] = [
   UserRole.BOARD_MEMBER,
 ];
 
+/**
+ * Обращения «Мешает выехать» доступны руководству паркинга: это не переписка,
+ * тайны сообщений нет, правление должно видеть все возникающие проблемы.
+ * Охрана отправляет уведомления, но не читает общий журнал обращений.
+ */
+export const VEHICLE_ALERT_VIEWER_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
+
 /** Роли, которые могут готовить пакеты документов для выбранного пайщика. */
 export const EVIDENCE_ISSUER_ROLES: UserRole[] = [
   UserRole.ADMIN,

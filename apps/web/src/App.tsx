@@ -9,6 +9,7 @@ import {
   GOVERNANCE_MANAGER_ROLES,
   OWNER_PORTAL_ROLES,
   TICKET_MODERATOR_ROLES,
+  VEHICLE_ALERT_VIEWER_ROLES,
   type UserRole as Role,
 } from '@gsk/shared';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -38,6 +39,7 @@ import { ProxiesPage } from './pages/ProxiesPage';
 import { ProxyVotePage } from './pages/ProxyVotePage';
 import { TicketsPage } from './pages/TicketsPage';
 import { TargetFundsPage } from './pages/TargetFundsPage';
+import { AdminVehicleAlertsPage } from './pages/AdminVehicleAlertsPage';
 import { VehiclesPage } from './pages/VehiclesPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -188,6 +190,14 @@ export function App() {
               element={
                 <RequireRole roles={AD_MODERATOR_ROLES}>
                   <AdminAdsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/vehicle-alerts"
+              element={
+                <RequireRole roles={VEHICLE_ALERT_VIEWER_ROLES}>
+                  <AdminVehicleAlertsPage />
                 </RequireRole>
               }
             />

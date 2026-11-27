@@ -1,7 +1,7 @@
 import type { PersonFlags, UserRole } from './roles';
 import type { BankPayment, StatementCandidate } from './bankStatement';
 import type { GskDocumentCategory } from './schemas/governance';
-import type { AdCategory, TicketCategory, TicketStatus } from './schemas/portal';
+import type { AdCategory, TicketCategory, TicketStatus, VehicleBlockReason } from './schemas/portal';
 import type { QuorumResult } from './quorum';
 
 export interface AuthUser {
@@ -603,5 +603,23 @@ export interface NotifyBlockResult {
   found: boolean;
   notified: boolean;
   message: string;
+}
+
+/**
+ * Обращение в журнале руководства. Намеренно не содержит данных владельца авто:
+ * по 152-ФЗ они не передаются на frontend, уведомление уходит только на бэкенде.
+ */
+export interface VehicleAlertView {
+  id: string;
+  plateNumber: string;
+  reason: VehicleBlockReason;
+  /** Свободный текст (до 500 знаков) или null для предустановленной причины. */
+  message: string | null;
+  replyRequested: boolean;
+  /** Имя и телефон отправителя, только если он сам пожелал обратную связь. */
+  senderName: string | null;
+  senderPhone: string | null;
+  fromUserId: string;
+  createdAt: string;
 }
 

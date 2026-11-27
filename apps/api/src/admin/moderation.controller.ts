@@ -5,8 +5,15 @@ import {
   ticketQuerySchema,
   TICKET_MODERATOR_ROLES,
   updateTicketSchema,
+  VEHICLE_ALERT_VIEWER_ROLES,
+  vehicleAlertQuerySchema,
 } from '@gsk/shared';
-import type { AdQueryDto, TicketQueryDto, UpdateTicketDto } from '@gsk/shared';
+import type {
+  AdQueryDto,
+  TicketQueryDto,
+  UpdateTicketDto,
+  VehicleAlertQueryDto,
+} from '@gsk/shared';
 import { CurrentUser, RequestUser } from '../common/current-user.decorator';
 import { Roles } from '../common/roles.decorator';
 import { ZodPipe } from '../common/zod.pipe';
@@ -49,5 +56,12 @@ export class ModerationController {
   @Roles(...AD_MODERATOR_ROLES)
   deleteAd(@Param('id') id: string) {
     return this.moderation.deleteAd(id);
+  }
+
+  /** Обращения по авто: админ, председатель и правление (не охрана, не бухгалтер). */
+  @Get('vehicle-alerts')
+  @Roles(...VEHICLE_ALERT_VIEWER_ROLES)
+  vehicleAlerts(@Query(new ZodPipe(vehicleAlertQuerySchema)) query: VehicleAlertQueryDto) {
+    return this.moderation.vehicleAlerts(query);
   }
 }

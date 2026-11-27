@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phoneSchema } from './auth';
 
 export const TICKET_CATEGORIES = [
   'GATES',
@@ -12,7 +13,14 @@ export const TICKET_STATUSES = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'REJECTED'] as
 /** Охрана обрабатывает только заявки по въезду, воротам и пропускам. */
 export const SECURITY_TICKET_CATEGORIES = ['GATES', 'PASS'] as const;
 export const AD_CATEGORIES = ['RENT_OUT', 'RENT_WANTED', 'SELL', 'BUY', 'LOST_FOUND'] as const;
-export const VEHICLE_BLOCK_REASONS = ['BLOCK_EXIT', 'ALARM', 'WINDOW_LIGHTS'] as const;
+export const VEHICLE_BLOCK_REASONS = [
+  'BLOCK_EXIT',
+  'ALARM',
+  'WINDOW_LIGHTS',
+  'FREE_TEXT',
+] as const;
+/** Предел для свободного текста обращения. */
+export const VEHICLE_MESSAGE_MAX_LENGTH = 500;
 
 export const ticketStatusSchema = z.enum(TICKET_STATUSES);
 export const ticketCategorySchema = z.enum(TICKET_CATEGORIES);
@@ -57,9 +65,40 @@ export const createVehicleSchema = z.object({
   model: z.string().trim().max(120).nullable().optional(),
 });
 
-export const notifyBlockSchema = z.object({
-  plateNumber: z.string().trim().min(4, 'Укажите госномер').max(24),
-  reason: z.enum(VEHICLE_BLOCK_REASONS),
+export const notifyBlockSchema = z
+  .object({
+    plateNumber: z.string().trim().min(4, 'Укажите госномер').max(24),
+    reason: z.enum(VEHICLE_BLOCK_REASONS),
+    /** Свободный текст обязателен для FREE_TEXT и необязателен для предустановленных причин. */
+    message: z
+      .string()
+      .trim()
+      .max(VEHICLE_MESSAGE_MAX_LENGTH, `Не более ${VEHICLE_MESSAGE_MAX_LENGTH} знаков`)
+      .optional(),
+    /** Отправитель сам решает, оставить ли имя и телефон для обратной связи. */
+    replyRequested: z.boolean().optional().default(false),
+    senderName: z.string().trim().min(2).max(120).optional().nullable(),
+    senderPhone: phoneSchema.optional().nullable(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.reason === 'FREE_TEXT' && !value.message) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['message'],
+        message: 'Напишите, в чём проблема',
+      });
+    }
+    if (value.replyRequested && (!value.senderName || !value.senderPhone)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['senderPhone'],
+        message: 'Для обратной связи укажите имя и телефон',
+      });
+    }
+  });
+
+export const vehicleAlertQuerySchema = z.object({
+  reason: z.enum(VEHICLE_BLOCK_REASONS).optional(),
 });
 
 export type CreateTicketDto = z.infer<typeof createTicketSchema>;
@@ -70,6 +109,7 @@ export type AdQueryDto = z.infer<typeof adQuerySchema>;
 export type SetAdActiveDto = z.infer<typeof setAdActiveSchema>;
 export type CreateVehicleDto = z.infer<typeof createVehicleSchema>;
 export type NotifyBlockDto = z.infer<typeof notifyBlockSchema>;
+export type VehicleAlertQueryDto = z.infer<typeof vehicleAlertQuerySchema>;
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export type AdCategory = (typeof AD_CATEGORIES)[number];

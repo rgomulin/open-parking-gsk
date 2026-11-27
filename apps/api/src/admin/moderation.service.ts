@@ -7,6 +7,8 @@ import type {
   TicketQueryDto,
   TicketView,
   UpdateTicketDto,
+  VehicleAlertQueryDto,
+  VehicleAlertView,
 } from '@gsk/shared';
 import type { RequestUser } from '../common/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
@@ -151,5 +153,28 @@ export class ModerationService {
   async deleteAd(id: string): Promise<{ deleted: boolean }> {
     await this.prisma.classifiedAd.delete({ where: { id } });
     return { deleted: true };
+  }
+
+  /**
+   * Журнал обращений «Мешает выехать» для руководства паркинга.
+   * Данные владельца авто на frontend не попадают (152-ФЗ).
+   */
+  async vehicleAlerts(query: VehicleAlertQueryDto): Promise<VehicleAlertView[]> {
+    const alerts = await this.prisma.vehicleBlockAlert.findMany({
+      where: query.reason ? { reason: query.reason } : {},
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    return alerts.map((alert) => ({
+      id: alert.id,
+      plateNumber: alert.plateNumber,
+      reason: alert.reason as VehicleAlertView['reason'],
+      message: alert.message,
+      replyRequested: alert.replyRequested,
+      senderName: alert.senderName,
+      senderPhone: alert.senderPhone,
+      fromUserId: alert.fromUserId,
+      createdAt: alert.createdAt.toISOString(),
+    }));
   }
 }

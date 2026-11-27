@@ -516,10 +516,17 @@ model VehicleBlockAlert {
   plateNumber String   // Канонический формат: заглавная кириллица без пробелов
   fromUserId  String
   toUserId    String
-  reason      String
-  createdAt   DateTime @default(now())
+  reason      String   // BLOCK_EXIT, ALARM, WINDOW_LIGHTS, FREE_TEXT
+  /** Свободный текст до 500 знаков (для FREE_TEXT обязателен). */
+  message       String?
+  /** Отправитель сам решает, оставить имя и телефон для обратной связи. */
+  replyRequested Boolean @default(false)
+  senderName     String?
+  senderPhone    String?
+  createdAt      DateTime @default(now())
 
   @@index([plateNumber, fromUserId, createdAt])
+  @@index([createdAt])
 }
 
 // ==================== ЗАДЕЛ НА 2-Й ЭТАП: ОБХОДЫ И ППР ====================
