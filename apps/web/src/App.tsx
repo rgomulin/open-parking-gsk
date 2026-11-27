@@ -14,6 +14,7 @@ import {
 } from '@gsk/shared';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AppLayout } from './components/AppLayout';
+import { DemoBadge } from './components/DemoBadge';
 import { ConsentModal } from './components/ConsentModal';
 import { AdsPage } from './pages/AdsPage';
 import { AdminDocumentsPage } from './pages/AdminDocumentsPage';
@@ -64,8 +65,11 @@ function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }
 }
 
 export function App() {
+  // На GitHub Pages приложение живёт под /<repo-name>/, поэтому роутер учитывает базу Vite.
+  const base = import.meta.env.BASE_URL;
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={base === '/' ? undefined : base}>
+      <DemoBadge />
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />

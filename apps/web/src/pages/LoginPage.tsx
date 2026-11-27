@@ -2,15 +2,17 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api/client';
+import { DEMO_MODE, DEMO_PASSWORD, DEMO_QUICK_LOGIN } from '../api/demo/flag';
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/Icon';
 import { LegalLinks } from '../components/LegalLinks';
 
 type Mode = 'password' | 'flash';
 
-const DEMO_PASSWORD = 'Password123!';
+const LOCAL_DEMO_PASSWORD = 'Password123!';
 
-const demoUsers = [
+/** В демо-сборке логины и телефоны берём из вымышленного набора данных. */
+const demoUsers = DEMO_MODE ? DEMO_QUICK_LOGIN : [
   { role: 'Администратор', login: 'admin@gsk.local', phone: '+79160000001' },
   { role: 'Правление', login: 'board@gsk.local', phone: '+79160000002' },
   { role: 'Председатель', login: 'chairman@gsk.local', phone: '+79160000007' },
@@ -23,14 +25,17 @@ const demoUsers = [
   { role: 'Сотрудник-член ГСК', login: 'staff-member@gsk.local', phone: '+79160000010' },
 ];
 
+const loginPassword = DEMO_MODE ? DEMO_PASSWORD : LOCAL_DEMO_PASSWORD;
+const defaultPhone = DEMO_MODE ? DEMO_QUICK_LOGIN[3].phone : '+79160000004';
+
 export function LoginPage() {
   const { loginPhone, loginEmail, requestFlashCall, verifyFlashCall, user } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>('password');
   // Одно поле: presence of '@' означает email, иначе это номер телефона.
-  const [identity, setIdentity] = useState('+79160000004');
-  const [flashPhone, setFlashPhone] = useState('+79160000004');
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [identity, setIdentity] = useState(defaultPhone);
+  const [flashPhone, setFlashPhone] = useState(defaultPhone);
+  const [password, setPassword] = useState(loginPassword);
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,8 +61,8 @@ export function LoginPage() {
     if (busy) return;
     setMode('password');
     setIdentity(phone);
-    setPassword(DEMO_PASSWORD);
-    void run(() => loginPhone({ phone, password: DEMO_PASSWORD }));
+    setPassword(loginPassword);
+    void run(() => loginPhone({ phone, password: loginPassword }));
   };
 
   const isEmail = identity.trim().includes('@');
@@ -209,8 +214,9 @@ export function LoginPage() {
               </button>
               <p className="flex items-start gap-2 text-xs text-slate-500">
                 <Icon name="bell" size={16} className="mt-0.5 shrink-0" />
-                В локальной разработке 4-значный код выводится в консоли бэкенда
-                (мок-реализация Flash Call).
+                {DEMO_MODE
+                  ? 'В демо-режиме подойдёт любой 4-значный код — звонок не совершается.'
+                  : 'В локальной разработке 4-значный код выводится в консоли бэкенда (мок-реализация Flash Call).'}
               </p>
             </form>
           )}
@@ -218,7 +224,7 @@ export function LoginPage() {
 
         <details className="card mt-4 text-xs">
           <summary className="cursor-pointer font-semibold text-slate-700">
-            Демо-учётные данные (пароль {DEMO_PASSWORD})
+            Демо-учётные данные (пароль {loginPassword})
           </summary>
           <div className="mt-3 space-y-1 text-slate-600">
             {demoUsers.map((item) => (

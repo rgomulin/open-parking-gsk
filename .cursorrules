@@ -64,3 +64,9 @@
 - Кабинет: `GET /api/portal/billing/invoices` (детализация + ГОСТ-QR + реквизиты), `POST .../mark-paid` → `VERIFYING` + уведомление бухгалтеру/председателю. QR рисуется `qrcode.react`, реквизиты полупрозрачны (`opacity-40`) и проявляются при hover/тапе (`transition-opacity`), есть копирование и PDF-квитанция (`pdfmake`).
 - Целевые фонды `TargetFund`: CRUD в панели, прогресс-бар и QR по реквизитам ГСК для пайщиков.
 - Формулы, ГОСТ-QR и парсер выписки — в `packages/shared`, покрыты unit-тестами (vitest).
+
+## 6. Демо-версия для GitHub Pages (Спринт 6)
+- `VITE_DEMO_MODE=true` переключает `apps/web/src/api/client.ts` на мок-слой `apps/web/src/api/demo` (без API, PostgreSQL и MinIO); состояние в `localStorage`, сброс кнопкой «Сбросить демо-данные», бейдж «Демо-режим (тестовые данные)» на всех экранах.
+- Данные строго вымышленные: телефоны `+700000000xx`, email `@demo.invalid`, ФИО из слов «Примеров/Образцова/Тестовый», номера `А111АА178` и `В222ВВ198`, фото/сканы — data-URL, реквизиты демонстрационные. ПДн и реальные банковские реквизиты в демо не попадают.
+- Быстрый вход в 1 клик под всеми ролями (`USER`, собственник-нечлен, `CHAIRMAN`, `BOARD_MEMBER`, `ACCOUNTANT`, `SECURITY`, `ADMIN`), пароль `Demo12345!`; гостевая ссылка `/proxy-vote/demo-proxy-token-2026`.
+- `VITE_BASE_PATH` задаёт `base` Vite и `BrowserRouter.basename`; при демо-сборке `index.html` копируется в `404.html` для SPA-роутинга GitHub Pages. Скрипт `pnpm --filter @gsk/web build:demo`, workflow `.github/workflows/deploy-demo.yml`; включение Pages: Settings → Pages → Source: GitHub Actions.

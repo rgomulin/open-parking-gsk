@@ -1,4 +1,5 @@
 import type { ApiError } from '@gsk/shared';
+import { DEMO_MODE } from './demo/flag';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api';
 const TOKEN_KEY = 'gsk_token';
@@ -37,6 +38,12 @@ const isFormData = (body: unknown): body is FormData =>
 async function request(path: string, options: RequestOptions): Promise<Response> {
   const token = options.token === undefined ? getToken() : options.token;
   const body = options.body;
+  // В демо-сборке все запросы обслуживает локальный мок-слой: сервер не нужен.
+  // Динамический импорт не тащит мок-данные в обычную production-сборку.
+  if (DEMO_MODE) {
+    const { demoFetch } = await import('./demo');
+    return demoFetch(path, { method: options.method, body, token });
+  }
   try {
     return await fetch(`${BASE_URL}${path}`, {
       method: options.method ?? 'GET',
