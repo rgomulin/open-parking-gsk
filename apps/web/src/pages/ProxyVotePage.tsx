@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import type { ProxyVoteAccess } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
 import { DEMO_MODE } from '../api/demo/flag';
@@ -67,6 +67,11 @@ export function ProxyVotePage() {
       <PageHeader
         title="Голосование по доверенности"
         subtitle="Гостевой доступ — только вопросы собрания, без финансовых и личных данных"
+        action={
+          <Link to="/login" className="btn-secondary shrink-0 !px-3 !py-2 text-xs">
+            ← На страницу входа
+          </Link>
+        }
       />
       {notice && <SuccessNote>{notice}</SuccessNote>}
       {error && <ErrorBox message={error} />}
