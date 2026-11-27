@@ -73,6 +73,7 @@
 - Данные строго вымышленные: телефоны `+700000000xx`, email `@demo.invalid`, ФИО из слов «Примеров/Образцова/Тестовый», номера `А111АА178` и `В222ВВ198`, фото/сканы — data-URL, реквизиты демонстрационные. ПДн и реальные банковские реквизиты в демо не попадают.
 - Быстрый вход в 1 клик под всеми ролями (`USER`, собственник-нечлен, `CHAIRMAN`, `BOARD_MEMBER`, `ACCOUNTANT`, `SECURITY`, `ADMIN`), пароль `Demo12345!`; гостевая ссылка `/proxy-vote/demo-proxy-token-2026`.
 - `VITE_BASE_PATH` задаёт `base` Vite и `BrowserRouter.basename`; при демо-сборке `index.html` копируется в `404.html` для SPA-роутинга GitHub Pages. Скрипт `pnpm --filter @gsk/web build:demo`, workflow `.github/workflows/deploy-demo.yml`; включение Pages: Settings → Pages → Source: GitHub Actions.
+- После деплоя браузер может показывать закэшированную старую сборку: `registerType: 'prompt'`, ручная регистрация `registerSW` в `main.tsx` и баннер `UpdateBanner` «Доступна новая версия сайта» с кнопками «Обновить»/«Позже» (данные сохраняются).
 
 ## 7. Рабочее место охраны и нарушения (Спринт 7)
 - Обходы: `MaintenanceTask` + `MaintenanceCheckItem` (чек-листы по категориям ворот, дренажа, пожара, вентиляции, освещения и температуры), `MaintenanceLog` с результатами по пунктам, комментарием, фото в локальном MinIO и `createdTicketId`. При `ISSUE_FOUND` и флаге `createTicket` создаётся ровно одна заявка категории `MAINTENANCE` «Обход охраны». API `/api/security/maintenance/*` — только `SECURITY`, чек-листы редактируют `ADMIN`/`CHAIRMAN` через `/api/admin/maintenance/tasks`.

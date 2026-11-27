@@ -13,7 +13,10 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
-        registerType: 'autoUpdate',
+        // Обновления предлагаем пользователю баннером, а не перезагружаем страницу сами.
+        registerType: 'prompt',
+        // Регистрацию вызываем в main.tsx через useRegisterSW, чтобы показывать баннер.
+        injectRegister: false,
         includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
         manifest: {
           name: 'Личный кабинет пайщика ГСК',
