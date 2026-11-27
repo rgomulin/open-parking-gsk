@@ -2,6 +2,21 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-27 12:15:00 +0300 — docs: publish demo on GitHub Pages
+
+Проект выложен на GitHub: `https://github.com/rgomulin/open-parking-gsk` (публичный репозиторий,
+создан через `gh repo create ... --source=. --remote=origin --push`). Через GitHub Pages API
+включён источник деплоя `workflow`; workflow `.github/workflows/deploy-demo.yml` при пуше в
+`main` собирает `@gsk/shared` и демо-сборку фронтенда с `VITE_BASE_PATH=/open-parking-gsk/`,
+загружает `apps/web/dist` и публикует его. Первый запуск (`gh run watch`) завершился успешно,
+сайт доступен по адресу `https://rgomulin.github.io/open-parking-gsk/` (HTTP 200).
+
+В начало `README.md` добавлен блок «Живая демо-версия»: два скриншота вымышленного демо, пригодных для отображения на GitHub
+(`docs/screenshots/demo-chairman.jpg` и
+`demo-member.jpg` — главная страница под председателем и пайщиком), сразу под ними — ссылка на
+Pages, пароль быстрого входа и ссылка на репозиторий. Скриншоты сделаны в браузере из локальной
+демо-сборки; реальных персональных данных на них нет.
+
 ## 2026-11-27 11:56:50 +0300 — fix(web): proxy link copy and open in new tab
 
 На странице «Доверенности» исправлено копирование гостевой ссылки: адрес строился как
