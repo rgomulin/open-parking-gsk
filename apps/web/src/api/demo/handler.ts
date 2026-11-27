@@ -26,9 +26,12 @@ import {
   ballotSpots,
   documentView,
   evidencePackage,
+  expireDemoViolations,
   fundView,
   invoiceSummary,
   meetingEvidence,
+  maintenanceLogView,
+  maintenanceTaskView,
   meetingPendingCount,
   meterEditability,
   meterReport,
@@ -39,6 +42,7 @@ import {
   pollView,
   portalInvoice,
   portalSpot,
+  portalViolationView,
   proxyListView,
   proxyVoteAccess,
   publicUser,
@@ -48,6 +52,7 @@ import {
   userById,
   validateReading,
   vehicleView,
+  violationView,
 } from './views';
 
 export interface DemoResult {
@@ -137,6 +142,15 @@ function notify(
     isRead: false, createdAt: new Date().toISOString(),
   };
   state.notifications.push(notification);
+}
+
+/** Демо-загрузка фото: ключи генерируются локально, файлы никуда не уходят. */
+function uploadedPhotoKeys(body: unknown, prefix: string): string[] {
+  if (typeof FormData !== 'undefined' && body instanceof FormData) {
+    return body.getAll('photos').map((_file, index) => `${prefix}-${Date.now()}-${index}`);
+  }
+  const keys = objectBody(body).photoKeys;
+  return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : [];
 }
 
 function recomputeInvoice(state: DemoState, meter: DemoMeter, period: string): void {
@@ -1207,6 +1221,230 @@ export async function handleDemoRequest(path: string, options: DemoRequest): Pro
         meeting!.heldAt = new Date().toISOString();
         saveDemoState(state);
         return ok(meeting!);
+      }
+    }
+
+    // ---------------- СПРИНТ 7: ОБХОДЫ И НАРУШЕНИЯ ----------------
+    if (segments[0] === 'security') {
+      const actor = requireUser(state, options.token);
+      requireRole(actor, [UserRole.SECURITY]);
+
+      if (pathname === '/security/spots' && method === 'GET') {
+        return ok(state.spots.map((spot) => ({ id: spot.id, number: spot.number })));
+      }
+      if (pathname === '/security/maintenance/tasks' && method === 'GET') {
+        return ok(state.maintenanceTasks.filter((task) => task.isActive).map(maintenanceTaskView));
+      }
+      if (pathname === '/security/maintenance/logs' && method === 'GET') {
+        const taskId = params.get('taskId');
+        return ok(state.maintenanceLogs
+          .filter((log) => !taskId || log.taskId === taskId)
+          .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+          .map((log) => maintenanceLogView(state, log)));
+      }
+      if (pathname === '/security/maintenance/photos' && method === 'POST') {
+        return created({ keys: uploadedPhotoKeys(body, 'demo-maintenance-photo') });
+      }
+      if (pathname === '/security/maintenance/logs' && method === 'POST') {
+        const task = state.maintenanceTasks.find((item) => item.id === text(dto.taskId));
+        ensure(task, 'Чек-лист обхода не найден.', 404);
+        const status = text(dto.status, 'OK') === 'ISSUE_FOUND' ? 'ISSUE_FOUND' : 'OK';
+        const photoKeys = Array.isArray(dto.photoKeys)
+          ? dto.photoKeys.filter((key): key is string => typeof key === 'string')
+          : [];
+        const rawResults = Array.isArray(dto.checkResults) ? dto.checkResults : [];
+        const checkResults = rawResults.map((entry) => {
+          const result = entry as Record<string, unknown>;
+          return {
+            itemId: text(result.itemId),
+            status: text(result.status, 'OK') === 'ISSUE_FOUND' ? 'ISSUE_FOUND' : 'OK',
+            comment: typeof result.comment === 'string' ? result.comment : null,
+          };
+        });
+        const createTicket = dto.createTicket !== false;
+        let createdTicketId: string | null = null;
+        if (status === 'ISSUE_FOUND' && createTicket) {
+          const ticket = {
+            id: demoId('ticket'), userId: actor.id, spotId: null, category: 'MAINTENANCE',
+            description: `Обход охраны: ${task!.title}.${dto.comment ? ` ${String(dto.comment)}` : ''}`,
+            status: 'NEW' as const, adminComment: null, photoKeys,
+            createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+          };
+          state.tickets.unshift(ticket);
+          createdTicketId = ticket.id;
+        }
+        const log = {
+          id: demoId('mlog'), taskId: task!.id, performerId: actor.id, status,
+          comment: typeof dto.comment === 'string' ? dto.comment : null,
+          checkResults, photoKeys, createdTicketId, completedAt: new Date().toISOString(),
+        };
+        state.maintenanceLogs.unshift(log);
+        saveDemoState(state);
+        return created(maintenanceLogView(state, log));
+      }
+      if (pathname === '/security/violations/photos' && method === 'POST') {
+        return created({ keys: uploadedPhotoKeys(body, 'demo-violation-photo') });
+      }
+      if (pathname === '/security/violations' && method === 'GET') {
+        expireDemoViolations(state);
+        saveDemoState(state);
+        const status = params.get('status');
+        const category = params.get('category');
+        return ok(state.violations
+          .filter((item) => item.reporterId === actor.id)
+          .filter((item) => !status || status === 'ALL' || item.status === status)
+          .filter((item) => !category || category === 'ALL' || item.category === category)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map((item) => violationView(state, item)));
+      }
+      if (pathname === '/security/violations' && method === 'POST') {
+        const photoKeys = Array.isArray(dto.photoKeys)
+          ? dto.photoKeys.filter((key): key is string => typeof key === 'string')
+          : [];
+        ensure(photoKeys.length > 0, 'Приложите хотя бы одно фото нарушения.');
+        const spotId = typeof dto.spotId === 'string' && dto.spotId ? dto.spotId : null;
+        const rawPlate = typeof dto.plateNumber === 'string' ? dto.plateNumber : null;
+        ensure(spotId || rawPlate, 'Укажите машино-место или госномер.');
+        ensure(!(spotId && rawPlate), 'Укажите что-то одно: место или госномер.');
+        const now = new Date().toISOString();
+        const violation = {
+          id: demoId('violation'), category: text(dto.category, 'OTHER'),
+          spotId, plateNumber: rawPlate ? normalizePlateNumber(rawPlate) : null,
+          description: text(dto.description), photoKeys, status: 'PENDING_APPROVAL',
+          reporterId: actor.id, approverId: null, deadlineAt: null, decisionComment: null,
+          resolutionComment: null, resolutionPhotoKeys: [], createdAt: now, updatedAt: now,
+        };
+        state.violations.unshift(violation);
+        for (const member of state.users.filter((item) => GOVERNANCE_ROLES.includes(item.role))) {
+          notify(state, member.id, 'VIOLATION', 'Новое нарушение на утверждении',
+            `${violation.description} Проверьте фото и задайте срок устранения.`, '/admin/violations');
+        }
+        saveDemoState(state);
+        return created(violationView(state, violation));
+      }
+    }
+
+    // ---------------- СПРИНТ 7: ПРЕДУПРЕЖДЕНИЯ В КАБИНЕТЕ ----------------
+    if (segments[0] === 'portal' && segments[1] === 'violations') {
+      const actor = requireUser(state, options.token);
+      requireRole(actor, OWNER_ROLES);
+      expireDemoViolations(state);
+      saveDemoState(state);
+      const mine = state.violations.filter((violation) => {
+        if (violation.spotId) return spotsOfUser(state, actor.id).some((spot) => spot.id === violation.spotId);
+        if (!violation.plateNumber) return false;
+        return state.vehicles.some((vehicle) =>
+          vehicle.userId === actor.id && vehicle.plateNumber === violation.plateNumber);
+      });
+      if (pathname === '/portal/violations' && method === 'GET') {
+        return ok(mine
+          .filter((item) => ['WARNING_ACTIVE', 'BLOCKED', 'RESOLVED'].includes(item.status))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map(portalViolationView));
+      }
+      if (pathname === '/portal/violations/photos' && method === 'POST') {
+        return created({ keys: uploadedPhotoKeys(body, 'demo-violation-photo') });
+      }
+      if (segments.length === 4 && segments[3] === 'resolve' && method === 'POST') {
+        const violation = mine.find((item) => item.id === segments[2]);
+        ensure(violation, 'Нарушение не найдено.', 404);
+        ensure(
+          violation!.status === 'WARNING_ACTIVE' || violation!.status === 'BLOCKED',
+          'Это нарушение нельзя отметить как устранённое.',
+        );
+        ensure(violation!.resolutionPhotoKeys.length === 0, 'Фотоотчёт уже отправлен на проверку.');
+        const photoKeys = Array.isArray(dto.photoKeys)
+          ? dto.photoKeys.filter((key): key is string => typeof key === 'string')
+          : [];
+        ensure(photoKeys.length > 0, 'Приложите фотоотчёт об устранении.');
+        violation!.resolutionPhotoKeys = photoKeys;
+        violation!.resolutionComment = typeof dto.comment === 'string' ? dto.comment : null;
+        violation!.updatedAt = new Date().toISOString();
+        saveDemoState(state);
+        return ok(portalViolationView(violation!));
+      }
+    }
+
+    // ---------------- СПРИНТ 7: ПАНЕЛЬ ПРАВЛЕНИЯ ----------------
+    if (segments[0] === 'admin' && segments[1] === 'maintenance' && segments[2] === 'tasks') {
+      requireRole(requireUser(state, options.token), ['ADMIN', 'CHAIRMAN']);
+      if (pathname === '/admin/maintenance/tasks' && method === 'GET') {
+        return ok(state.maintenanceTasks.map(maintenanceTaskView));
+      }
+      if (pathname === '/admin/maintenance/tasks' && method === 'POST') {
+        const rawItems = Array.isArray(dto.items) ? dto.items : [];
+        const task = {
+          id: demoId('mtask'), title: text(dto.title, 'Новый чек-лист'),
+          category: text(dto.category, 'OTHER'), schedule: text(dto.schedule, 'DAILY'),
+          description: typeof dto.description === 'string' ? dto.description : null,
+          isActive: dto.isActive !== false, sortOrder: state.maintenanceTasks.length,
+          items: rawItems.map((entry, index) => ({
+            id: demoId('mci'), label: text((entry as Record<string, unknown>).label, 'Пункт проверки'),
+            sortOrder: index,
+          })),
+        };
+        state.maintenanceTasks.push(task);
+        saveDemoState(state);
+        return created(maintenanceTaskView(task));
+      }
+      if (segments.length === 4 && method === 'PATCH') {
+        const task = state.maintenanceTasks.find((item) => item.id === segments[3]);
+        ensure(task, 'Чек-лист не найден.', 404);
+        if (typeof dto.title === 'string') task!.title = dto.title;
+        if (typeof dto.isActive === 'boolean') task!.isActive = dto.isActive;
+        if (typeof dto.description === 'string') task!.description = dto.description;
+        if (Array.isArray(dto.items)) {
+          task!.items = dto.items.map((entry, index) => ({
+            id: demoId('mci'), label: text((entry as Record<string, unknown>).label, 'Пункт проверки'),
+            sortOrder: index,
+          }));
+        }
+        saveDemoState(state);
+        return ok(maintenanceTaskView(task!));
+      }
+    }
+    if (segments[0] === 'admin' && segments[1] === 'violations') {
+      const actor = requireUser(state, options.token);
+      requireRole(actor, GOVERNANCE_ROLES);
+      expireDemoViolations(state);
+      saveDemoState(state);
+      if (pathname === '/admin/violations' && method === 'GET') {
+        const status = params.get('status');
+        const category = params.get('category');
+        return ok(state.violations
+          .filter((item) => !status || status === 'ALL' || item.status === status)
+          .filter((item) => !category || category === 'ALL' || item.category === category)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map((item) => violationView(state, item)));
+      }
+      if (segments.length === 4) {
+        const violation = state.violations.find((item) => item.id === segments[2]);
+        ensure(violation, 'Нарушение не найдено.', 404);
+        ensure(violation!.status === 'PENDING_APPROVAL' ||
+          (segments[3] === 'confirm' && ['WARNING_ACTIVE', 'BLOCKED'].includes(violation!.status)),
+        'Нарушение уже рассмотрено или действие недоступно.', 400);
+        if (segments[3] === 'approve') {
+          ensure(typeof dto.deadlineAt === 'string', 'Укажите срок устранения.');
+          violation!.status = 'WARNING_ACTIVE';
+          violation!.approverId = actor.id;
+          violation!.deadlineAt = String(dto.deadlineAt);
+          violation!.decisionComment = text(dto.comment);
+        } else if (segments[3] === 'reject') {
+          violation!.status = 'REJECTED';
+          violation!.approverId = actor.id;
+          violation!.decisionComment = text(dto.reason);
+          notify(state, violation!.reporterId, 'VIOLATION', 'Нарушение отклонено', text(dto.reason), '/violations');
+        } else if (segments[3] === 'confirm') {
+          ensure(violation!.resolutionPhotoKeys.length > 0, 'Пайщик ещё не приложил фотоотчёт.');
+          violation!.status = 'RESOLVED';
+          violation!.approverId = actor.id;
+          if (typeof dto.comment === 'string') violation!.resolutionComment = dto.comment;
+        } else {
+          throw new DemoHttpError(404, 'Действие с нарушением не найдено.');
+        }
+        violation!.updatedAt = new Date().toISOString();
+        saveDemoState(state);
+        return ok(violationView(state, violation!));
       }
     }
 

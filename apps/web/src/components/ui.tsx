@@ -59,6 +59,11 @@ const statusStyles: Record<string, string> = {
   ACTIVE: 'bg-emerald-100 text-emerald-800',
   DRAFT: 'bg-slate-200 text-slate-700',
   CLOSED: 'bg-slate-200 text-slate-700',
+  PENDING_APPROVAL: 'bg-amber-100 text-amber-800',
+  WARNING_ACTIVE: 'bg-rose-100 text-rose-800',
+  BLOCKED: 'bg-rose-200 text-rose-900',
+  OK: 'bg-emerald-100 text-emerald-800',
+  ISSUE_FOUND: 'bg-amber-100 text-amber-800',
 };
 
 const statusLabels: Record<string, string> = {
@@ -71,6 +76,11 @@ const statusLabels: Record<string, string> = {
   RESOLVED: 'Решена',
   REJECTED: 'Отклонена',
   ACTIVE: 'Активное',
+  PENDING_APPROVAL: 'На утверждении',
+  WARNING_ACTIVE: 'Предупреждение',
+  BLOCKED: 'Проезд приостановлен',
+  OK: 'Норма',
+  ISSUE_FOUND: 'Проблема',
 };
 
 export function StatusBadge({ status }: { status: string }) {

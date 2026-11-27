@@ -240,6 +240,22 @@ async function putDemoPdf(key: string, title: string): Promise<number | null> {
   }
 }
 
+/** Спринт 7: заглушка фото нарушения/обхода вместо реальной камеры. */
+async function putDemoImage(key: string): Promise<string | null> {
+  if (!demoStorage) return null;
+  try {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    await demoStorage.putObject(demoBucket, key, png, png.length, { 'Content-Type': 'image/png' });
+    return key;
+  } catch (error) {
+    console.warn(`Не удалось загрузить демо-фото ${key}: ${String(error)}`);
+    return null;
+  }
+}
+
 async function initDemoStorage(): Promise<void> {
   try {
     const client = new Minio.Client({
@@ -268,7 +284,14 @@ async function main(): Promise<void> {
   await prisma.vehicleBlockAlert.deleteMany({});
   await prisma.ticket.deleteMany({ where: { description: { startsWith: 'Тест спринта 5' } } });
   await prisma.classifiedAd.deleteMany({ where: { title: { startsWith: 'Тест спринта 5' } } });
-  await prisma.notification.deleteMany({ where: { type: { in: ['TICKET', 'VEHICLE_BLOCK'] } } });
+  await prisma.notification.deleteMany({
+    where: { type: { in: ['TICKET', 'VEHICLE_BLOCK', 'VIOLATION'] } },
+  });
+  // Спринт 7: пересоздаём чек-листы и нарушения, чтобы seed оставался воспроизводимым.
+  await prisma.violation.deleteMany({});
+  await prisma.maintenanceLog.deleteMany({});
+  await prisma.maintenanceTask.deleteMany({});
+  await prisma.ticket.deleteMany({ where: { description: { startsWith: 'Обход охраны:' } } });
 
   const settings = await prisma.systemSettings.upsert({
     where: { id: 1 },
@@ -667,6 +690,146 @@ async function main(): Promise<void> {
     }
   }
   console.log('   📝 заявок: 4');
+
+  // Спринт 7: чек-листы обходов и журнал ППР.
+  const securityId = users.get('+79160000003')!;
+  const chairmanId = users.get('+79160000007')!;
+  const ownerId = users.get('+79160000004')!;
+  const spotA101 = await prisma.parkingSpot.findUnique({ where: { number: 'A-101' } });
+  const maintenancePhoto = (await putDemoImage('maintenance/seed/gates.jpg')) ?? 'maintenance/seed/gates.jpg';
+
+  const checklist = [
+    {
+      title: 'Ворота и шлагбаумы',
+      category: 'GATES',
+      schedule: 'DAILY',
+      description: 'Проверка въездной группы и пульта охраны.',
+      items: ['Шлагбаум открывается и закрывается', 'Пульт и домофон работают', 'Нет посторонних на въезде'],
+    },
+    {
+      title: 'Пожарные шкафы и датчики',
+      category: 'FIRE',
+      schedule: 'WEEKLY',
+      description: 'Проверка средств пожаротушения и сигнализации.',
+      items: ['Пломбы на огнетушителях целы', 'Датчики дыма активны', 'Подъезд к шкафу свободен'],
+    },
+    {
+      title: 'Дренажные приямки и насосы',
+      category: 'DRAINAGE',
+      schedule: 'WEEKLY',
+      description: 'Контроль уровня воды и работы насосов.',
+      items: ['Приямок чистый', 'Насос включается', 'Нет запаха сырости'],
+    },
+  ];
+  const createdTasks = [];
+  for (const [index, item] of checklist.entries()) {
+    createdTasks.push(
+      await prisma.maintenanceTask.create({
+        data: {
+          title: item.title,
+          category: item.category,
+          schedule: item.schedule,
+          description: item.description,
+          sortOrder: index,
+          items: {
+            create: item.items.map((label, itemIndex) => ({ label, sortOrder: itemIndex })),
+          },
+        },
+        include: { items: true },
+      }),
+    );
+  }
+
+  for (const [index, task] of createdTasks.entries()) {
+    const items = task.items.slice().sort((a, b) => a.sortOrder - b.sortOrder);
+    const issue = index === 1;
+    const ticket = issue
+      ? await prisma.ticket.create({
+          data: {
+            userId: securityId,
+            category: 'MAINTENANCE',
+            description: `Обход охраны: ${task.title}. Пломба на огнетушителе нарушена.`,
+            photoUrls: [maintenancePhoto],
+            status: 'NEW',
+          },
+        })
+      : null;
+    await prisma.maintenanceLog.create({
+      data: {
+        taskId: task.id,
+        performerId: securityId,
+        status: issue ? 'ISSUE_FOUND' : 'OK',
+        comment: issue ? 'Пломба на огнетушителе нарушена, заявка создана.' : 'Всё в порядке.',
+        checkResults: items.map((item) => ({
+          itemId: item.id,
+          status: issue && item.sortOrder === 0 ? 'ISSUE_FOUND' : 'OK',
+          comment: issue && item.sortOrder === 0 ? 'Пломба нарушена' : null,
+        })),
+        photoKeys: [maintenancePhoto],
+        createdTicketId: ticket?.id ?? null,
+        completedAt: new Date(Date.now() - (index + 1) * 36e5),
+      },
+    });
+  }
+
+  // Спринт 7: нарушения во всех ключевых статусах у вымышленного пайщика.
+  const violationPhoto =
+    (await putDemoImage('violations/seed/storage.jpg')) ?? 'violations/seed/storage.jpg';
+  for (const item of [
+    {
+      category: 'STORAGE',
+      description: 'В проезде у машино-места A-101 сложены покрышки и канистры.',
+      status: 'PENDING_APPROVAL',
+      daysAgo: 0,
+      deadlineDays: null,
+      approver: null,
+    },
+    {
+      category: 'CROSSING_LINE',
+      description: 'Автомобиль заехал за разметку и перекрыл проход к соседнему месту.',
+      status: 'WARNING_ACTIVE',
+      daysAgo: 1,
+      deadlineDays: 2,
+      approver: chairmanId,
+    },
+    {
+      category: 'UNAUTHORIZED_CHARGING',
+      description: 'От общей сети подключён удлинитель для зарядки электромобиля.',
+      status: 'BLOCKED',
+      daysAgo: 6,
+      deadlineDays: -1,
+      approver: chairmanId,
+    },
+  ]) {
+    await prisma.violation.create({
+      data: {
+        category: item.category,
+        spotId: spotA101?.id ?? null,
+        plateNumber: null,
+        description: item.description,
+        photoUrls: [violationPhoto],
+        status: item.status,
+        reporterId: securityId,
+        approverId: item.approver,
+        deadlineAt:
+          item.deadlineDays === null
+            ? null
+            : new Date(Date.now() + item.deadlineDays * 864e5),
+        decisionComment: item.approver ? 'Устранить до указанного срока.' : null,
+        createdAt: new Date(Date.now() - item.daysAgo * 864e5),
+      },
+    });
+  }
+  await prisma.notification.create({
+    data: {
+      userId: ownerId,
+      type: 'VIOLATION',
+      title: 'Предупреждение о нарушении',
+      body: 'У машино-места A-101 зафиксировано нарушение. Проверьте раздел «Нарушения».',
+      link: '/violations',
+    },
+  });
+  console.log('   🛡️ обходов: 3, нарушений: 3');
 
   for (const ad of [
     {

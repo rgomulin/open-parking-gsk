@@ -7,8 +7,11 @@ import {
   BOARD_MEETING_ROLES,
   FINANCE_ROLES,
   GOVERNANCE_MANAGER_ROLES,
+  MAINTENANCE_EDITOR_ROLES,
   OWNER_PORTAL_ROLES,
+  SECURITY_ROLES,
   TICKET_MODERATOR_ROLES,
+  VIOLATION_APPROVER_ROLES,
   VEHICLE_ALERT_VIEWER_ROLES,
   type UserRole as Role,
 } from '@gsk/shared';
@@ -19,6 +22,7 @@ import { ConsentModal } from './components/ConsentModal';
 import { AdsPage } from './pages/AdsPage';
 import { AdminDocumentsPage } from './pages/AdminDocumentsPage';
 import { AdminPage } from './pages/AdminPage';
+import { AdminMaintenancePage } from './pages/AdminMaintenancePage';
 import { AdminPollsPage } from './pages/AdminPollsPage';
 import { AdminProxiesPage } from './pages/AdminProxiesPage';
 import { BillingAdminPage } from './pages/BillingAdminPage';
@@ -41,7 +45,10 @@ import { ProxyVotePage } from './pages/ProxyVotePage';
 import { TicketsPage } from './pages/TicketsPage';
 import { TargetFundsPage } from './pages/TargetFundsPage';
 import { AdminVehicleAlertsPage } from './pages/AdminVehicleAlertsPage';
+import { AdminViolationsPage } from './pages/AdminViolationsPage';
+import { SecurityPage } from './pages/SecurityPage';
 import { VehiclesPage } from './pages/VehiclesPage';
+import { ViolationsPage } from './pages/ViolationsPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
@@ -120,6 +127,22 @@ export function App() {
               element={
                 <RequireRole roles={OWNER_PORTAL_ROLES}>
                   <AdsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="violations"
+              element={
+                <RequireRole roles={OWNER_PORTAL_ROLES}>
+                  <ViolationsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="security"
+              element={
+                <RequireRole roles={SECURITY_ROLES}>
+                  <SecurityPage />
                 </RequireRole>
               }
             />
@@ -202,6 +225,22 @@ export function App() {
               element={
                 <RequireRole roles={VEHICLE_ALERT_VIEWER_ROLES}>
                   <AdminVehicleAlertsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/maintenance"
+              element={
+                <RequireRole roles={MAINTENANCE_EDITOR_ROLES}>
+                  <AdminMaintenancePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/violations"
+              element={
+                <RequireRole roles={VIOLATION_APPROVER_ROLES}>
+                  <AdminViolationsPage />
                 </RequireRole>
               }
             />

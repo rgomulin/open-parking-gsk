@@ -21,6 +21,7 @@ const categoryLabels: Record<string, string> = {
   CLEANING: 'Уборка',
   PASS: 'Пропуск / доступ',
   OTHER: 'Другое',
+  MAINTENANCE: 'Обход охраны',
 };
 
 const statusLabels: Record<string, string> = {

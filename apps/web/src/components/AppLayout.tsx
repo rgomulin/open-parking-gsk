@@ -26,7 +26,9 @@ const tabs: Tab[] = [
   { to: '/documents', label: 'Документы', icon: 'file', end: false },
   { to: '/proxies', label: 'Доверенности', icon: 'proxy', end: false },
   { to: '/tickets', label: 'Заявки', icon: 'ticket', end: false },
+  { to: '/violations', label: 'Нарушения', icon: 'violation', end: false },
   { to: '/ads', label: 'Объявления', icon: 'board', end: false },
+  { to: '/security', label: 'Охрана', icon: 'shield', end: false },
   { to: '/vehicles', label: 'Авто', icon: 'car', end: false },
   { to: '/profile', label: 'Профиль', icon: 'profile', end: false },
 ];
@@ -65,13 +67,16 @@ export function AppLayout() {
   // только заявки по въезду и экстренная связь по госномеру.
   const accountantTabs = [
     '/', '/meters', '/invoices', '/funds', '/polls', '/documents', '/proxies', '/profile',
-    ...((accountantSpots.data?.length ?? 0) > 0 ? ['/tickets', '/ads', '/vehicles'] : []),
+    ...((accountantSpots.data?.length ?? 0) > 0 ? ['/tickets', '/violations', '/ads', '/vehicles'] : []),
   ];
-  let baseTabs: Tab[] = tabs;
-  if (isAccountant) baseTabs = tabs.filter((tab) => accountantTabs.includes(tab.to));
+  let baseTabs: Tab[] = tabs.filter((tab) => tab.to !== '/security');
+  if (isAccountant) baseTabs = baseTabs.filter((tab) => accountantTabs.includes(tab.to));
   if (isSecurity) {
-    baseTabs = tabs.filter((tab) => ['/', '/tickets', '/vehicles', '/profile'].includes(tab.to));
-    baseTabs.push({ to: '/admin/tickets', label: 'Обработка', icon: 'shield', end: false });
+    // Рабочее место охраны: заявки по въезду, обходы, нарушения, авто и экстренная связь.
+    baseTabs = tabs.filter((tab) => ['/', '/security', '/vehicles', '/profile'].includes(tab.to));
+    if (!baseTabs.some((tab) => tab.to === '/security')) {
+      baseTabs.push({ to: '/security', label: 'Охрана', icon: 'shield', end: false });
+    }
   }
   const visibleTabs: Tab[] = canMeetings
     ? [

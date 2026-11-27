@@ -1,0 +1,236 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  ApproveViolationDto,
+  ConfirmViolationDto,
+  CreateMaintenanceTaskDto,
+  MaintenanceTaskView,
+  RejectViolationDto,
+  UpdateMaintenanceTaskDto,
+  ViolationQueryDto,
+  ViolationView,
+} from '@gsk/shared';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  maintenanceTaskView,
+  violationView,
+} from '../security/security.views';
+import { expireOverdueViolations, findOwnerIdForViolation } from '../security/violation-status';
+import { GovernanceStorageService } from '../storage/storage.service';
+
+/** Панель правления: чек-листы обходов и утверждение предупреждений. */
+@Injectable()
+export class SecurityAdminService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: GovernanceStorageService,
+  ) {}
+
+  // ------------------------- ЧЕК-ЛИСТЫ -------------------------------------
+
+  async maintenanceTasks(): Promise<MaintenanceTaskView[]> {
+    const tasks = await this.prisma.maintenanceTask.findMany({
+      include: { items: { orderBy: { sortOrder: 'asc' } } },
+      orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
+    });
+    return tasks.map(maintenanceTaskView);
+  }
+
+  async createMaintenanceTask(dto: CreateMaintenanceTaskDto): Promise<MaintenanceTaskView> {
+    const task = await this.prisma.maintenanceTask.create({
+      data: {
+        title: dto.title,
+        category: dto.category,
+        schedule: dto.schedule,
+        description: dto.description ?? null,
+        isActive: dto.isActive ?? true,
+        sortOrder: 0,
+        items: {
+          create: dto.items.map((item, index) => ({ label: item.label, sortOrder: index })),
+        },
+      },
+      include: { items: { orderBy: { sortOrder: 'asc' } } },
+    });
+    return maintenanceTaskView(task);
+  }
+
+  async updateMaintenanceTask(id: string, dto: UpdateMaintenanceTaskDto): Promise<MaintenanceTaskView> {
+    const existing = await this.prisma.maintenanceTask.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Чек-лист не найден');
+    await this.prisma.$transaction(async (tx) => {
+      if (dto.items) {
+        await tx.maintenanceCheckItem.deleteMany({ where: { taskId: id } });
+      }
+      await tx.maintenanceTask.update({
+        where: { id },
+        data: {
+          ...(dto.title !== undefined ? { title: dto.title } : {}),
+          ...(dto.category !== undefined ? { category: dto.category } : {}),
+          ...(dto.schedule !== undefined ? { schedule: dto.schedule } : {}),
+          ...(dto.description !== undefined ? { description: dto.description } : {}),
+          ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+          ...(dto.items
+            ? {
+                items: {
+                  create: dto.items.map((item, index) => ({
+                    label: item.label,
+                    sortOrder: index,
+                  })),
+                },
+              }
+            : {}),
+        },
+      });
+    });
+    const task = await this.prisma.maintenanceTask.findUniqueOrThrow({
+      where: { id },
+      include: { items: { orderBy: { sortOrder: 'asc' } } },
+    });
+    return maintenanceTaskView(task);
+  }
+
+  // ------------------------- НАРУШЕНИЯ -------------------------------------
+
+  async violations(query: ViolationQueryDto): Promise<ViolationView[]> {
+    await expireOverdueViolations(this.prisma);
+    const violations = await this.prisma.violation.findMany({
+      where: {
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.category ? { category: query.category } : {}),
+      },
+      include: {
+        spot: { select: { number: true, ownerId: true } },
+        reporter: { select: { fullName: true } },
+        approver: { select: { fullName: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    return Promise.all(violations.map((item) => violationView(item, this.storage)));
+  }
+
+  private async notify(
+    userId: string,
+    title: string,
+    body: string,
+  ): Promise<void> {
+    const pref = await this.prisma.notificationPreference.findUnique({ where: { userId } });
+    if (!pref?.notifyViolations || !pref.channelInApp) return;
+    await this.prisma.notification.create({
+      data: { userId, type: 'VIOLATION', title, body, link: '/violations' },
+    });
+  }
+
+  /** Утверждение: статус WARNING_ACTIVE и обязательный срок устранения. */
+  async approveViolation(
+    id: string,
+    approverId: string,
+    dto: ApproveViolationDto,
+  ): Promise<ViolationView> {
+    const existing = await this.prisma.violation.findUnique({
+      where: { id },
+      include: { spot: { select: { ownerId: true } } },
+    });
+    if (!existing) throw new NotFoundException('Нарушение не найдено');
+    if (existing.status !== 'PENDING_APPROVAL') {
+      throw new BadRequestException('Это нарушение уже рассмотрено');
+    }
+    const updated = await this.prisma.violation.update({
+      where: { id },
+      data: {
+        status: 'WARNING_ACTIVE',
+        approverId,
+        deadlineAt: new Date(dto.deadlineAt),
+        decisionComment: dto.comment,
+      },
+      include: {
+        spot: { select: { number: true } },
+        reporter: { select: { fullName: true } },
+        approver: { select: { fullName: true } },
+      },
+    });
+    const ownerId = await findOwnerIdForViolation(this.prisma, {
+      spotOwnerId: existing.spot?.ownerId ?? null,
+      plateNumber: existing.plateNumber,
+    });
+    if (ownerId) {
+      await this.notify(
+        ownerId,
+        'Предупреждение о нарушении',
+        `${existing.description} Устраните до ${new Date(dto.deadlineAt).toLocaleString('ru-RU')}. ${dto.comment}`,
+      );
+    }
+    return violationView(updated, this.storage);
+  }
+
+  async rejectViolation(
+    id: string,
+    approverId: string,
+    dto: RejectViolationDto,
+  ): Promise<ViolationView> {
+    const existing = await this.prisma.violation.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Нарушение не найдено');
+    if (existing.status !== 'PENDING_APPROVAL') {
+      throw new BadRequestException('Это нарушение уже рассмотрено');
+    }
+    const updated = await this.prisma.violation.update({
+      where: { id },
+      data: {
+        status: 'REJECTED',
+        approverId,
+        decisionComment: dto.reason,
+      },
+      include: {
+        spot: { select: { number: true } },
+        reporter: { select: { fullName: true } },
+        approver: { select: { fullName: true } },
+      },
+    });
+    await this.notify(existing.reporterId, 'Нарушение отклонено', dto.reason);
+    return violationView(updated, this.storage);
+  }
+
+  /** Подтверждение устранения: фотоотчёт пайщика уже должен быть загружен. */
+  async confirmViolation(
+    id: string,
+    approverId: string,
+    dto: ConfirmViolationDto,
+  ): Promise<ViolationView> {
+    await expireOverdueViolations(this.prisma);
+    const existing = await this.prisma.violation.findUnique({
+      where: { id },
+      include: { spot: { select: { ownerId: true } } },
+    });
+    if (!existing) throw new NotFoundException('Нарушение не найдено');
+    if (existing.status !== 'WARNING_ACTIVE' && existing.status !== 'BLOCKED') {
+      throw new BadRequestException('Подтверждать можно только активное предупреждение');
+    }
+    if (existing.resolutionPhotoUrls.length === 0) {
+      throw new BadRequestException('Пайщик ещё не приложил фотоотчёт');
+    }
+    const updated = await this.prisma.violation.update({
+      where: { id },
+      data: {
+        status: 'RESOLVED',
+        approverId,
+        resolutionComment: dto.comment ?? existing.resolutionComment,
+      },
+      include: {
+        spot: { select: { number: true } },
+        reporter: { select: { fullName: true } },
+        approver: { select: { fullName: true } },
+      },
+    });
+    const ownerId = await findOwnerIdForViolation(this.prisma, {
+      spotOwnerId: existing.spot?.ownerId ?? null,
+      plateNumber: existing.plateNumber,
+    });
+    if (ownerId) {
+      await this.notify(ownerId, 'Нарушение устранено', 'Правление подтвердило устранение нарушения.');
+    }
+    return violationView(updated, this.storage);
+  }
+}

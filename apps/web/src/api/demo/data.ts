@@ -8,6 +8,8 @@ import type {
   DemoDocument,
   DemoFund,
   DemoInvoice,
+  DemoMaintenanceLog,
+  DemoMaintenanceTask,
   DemoMeter,
   DemoNotification,
   DemoPoll,
@@ -17,11 +19,13 @@ import type {
   DemoState,
   DemoTicket,
   DemoUser,
+  DemoViolation,
   DemoVehicle,
   DemoVote,
 } from './types';
 
-export const DEMO_STATE_VERSION = 1;
+// Версия увеличена в Спринте 7: добавились чек-листы и нарушения.
+export const DEMO_STATE_VERSION = 2;
 
 /** Набор заведомо вымышленных реквизитов: реальных ПДн и банковских счетов здесь нет. */
 export const DEMO_BANK = {
@@ -368,6 +372,12 @@ export function createInitialState(): DemoState {
       status: 'RESOLVED', adminComment: 'Убрано (демо).', photoKeys: [],
       createdAt: daysFromNow(-8), updatedAt: daysFromNow(-7),
     },
+    {
+      id: 'ticket-maintenance', userId: 'u-security', spotId: null, category: 'MAINTENANCE',
+      description: 'Обход охраны: Пожарные шкафы и датчики (демо). Пломба на огнетушителе нарушена.',
+      status: 'NEW', adminComment: null, photoKeys: ['demo-maintenance-photo'],
+      createdAt: daysFromNow(-2), updatedAt: daysFromNow(-2),
+    },
   ];
 
   const ads: DemoAd[] = [
@@ -415,6 +425,88 @@ export function createInitialState(): DemoState {
     },
   ];
 
+  const maintenanceTasks: DemoMaintenanceTask[] = [
+    {
+      id: 'mt-gates', title: 'Ворота и шлагбаумы (демо)', category: 'GATES', schedule: 'DAILY',
+      description: 'Проверка въездной группы и пульта охраны.', isActive: true, sortOrder: 0,
+      items: [
+        { id: 'mci-1', label: 'Шлагбаум открывается и закрывается', sortOrder: 0 },
+        { id: 'mci-2', label: 'Пульт и домофон работают', sortOrder: 1 },
+        { id: 'mci-3', label: 'Нет посторонних на въезде', sortOrder: 2 },
+      ],
+    },
+    {
+      id: 'mt-fire', title: 'Пожарные шкафы и датчики (демо)', category: 'FIRE', schedule: 'WEEKLY',
+      description: 'Проверка средств пожаротушения и сигнализации.', isActive: true, sortOrder: 1,
+      items: [
+        { id: 'mci-4', label: 'Пломбы на огнетушителях целы', sortOrder: 0 },
+        { id: 'mci-5', label: 'Датчики дыма активны', sortOrder: 1 },
+        { id: 'mci-6', label: 'Подъезд к шкафу свободен', sortOrder: 2 },
+      ],
+    },
+    {
+      id: 'mt-drain', title: 'Дренаж и насосы (демо)', category: 'DRAINAGE', schedule: 'WEEKLY',
+      description: 'Контроль уровня воды и работы насосов.', isActive: true, sortOrder: 2,
+      items: [
+        { id: 'mci-7', label: 'Приямок чистый', sortOrder: 0 },
+        { id: 'mci-8', label: 'Насос включается', sortOrder: 1 },
+      ],
+    },
+  ];
+
+  const maintenanceLogs: DemoMaintenanceLog[] = [
+    {
+      id: 'ml-1', taskId: 'mt-gates', performerId: 'u-security', status: 'OK',
+      comment: 'Всё в порядке.',
+      checkResults: [
+        { itemId: 'mci-1', status: 'OK', comment: null },
+        { itemId: 'mci-2', status: 'OK', comment: null },
+        { itemId: 'mci-3', status: 'OK', comment: null },
+      ],
+      photoKeys: ['demo-maintenance-photo'], createdTicketId: null, completedAt: daysFromNow(-1),
+    },
+    {
+      id: 'ml-2', taskId: 'mt-fire', performerId: 'u-security', status: 'ISSUE_FOUND',
+      comment: 'Пломба на огнетушителе нарушена, создана заявка «Обход охраны».',
+      checkResults: [
+        { itemId: 'mci-4', status: 'ISSUE_FOUND', comment: 'Пломба нарушена' },
+        { itemId: 'mci-5', status: 'OK', comment: null },
+        { itemId: 'mci-6', status: 'OK', comment: null },
+      ],
+      photoKeys: ['demo-maintenance-photo'], createdTicketId: 'ticket-maintenance',
+      completedAt: daysFromNow(-2),
+    },
+  ];
+
+  const violations: DemoViolation[] = [
+    {
+      id: 'viol-1', category: 'STORAGE', spotId: 's-a102', plateNumber: null,
+      description: 'Вымышленное нарушение: в проезде сложены покрышки и канистры.',
+      photoKeys: ['demo-violation-photo'], status: 'PENDING_APPROVAL',
+      reporterId: 'u-security', approverId: null, deadlineAt: null, decisionComment: null,
+      resolutionComment: null, resolutionPhotoKeys: [],
+      createdAt: daysFromNow(0), updatedAt: daysFromNow(0),
+    },
+    {
+      id: 'viol-2', category: 'CROSSING_LINE', spotId: 's-a102', plateNumber: null,
+      description: 'Вымышленное нарушение: автомобиль заехал за разметку и перекрыл проход.',
+      photoKeys: ['demo-violation-photo'], status: 'WARNING_ACTIVE',
+      reporterId: 'u-security', approverId: 'u-chairman', deadlineAt: daysFromNow(2),
+      decisionComment: 'Устранить до указанного срока.',
+      resolutionComment: null, resolutionPhotoKeys: [],
+      createdAt: daysFromNow(-1), updatedAt: daysFromNow(-1),
+    },
+    {
+      id: 'viol-3', category: 'UNAUTHORIZED_CHARGING', spotId: null, plateNumber: 'А111АА178',
+      description: 'Вымышленное нарушение: от общей сети подключён удлинитель для зарядки.',
+      photoKeys: ['demo-violation-photo'], status: 'BLOCKED',
+      reporterId: 'u-security', approverId: 'u-chairman', deadlineAt: daysFromNow(-1),
+      decisionComment: 'Срок истёк, проезд помечен как приостановленный.',
+      resolutionComment: null, resolutionPhotoKeys: [],
+      createdAt: daysFromNow(-6), updatedAt: daysFromNow(-1),
+    },
+  ];
+
   const notifications: DemoNotification[] = [
     {
       id: 'n-1', userId: 'u-admin', type: 'INVOICE', title: 'Квитанция отправлена на проверку',
@@ -430,6 +522,11 @@ export function createInitialState(): DemoState {
       id: 'n-3', userId: 'u-member', type: 'TICKET', title: 'Статус заявки изменён',
       body: 'Заявка по воротам взята в работу.', link: '/tickets',
       isRead: false, createdAt: daysFromNow(-2),
+    },
+    {
+      id: 'n-violation', userId: 'u-member', type: 'VIOLATION', title: 'Предупреждение о нарушении',
+      body: 'У машино-места A-102 зафиксировано вымышленное нарушение. Проверьте раздел «Нарушения».',
+      link: '/violations', isRead: false, createdAt: daysFromNow(-1),
     },
   ];
 
@@ -452,6 +549,7 @@ export function createInitialState(): DemoState {
 
   return {
     version: DEMO_STATE_VERSION, users, spots, meters, readings, invoices, funds, polls,
-    votes, proxies, documents, tickets, ads, vehicles, alerts, notifications, meetings, settings,
+    votes, proxies, documents, tickets, ads, vehicles, alerts, maintenanceTasks, maintenanceLogs,
+    violations, notifications, meetings, settings,
   };
 }

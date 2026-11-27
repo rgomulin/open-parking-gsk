@@ -96,7 +96,7 @@ export class GovernanceStorageService implements OnModuleInit {
   }
 
   async put(
-    prefix: 'documents' | 'proxies' | 'tickets',
+    prefix: 'documents' | 'proxies' | 'tickets' | 'maintenance' | 'violations',
     ownerId: string,
     file: Express.Multer.File,
   ): Promise<{ key: string; fileName: string; mimeType: string; sizeBytes: number }> {

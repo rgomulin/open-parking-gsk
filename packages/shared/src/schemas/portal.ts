@@ -8,6 +8,8 @@ export const TICKET_CATEGORIES = [
   'CLEANING',
   'PASS',
   'OTHER',
+  // Спринт 7: заявки, созданные автоматически при обходе охраны.
+  'MAINTENANCE',
 ] as const;
 export const TICKET_STATUSES = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'REJECTED'] as const;
 /** Охрана обрабатывает только заявки по въезду, воротам и пропускам. */

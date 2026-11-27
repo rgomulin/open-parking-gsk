@@ -2,6 +2,50 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-27 14:08:30 +0300 — feat: security workplace, maintenance logs and violations (sprint 7)
+
+Выполнен промпт `prompts/07-security-maintenance-violations.md`. Реализовано рабочее место роли
+`SECURITY` и полная цепочка работы с нарушениями — в API, mobile-first UI, демо-слое, БД
+и документации.
+
+- **Общий слой (`packages/shared`):** новый модуль `schemas/security.ts` с категориями обходов
+  (`GATES`/`DRAINAGE`/`FIRE`/`VENTILATION`/`LIGHTING`/`TEMPERATURE`/`OTHER`), расписанием,
+  результатами чек-листа, категориями нарушений и статусами (`PENDING_APPROVAL`, `WARNING_ACTIVE`,
+  `RESOLVED`, `BLOCKED`, `REJECTED`); 10 unit-тестов. Добавлены `SECURITY_ROLES`,
+  `MAINTENANCE_EDITOR_ROLES`, `VIOLATION_APPROVER_ROLES`, view-типы `MaintenanceTaskView`,
+  `MaintenanceLogView`, `ViolationView`, `PortalViolationView`, а также категория заявок
+  `MAINTENANCE` («Обход охраны»).
+- **БД:** миграция `20261127140000_sprint7_security_maintenance_violations` — расширение
+  `MaintenanceTask`/`MaintenanceLog`, новые `MaintenanceCheckItem` и `Violation`, флаг
+  `NotificationPreference.notifyViolations`; применена на локальной PostgreSQL. Seed создаёт
+  3 чек-листа, 2 лога (один с `ISSUE_FOUND` и заявкой), 3 вымышленных нарушения в ключевых
+  статусах и уведомление владельцу; повторный seed воспроизводим.
+- **API:** новый `SecurityModule` с `/api/security/{spots,maintenance/*,violations*}` только для
+  охраны; админские `/api/admin/maintenance/tasks` (ADMIN/CHAIRMAN) и `/api/admin/violations`
+  с действиями `approve`/`reject`/`confirm` (ADMIN/CHAIRMAN/BOARD_MEMBER); портальные
+  `/api/portal/violations`, загрузка фото и `POST .../resolve` для владельцев (включая
+  бухгалтера-собственника через `AccountantScopeGuard`). Фото до 3 штук в локальный MinIO,
+  нарушения привязываются к месту или каноническому госномеру. При `ISSUE_FOUND` создаётся
+  ровно одна заявка `MAINTENANCE`. Переход в `BLOCKED` по истёкшему сроку делается лениво при
+  чтении, без Cron; BLOCKED — пометка о приостановке проезда, не штраф (реальный СКУД не тронут).
+  Уведомления `VIOLATION`: правлению о новом нарушении, владельцу об утверждении и устранении,
+  охраннику об отклонении — с учётом `notifyViolations`/`channelInApp`. Портальный DTO обезличен
+  (152-ФЗ): только нарушения текущего пользователя, без данных охраны и правления.
+- **Frontend:** страницы `/security` (вкладки Обход/Нарушения/Заявки/Авто, чек-лист с кнопками
+  «Норма»/«Проблема», фото с `capture="environment"`), `/violations` (баннер, фото, срок,
+  фотоотчёт), `/admin/maintenance` (создание чек-листов) и `/admin/violations` (фильтры,
+  просмотр фото, утверждение со сроком, отклонение, подтверждение устранения). Обновлены
+  маршруты и нижняя навигация по ролям, `AdminSectionNav`, обзор `/admin`, иконки и бейджи
+  статусов; добавлен баннер предупреждения на главной.
+- **Демо:** мок-слой `apps/web/src/api/demo` реализует все новые эндпоинты, версия состояния
+  увеличена до 2, данные и фото вымышлены; «Сбросить демо-данные» очищает и их.
+- **Документация:** обновлены `README.md`, `README-dev.md`, `CLAUDE.md` и `.cursorrules`.
+- **Проверено:** `pnpm typecheck`, `pnpm test` (58 unit + 4 smoke), `pnpm build`,
+  `pnpm --filter @gsk/web build:demo`, миграция и seed; HTTP-сценарии — обход создаёт одну
+  заявку, нарушение проходит цепочку до `RESOLVED`, права охраны/правления/бухгалтера
+  разделены, срок даёт `BLOCKED`, уведомление правлению создаётся; в браузере — демо-экран
+  охраны, фиксация нарушения, баннер пайщика и админ-страницы без ошибок консоли.
+
 ## 2026-11-27 13:29:57 +0300 — docs: add sprint 7 prompt for security workplace
 
 Добавлен файл `prompts/07-security-maintenance-violations.md` со спецификацией Спринта 7:

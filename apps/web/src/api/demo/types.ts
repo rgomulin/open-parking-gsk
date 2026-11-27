@@ -171,6 +171,55 @@ export interface DemoNotification {
   createdAt: string;
 }
 
+// ---------------------- СПРИНТ 7: ОБХОДЫ И НАРУШЕНИЯ ----------------------
+
+export interface DemoMaintenanceCheckItem {
+  id: string;
+  label: string;
+  sortOrder: number;
+}
+
+export interface DemoMaintenanceTask {
+  id: string;
+  title: string;
+  category: string;
+  schedule: string;
+  description: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  items: DemoMaintenanceCheckItem[];
+}
+
+export interface DemoMaintenanceLog {
+  id: string;
+  taskId: string;
+  performerId: string;
+  status: string;
+  comment: string | null;
+  checkResults: Array<{ itemId: string; status: string; comment: string | null }>;
+  photoKeys: string[];
+  createdTicketId: string | null;
+  completedAt: string;
+}
+
+export interface DemoViolation {
+  id: string;
+  category: string;
+  spotId: string | null;
+  plateNumber: string | null;
+  description: string;
+  photoKeys: string[];
+  status: string;
+  reporterId: string;
+  approverId: string | null;
+  deadlineAt: string | null;
+  decisionComment: string | null;
+  resolutionComment: string | null;
+  resolutionPhotoKeys: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DemoSettings {
   id: number;
   gskName: string;
@@ -208,6 +257,9 @@ export interface DemoState {
   ads: DemoAd[];
   vehicles: DemoVehicle[];
   alerts: DemoAlert[];
+  maintenanceTasks: DemoMaintenanceTask[];
+  maintenanceLogs: DemoMaintenanceLog[];
+  violations: DemoViolation[];
   notifications: DemoNotification[];
   meetings: BoardMeeting[];
   settings: DemoSettings;

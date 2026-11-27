@@ -3,6 +3,7 @@ export * from './schemas/auth';
 export * from './schemas/user';
 export * from './schemas/settings';
 export * from './schemas/portal';
+export * from './schemas/security';
 export * from './schemas/meters';
 export * from './schemas/voting';
 export * from './schemas/governance';

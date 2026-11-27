@@ -161,6 +161,22 @@ export const GOVERNANCE_MANAGER_ROLES: UserRole[] = [
   UserRole.BOARD_MEMBER,
 ];
 
+/** Спринт 7: рабочее место охраны — обходы, нарушения, свои заявки и авто. */
+export const SECURITY_ROLES: UserRole[] = [UserRole.SECURITY];
+
+/** Спринт 7: чек-листы обходов создают и меняют администратор и председатель. */
+export const MAINTENANCE_EDITOR_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.CHAIRMAN];
+
+/**
+ * Спринт 7: предупреждение о блокировке утверждает правление. Охрана только
+ * фиксирует нарушение, бухгалтер и рядовой пайщик не участвуют в решении.
+ */
+export const VIOLATION_APPROVER_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
+
 /** Портал пайщика: все роли, кроме охраны. Бухгалтер-собственник голосует здесь же. */
 export const OWNER_PORTAL_ROLES: UserRole[] = USER_ROLES.filter(
   (role) => role !== UserRole.SECURITY,

@@ -82,6 +82,8 @@ model User {
   notifications          Notification[]
   notifPrefs             NotificationPreference?
   maintenanceLogs        MaintenanceLog[]
+  violationsReported     Violation[]             @relation("ViolationReporter")
+  violationsApproved     Violation[]             @relation("ViolationApprover")
   voteAuditLogs          VoteAuditLog[]
   boardMeetingsCreated   BoardMeeting[]          @relation("BoardMeetingCreator")
   boardMeetingsSecretary BoardMeeting[]          @relation("BoardMeetingSecretary")
@@ -99,6 +101,8 @@ model NotificationPreference {
   remindPolls         Boolean @default(true) // Новые и завершающиеся голосования
   notifyTickets       Boolean @default(true) // Статус заявок
   notifyVehicleBlock  Boolean @default(true) // «Мешает выехать»
+  /** Спринт 7: предупреждение о нарушении и срок устранения. */
+  notifyViolations    Boolean @default(true)
   channelInApp        Boolean @default(true) // Колокольчик в ЛК
   channelMax          Boolean @default(true) // Бот в MAX
   channelWebPush      Boolean @default(true) // Push в PWA
@@ -118,6 +122,7 @@ model ParkingSpot {
   invoices    Invoice[]
   tickets     Ticket[]
   votes       Vote[]
+  violations  Violation[]
 }
 
 model Vehicle {
@@ -478,6 +483,7 @@ model Ticket {
 
   @@index([userId, createdAt])
   @@index([status, category])
+  maintenanceLogs MaintenanceLog[]
 }
 
 model ClassifiedAd {
@@ -531,24 +537,84 @@ model VehicleBlockAlert {
   @@index([createdAt])
 }
 
-// ==================== ЗАДЕЛ НА 2-Й ЭТАП: ОБХОДЫ И ППР ====================
+// ==================== СПРИНТ 7: ОБХОДЫ, ППР И НАРУШЕНИЯ ====================
 
 model MaintenanceTask {
-  id          String           @id @default(uuid())
+  id          String                 @id @default(uuid())
   title       String
-  schedule    String           // DAILY, WEEKLY, MONTHLY
-  isActive    Boolean          @default(true)
+  /** GATES, DRAINAGE, FIRE, VENTILATION, LIGHTING, TEMPERATURE, OTHER. */
+  category    String
+  /** DAILY, WEEKLY, MONTHLY. */
+  schedule    String
+  description String?
+  isActive    Boolean                @default(true)
+  sortOrder   Int                    @default(0)
+  items       MaintenanceCheckItem[]
   logs        MaintenanceLog[]
 }
 
+/** Пункт чек-листа: охрана отмечает каждый пункт, а не только общий статус. */
+model MaintenanceCheckItem {
+  id        String          @id @default(uuid())
+  taskId    String
+  task      MaintenanceTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label     String
+  sortOrder Int             @default(0)
+
+  @@index([taskId, sortOrder])
+}
+
 model MaintenanceLog {
-  id          String          @id @default(uuid())
+  id          String           @id @default(uuid())
   taskId      String
   task        MaintenanceTask @relation(fields: [taskId], references: [id])
   performerId String
-  performer   User            @relation(fields: [performerId], references: [id])
-  status      String          // OK, ISSUE_FOUND
+  performer   User             @relation(fields: [performerId], references: [id])
+  /** OK, ISSUE_FOUND. */
+  status      String
   comment     String?
+  /** Результаты по пунктам чек-листа: [{ itemId, status, comment }]. */
+  checkResults Json?
+  /** Ключи объектов в локальном MinIO; наружу отдаются подписанные ссылки. */
+  photoKeys   String[]         @default([])
+  /** Оставлено для совместимости со старыми записями. */
   photoUrl    String?
-  completedAt DateTime        @default(now())
+  /** Заявка «Обход охраны», созданная при ISSUE_FOUND (ровно одна на лог). */
+  createdTicketId String?
+  createdTicket   Ticket?         @relation(fields: [createdTicketId], references: [id], onDelete: SetNull)
+  completedAt DateTime          @default(now())
+
+  @@index([taskId, completedAt])
+}
+
+/**
+ * Нарушение, зафиксированное охраной. Цепочка:
+ * PENDING_APPROVAL → WARNING_ACTIVE → RESOLVED / BLOCKED, либо REJECTED.
+ * BLOCKED — это не штраф, а только пометка о приостановке проезда до устранения.
+ */
+model Violation {
+  id                  String       @id @default(uuid())
+  /** PARKING_OUTSIDE, CROSSING_LINE, STORAGE, FLUID_SPILL, WASH_REPAIR, ... */
+  category            String
+  spotId              String?
+  spot                ParkingSpot? @relation(fields: [spotId], references: [id], onDelete: SetNull)
+  /** Канонический формат через normalizePlateNumber: заглавная кириллица без пробелов. */
+  plateNumber         String?
+  description         String
+  /** Ключи фото в локальном MinIO (не публичные ссылки). */
+  photoUrls           String[]
+  status              String       @default("PENDING_APPROVAL")
+  reporterId          String
+  reporter            User         @relation("ViolationReporter", fields: [reporterId], references: [id])
+  approverId          String?
+  approver            User?        @relation("ViolationApprover", fields: [approverId], references: [id])
+  deadlineAt          DateTime?
+  decisionComment     String?
+  resolutionComment   String?
+  resolutionPhotoUrls String[]     @default([])
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@index([status, createdAt])
+  @@index([spotId, plateNumber])
 }

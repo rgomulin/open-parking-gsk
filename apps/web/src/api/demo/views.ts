@@ -21,12 +21,16 @@ import type {
   MeterEditability,
   MeterReport,
   MyMeter,
+  MaintenanceLogView,
+  MaintenanceTaskView,
   PollAdminView,
+  PortalViolationView,
   PollResultsView,
   PortalInvoiceView,
   PortalProxyList,
   ProxyVoteAccess,
   TargetFundView,
+  ViolationView,
 } from '@gsk/shared';
 import type { AppNotification, BoardMeeting, Spot, Ticket, Vehicle } from '../../types';
 import { DEMO_BANK, demoPhotoUrl, demoScanUrl } from './data';
@@ -301,6 +305,105 @@ export function ticketView(state: DemoState, ticket: import('./types').DemoTicke
     spot: ticket.spotId ? { number: spotById(state, ticket.spotId)?.number ?? '—' } : null,
     user: { fullName: userById(state, ticket.userId)?.fullName ?? '—' },
     createdAt: ticket.createdAt, updatedAt: ticket.updatedAt,
+  };
+}
+
+// ---------------------- СПРИНТ 7: ОБХОДЫ И НАРУШЕНИЯ ----------------------
+
+/** Ленивый переход просроченных предупреждений в BLOCKED (аналог серверного). */
+export function expireDemoViolations(state: DemoState): void {
+  const now = Date.now();
+  for (const violation of state.violations) {
+    if (
+      violation.status === 'WARNING_ACTIVE' &&
+      violation.deadlineAt &&
+      new Date(violation.deadlineAt).getTime() < now
+    ) {
+      violation.status = 'BLOCKED';
+      violation.updatedAt = new Date().toISOString();
+    }
+  }
+}
+
+export function maintenanceTaskView(
+  task: import('./types').DemoMaintenanceTask,
+): MaintenanceTaskView {
+  return {
+    id: task.id, title: task.title,
+    category: task.category as MaintenanceTaskView['category'],
+    schedule: task.schedule as MaintenanceTaskView['schedule'],
+    description: task.description, isActive: task.isActive, sortOrder: task.sortOrder,
+    items: task.items.slice().sort((a, b) => a.sortOrder - b.sortOrder),
+  };
+}
+
+export function maintenanceLogView(
+  state: DemoState,
+  log: import('./types').DemoMaintenanceLog,
+): MaintenanceLogView {
+  const task = state.maintenanceTasks.find((item) => item.id === log.taskId);
+  return {
+    id: log.id, taskId: log.taskId, taskTitle: task?.title ?? 'Обход',
+    performerId: log.performerId,
+    performerName: userById(state, log.performerId)?.fullName ?? 'Охрана',
+    status: log.status as MaintenanceLogView['status'],
+    comment: log.comment,
+    checkResults: log.checkResults.map((result) => ({
+      ...result,
+      label: task?.items.find((item) => item.id === result.itemId)?.label ?? result.itemId,
+      status: result.status as MaintenanceLogView['checkResults'][number]['status'],
+    })),
+    photoKeys: log.photoKeys,
+    photoUrls: log.photoKeys.map(() => demoPhotoUrl()),
+    createdTicketId: log.createdTicketId,
+    completedAt: log.completedAt,
+  };
+}
+
+export function violationView(
+  state: DemoState,
+  violation: import('./types').DemoViolation,
+): ViolationView {
+  return {
+    id: violation.id,
+    category: violation.category as ViolationView['category'],
+    spotId: violation.spotId,
+    spotNumber: violation.spotId ? spotById(state, violation.spotId)?.number ?? null : null,
+    plateNumber: violation.plateNumber,
+    description: violation.description,
+    status: violation.status as ViolationView['status'],
+    photoKeys: violation.photoKeys,
+    photoUrls: violation.photoKeys.map(() => demoPhotoUrl()),
+    reporterId: violation.reporterId,
+    reporterName: userById(state, violation.reporterId)?.fullName ?? null,
+    approverId: violation.approverId,
+    approverName: violation.approverId ? userById(state, violation.approverId)?.fullName ?? null : null,
+    deadlineAt: violation.deadlineAt,
+    decisionComment: violation.decisionComment,
+    resolutionComment: violation.resolutionComment,
+    resolutionPhotoKeys: violation.resolutionPhotoKeys,
+    resolutionPhotoUrls: violation.resolutionPhotoKeys.map(() => demoPhotoUrl()),
+    isBlocked: violation.status === 'BLOCKED',
+    createdAt: violation.createdAt,
+    updatedAt: violation.updatedAt,
+  };
+}
+
+/** Обезличенный DTO для баннера пайщика (152-ФЗ): без данных охраны и правления. */
+export function portalViolationView(
+  violation: import('./types').DemoViolation,
+): PortalViolationView {
+  return {
+    id: violation.id,
+    category: violation.category as PortalViolationView['category'],
+    description: violation.description,
+    status: violation.status as PortalViolationView['status'],
+    deadlineAt: violation.deadlineAt,
+    decisionComment: violation.decisionComment,
+    photoUrls: violation.photoKeys.map(() => demoPhotoUrl()),
+    resolutionPhotoUrls: violation.resolutionPhotoKeys.map(() => demoPhotoUrl()),
+    isBlocked: violation.status === 'BLOCKED',
+    createdAt: violation.createdAt,
   };
 }
 

@@ -17,10 +17,12 @@ import type {
   NotifyBlockResult,
   PersonFlags,
   PortalSummary,
+  ResolveViolationDto,
   TicketView,
   VehicleView,
 } from '@gsk/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { SecurityService } from '../security/security.service';
 import { GovernanceStorageService } from '../storage/storage.service';
 
 const TICKET_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.BOARD_MEMBER, UserRole.SECURITY];
@@ -38,6 +40,7 @@ export class PortalService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: GovernanceStorageService,
+    private readonly security: SecurityService,
   ) {}
 
   private spotScope(userId: string, role: UserRole): Prisma.ParkingSpotWhereInput {
@@ -420,6 +423,20 @@ export class PortalService {
       notified: notified > 0,
       message: notified > 0 ? 'Владелец уведомлён.' : 'Запрос принят, уведомления отключены.',
     };
+  }
+
+  // ------------------- СПРИНТ 7: ПРЕДУПРЕЖДЕНИЯ ---------------------------
+
+  portalViolations(userId: string) {
+    return this.security.portalViolations(userId);
+  }
+
+  uploadViolationPhotos(userId: string, files: Express.Multer.File[]) {
+    return this.security.uploadPortalViolationPhotos(userId, files);
+  }
+
+  resolveViolation(userId: string, id: string, dto: ResolveViolationDto) {
+    return this.security.resolveViolation(userId, id, dto);
   }
 
   // --------------------------- УВЕДОМЛЕНИЯ --------------------------------

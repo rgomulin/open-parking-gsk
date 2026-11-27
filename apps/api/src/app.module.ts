@@ -15,6 +15,7 @@ import { MeetingsModule } from './meetings/meetings.module';
 import { MetersModule } from './meters/meters.module';
 import { PortalModule } from './portal/portal.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SecurityModule } from './security/security.module';
 import { SettingsModule } from './settings/settings.module';
 import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
@@ -34,6 +35,7 @@ import { VotingModule } from './voting/voting.module';
     PortalModule,
     MetersModule,
     BillingModule,
+    SecurityModule,
     AdminModule,
     DocumentsModule,
     ProxiesModule,

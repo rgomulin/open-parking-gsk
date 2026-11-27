@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { kopecksToRubles, UserRole, VEHICLE_ALERT_VIEWER_ROLES } from '@gsk/shared';
+import {
+  kopecksToRubles,
+  MAINTENANCE_EDITOR_ROLES,
+  UserRole,
+  VEHICLE_ALERT_VIEWER_ROLES,
+  VIOLATION_APPROVER_ROLES,
+} from '@gsk/shared';
 import type {
   AdminInvoiceSummary,
   CreateUserDto,
@@ -37,6 +43,8 @@ export function AdminPage() {
   const canFullSettings = isAdmin || isAccountant || isChairman; // тарифы, реквизиты, срок сдачи
   const canViewRegistry = !isAccountant;
   const canViewAlerts = Boolean(user && VEHICLE_ALERT_VIEWER_ROLES.includes(user.role));
+  const canManageMaintenance = Boolean(user && MAINTENANCE_EDITOR_ROLES.includes(user.role));
+  const canViewViolations = Boolean(user && VIOLATION_APPROVER_ROLES.includes(user.role));
   const users = useApi<RegistryUser[]>(canViewRegistry ? '/users' : null);
   const settings = useApi<SystemSettings>(canFullSettings ? '/settings' : null);
   const publicSettings = useApi<PublicMeterSettings>(isChairman ? '/settings/public' : null);
@@ -238,6 +246,22 @@ export function AdminPage() {
             className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
           >
             Обращения по авто
+          </NavLink>
+        )}
+        {canViewViolations && (
+          <NavLink
+            to="/admin/violations"
+            className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
+          >
+            Нарушения
+          </NavLink>
+        )}
+        {canManageMaintenance && (
+          <NavLink
+            to="/admin/maintenance"
+            className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
+          >
+            Обходы и ППР
           </NavLink>
         )}
         {canFullSettings && (
@@ -865,6 +889,20 @@ export function AdminPage() {
               <p className="mt-1 text-xs text-slate-500">
                 Кто, кому и что отправил по красной кнопке
               </p>
+            </NavLink>
+          )}
+          {canViewViolations && (
+            <NavLink to="/admin/violations" className="card block hover:border-brand-300">
+              <p className="font-bold text-slate-900">Нарушения</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Фото, срок устранения и утверждение предупреждений
+              </p>
+            </NavLink>
+          )}
+          {canManageMaintenance && (
+            <NavLink to="/admin/maintenance" className="card block hover:border-brand-300">
+              <p className="font-bold text-slate-900">Обходы и ППР</p>
+              <p className="mt-1 text-xs text-slate-500">Чек-листы ворот, дренажа и пожарной безопасности</p>
             </NavLink>
           )}
         </div>

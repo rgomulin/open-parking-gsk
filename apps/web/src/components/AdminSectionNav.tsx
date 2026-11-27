@@ -5,9 +5,11 @@ import {
   BILLING_EDITOR_ROLES,
   FINANCE_ROLES,
   GOVERNANCE_MANAGER_ROLES,
+  MAINTENANCE_EDITOR_ROLES,
   METER_REPORT_ROLES,
   TICKET_MODERATOR_ROLES,
   VEHICLE_ALERT_VIEWER_ROLES,
+  VIOLATION_APPROVER_ROLES,
   type UserRole as Role,
 } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
@@ -23,6 +25,8 @@ const links: Array<{ to: string; label: string; end: boolean; roles: Role[] }> =
   { to: '/admin/tickets', label: 'Заявки', end: false, roles: TICKET_MODERATOR_ROLES },
   { to: '/admin/ads', label: 'Объявления', end: false, roles: AD_MODERATOR_ROLES },
   { to: '/admin/vehicle-alerts', label: 'Обращения по авто', end: false, roles: VEHICLE_ALERT_VIEWER_ROLES },
+  { to: '/admin/maintenance', label: 'Обходы и ППР', end: false, roles: MAINTENANCE_EDITOR_ROLES },
+  { to: '/admin/violations', label: 'Нарушения', end: false, roles: VIOLATION_APPROVER_ROLES },
 ];
 
 /** Единая навигация по разделам панели управления (mobile-first, горизонтальная лента). */

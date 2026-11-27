@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { greetingName, UserRole } from '@gsk/shared';
-import type { PortalSummary } from '@gsk/shared';
+import type { PortalSummary, PortalViolationView } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
 import { useApi } from '../hooks/useApi';
 import { Icon } from '../components/Icon';
@@ -11,6 +11,10 @@ export function DashboardPage() {
   const { user } = useAuth();
   const summary = useApi<PortalSummary>('/portal/summary');
   const spots = useApi<Spot[]>('/portal/spots');
+  // Охрана не участвует в портальном кабинете, поэтому баннер ей не нужен.
+  const violations = useApi<PortalViolationView[]>(
+    user && user.role !== UserRole.SECURITY ? '/portal/violations' : null,
+  );
 
   const isAccountant = user?.role === UserRole.ACCOUNTANT;
   const personLabel = user?.isMember
@@ -36,6 +40,26 @@ export function DashboardPage() {
         title={`Здравствуйте, ${greetingName(user?.fullName)}!`}
         subtitle={isAccountant ? 'Бухгалтер ГСК' : personLabel}
       />
+
+      {violations.data?.some((item) => item.status === 'WARNING_ACTIVE' || item.status === 'BLOCKED') && (
+        <div className="mb-4 rounded-xl border-2 border-rose-300 bg-rose-50 p-4">
+          <p className="text-sm font-bold text-rose-900">
+            {violations.data.some((item) => item.isBlocked)
+              ? 'Проезд приостановлен до устранения нарушения'
+              : 'У вас есть предупреждение о нарушении'}
+          </p>
+          <p className="mt-1 text-xs text-rose-700">
+            Проверьте фото, срок устранения и приложите фотоотчёт в разделе «Нарушения».
+            Это не штраф и не денежное взыскание.
+          </p>
+          <Link
+            to="/violations"
+            className="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white"
+          >
+            Открыть нарушения
+          </Link>
+        </div>
+      )}
 
       {/* Экстренная связь доступна всем авторизованным, включая охрану. */}
       <div className="mb-5 rounded-2xl border-2 border-rose-200 bg-rose-50 p-4">

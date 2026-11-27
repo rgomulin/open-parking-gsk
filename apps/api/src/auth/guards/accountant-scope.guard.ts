@@ -30,6 +30,8 @@ const ACCOUNTANT_ALLOWED = [
   // свои авто и «Мешает выехать»). Админская модерация (/api/admin/tickets, /api/admin/ads)
   // намеренно не разрешена.
   /^\/api\/portal\/(?:tickets|ads|vehicles)(?:\/.*)?$/,
+  // Спринт 7: бухгалтер-собственник видит своё предупреждение и присылает фотоотчёт.
+  /^\/api\/portal\/violations(?:\/.*)?$/,
   /^\/api\/admin\/meters(?:\/.*)?$/,
   /^\/api\/admin\/invoices(?:\/.*)?$/,
   /^\/api\/admin\/billing(?:\/.*)?$/,

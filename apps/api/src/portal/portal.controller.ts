@@ -20,6 +20,7 @@ import {
   createVehicleSchema,
   notifyBlockSchema,
   OWNER_PORTAL_ROLES,
+  resolveViolationSchema,
   setAdActiveSchema,
 } from '@gsk/shared';
 import type {
@@ -29,6 +30,7 @@ import type {
   CreateVehicleDto,
   NotifyBlockDto,
   PersonFlags,
+  ResolveViolationDto,
   SetAdActiveDto,
 } from '@gsk/shared';
 import { CurrentUser, RequestUser } from '../common/current-user.decorator';
@@ -163,6 +165,34 @@ export class PortalController {
     @Body(new ZodPipe(notifyBlockSchema)) dto: NotifyBlockDto,
   ) {
     return this.portal.notifyBlock(user.sub, dto);
+  }
+
+  // ---------------------- СПРИНТ 7: ПРЕДУПРЕЖДЕНИЯ ------------------------
+
+  @Get('violations')
+  @Roles(...OWNER_PORTAL_ROLES)
+  violations(@CurrentUser() user: RequestUser) {
+    return this.portal.portalViolations(user.sub);
+  }
+
+  @Post('violations/photos')
+  @Roles(...OWNER_PORTAL_ROLES)
+  @UseInterceptors(ticketPhotos)
+  async uploadViolationPhotos(
+    @CurrentUser() user: RequestUser,
+    @UploadedFiles() files: Express.Multer.File[],
+  ) {
+    return { keys: await this.portal.uploadViolationPhotos(user.sub, files) };
+  }
+
+  @Post('violations/:id/resolve')
+  @Roles(...OWNER_PORTAL_ROLES)
+  resolveViolation(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body(new ZodPipe(resolveViolationSchema)) dto: ResolveViolationDto,
+  ) {
+    return this.portal.resolveViolation(user.sub, id, dto);
   }
 
   @Get('notifications')

@@ -2,6 +2,13 @@ import type { PersonFlags, UserRole } from './roles';
 import type { BankPayment, StatementCandidate } from './bankStatement';
 import type { GskDocumentCategory } from './schemas/governance';
 import type { AdCategory, TicketCategory, TicketStatus, VehicleBlockReason } from './schemas/portal';
+import type {
+  MaintenanceCategory,
+  MaintenanceLogStatus,
+  MaintenanceSchedule,
+  ViolationCategory,
+  ViolationStatus,
+} from './schemas/security';
 import type { QuorumResult } from './quorum';
 
 export interface AuthUser {
@@ -627,5 +634,97 @@ export interface VehicleAlertView {
   /** Точный текст уведомления для восстановления переписки. */
   notificationBody: string | null;
   createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Спринт 7: журнал обходов, нарушения и предупреждения о блокировке
+// ---------------------------------------------------------------------------
+
+/** Пункт чек-листа обхода. */
+export interface MaintenanceCheckItemView {
+  id: string;
+  label: string;
+  sortOrder: number;
+}
+
+/** Чек-лист ППР: schedule задаёт периодичность, items — что именно проверить. */
+export interface MaintenanceTaskView {
+  id: string;
+  title: string;
+  category: MaintenanceCategory;
+  schedule: MaintenanceSchedule;
+  description: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  items: MaintenanceCheckItemView[];
+}
+
+/** Результат обхода: photoKeys — ключи MinIO, photoUrls — подписанные ссылки. */
+export interface MaintenanceLogView {
+  id: string;
+  taskId: string;
+  taskTitle: string;
+  performerId: string;
+  performerName: string;
+  status: MaintenanceLogStatus;
+  comment: string | null;
+  checkResults: Array<{
+    itemId: string;
+    label: string;
+    status: MaintenanceLogStatus;
+    comment: string | null;
+  }>;
+  photoKeys: string[];
+  photoUrls: string[];
+  createdTicketId: string | null;
+  completedAt: string;
+}
+
+/**
+ * Нарушение в служебном журнале (ОХРАНА/ПРАВЛЕНИЕ). В портальном варианте
+ * поля reporter/approver и чужие данные не отдаются (152-ФЗ).
+ */
+export interface ViolationView {
+  id: string;
+  category: ViolationCategory;
+  spotId: string | null;
+  spotNumber: string | null;
+  /** Канонический формат: заглавная кириллица без пробелов. */
+  plateNumber: string | null;
+  description: string;
+  status: ViolationStatus;
+  photoKeys: string[];
+  photoUrls: string[];
+  reporterId: string | null;
+  reporterName: string | null;
+  approverId: string | null;
+  approverName: string | null;
+  deadlineAt: string | null;
+  decisionComment: string | null;
+  resolutionComment: string | null;
+  resolutionPhotoKeys: string[];
+  resolutionPhotoUrls: string[];
+  /** true, когда срок истёк без устранения (подсветка для будущей СКУД). */
+  isBlocked: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Баннер в кабинете пайщика: только его нарушение и только нужные ему поля. */
+export interface PortalViolationView {
+  id: string;
+  category: ViolationCategory;
+  description: string;
+  status: ViolationStatus;
+  deadlineAt: string | null;
+  decisionComment: string | null;
+  photoUrls: string[];
+  resolutionPhotoUrls: string[];
+  isBlocked: boolean;
+  createdAt: string;
+}
+
+export interface MaintenanceUploadResult {
+  keys: string[];
 }
 

@@ -21,6 +21,7 @@ const labels: Record<string, string> = {
   CLEANING: 'Уборка',
   PASS: 'Пропуск / доступ',
   OTHER: 'Другое',
+  MAINTENANCE: 'Обход охраны',
 };
 
 interface PendingPhoto {
