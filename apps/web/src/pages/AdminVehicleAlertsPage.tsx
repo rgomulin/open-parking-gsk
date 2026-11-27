@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { VEHICLE_BLOCK_REASONS } from '@gsk/shared';
 import type { VehicleAlertView } from '@gsk/shared';
-import { AdminSectionNav } from '../components/AdminSectionNav';
 import { EmptyState, ErrorBox, formatDate, Loading, PageHeader } from '../components/ui';
 import { useApi } from '../hooks/useApi';
 
@@ -24,8 +24,12 @@ export function AdminVehicleAlertsPage() {
       <PageHeader
         title="Обращения по автомобилям"
         subtitle="Все сообщения «Мешает выехать» — свободные и по предустановленным причинам"
+        action={
+          <Link to="/admin" className="btn-secondary shrink-0 !px-3 !py-2 text-xs">
+            ← Назад
+          </Link>
+        }
       />
-      <AdminSectionNav />
 
       <div className="mb-4">
         <label className="label" htmlFor="filter-alert-reason">Причина</label>
