@@ -1,7 +1,9 @@
+import { Link } from 'react-router-dom';
 import { greetingName, UserRole } from '@gsk/shared';
 import type { PortalSummary } from '@gsk/shared';
 import { useAuth } from '../auth/AuthContext';
 import { useApi } from '../hooks/useApi';
+import { Icon } from '../components/Icon';
 import { ErrorBox, formatNumber, Loading, PageHeader } from '../components/ui';
 import type { Spot } from '../types';
 
@@ -34,6 +36,21 @@ export function DashboardPage() {
         title={`Здравствуйте, ${greetingName(user?.fullName)}!`}
         subtitle={isAccountant ? 'Бухгалтер ГСК' : personLabel}
       />
+
+      {/* Экстренная связь доступна всем авторизованным, включая охрану. */}
+      <div className="mb-5 rounded-2xl border-2 border-rose-200 bg-rose-50 p-4">
+        <p className="text-sm font-bold text-rose-900">Мешает выехать или сработала сигнализация?</p>
+        <p className="mt-1 text-xs text-rose-700">
+          Сообщим владельцу по госномеру без раскрытия его данных.
+        </p>
+        <Link
+          to="/vehicles?notify=1"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-4 text-base font-bold text-white shadow-sm active:bg-rose-700"
+        >
+          <Icon name="bell" size={22} />
+          Мешает выехать / Сработала сигнализация
+        </Link>
+      </div>
 
       {!user?.isMember && user?.isOwnerNonMember && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">

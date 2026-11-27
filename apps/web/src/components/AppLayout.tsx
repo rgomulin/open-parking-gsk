@@ -6,8 +6,17 @@ import { Icon } from './Icon';
 import { LegalLinks } from './LegalLinks';
 import { RolePill } from './ui';
 import { useApi } from '../hooks/useApi';
+import type { Spot } from '../types';
 
-const tabs = [
+interface Tab {
+  to: string;
+  label: string;
+  icon: string;
+  end: boolean;
+  badge?: number;
+}
+
+const tabs: Tab[] = [
   { to: '/', label: 'Главная', icon: 'home', end: true },
   { to: '/meters', label: 'Счётчики', icon: 'meter', end: false },
   { to: '/invoices', label: 'Квитанции', icon: 'invoice', end: false },
@@ -17,6 +26,7 @@ const tabs = [
   { to: '/proxies', label: 'Доверенности', icon: 'proxy', end: false },
   { to: '/tickets', label: 'Заявки', icon: 'ticket', end: false },
   { to: '/ads', label: 'Объявления', icon: 'board', end: false },
+  { to: '/vehicles', label: 'Авто', icon: 'car', end: false },
   { to: '/profile', label: 'Профиль', icon: 'profile', end: false },
 ];
 
@@ -28,6 +38,10 @@ export function AppLayout() {
   );
   const pending = useApi<{ count: number }>(
     meetingsAvailable ? '/board-meetings/pending-count' : null,
+  );
+  // Бухгалтер видит вкладки пайщика только при наличии своего машино-места.
+  const accountantSpots = useApi<Spot[]>(
+    user?.role === UserRole.ACCOUNTANT ? '/portal/spots' : null,
   );
 
   if (!ready) {
@@ -44,16 +58,21 @@ export function AppLayout() {
   const canAdmin = ADMIN_PANEL_ROLES.includes(user.role as Role);
   const canMeetings = meetingsAvailable;
   const isAccountant = user.role === UserRole.ACCOUNTANT;
+  const isSecurity = user.role === UserRole.SECURITY;
   // Бухгалтер не управляет собраниями, но если у него есть место, он голосует
-  // и просматривает документы как обычный пайщик (управление остаётся в /admin).
-  const baseTabs = isAccountant
-    ? tabs.filter((tab) =>
-        ['/', '/meters', '/invoices', '/funds', '/polls', '/documents', '/proxies', '/profile'].includes(
-          tab.to,
-        ),
-      )
-    : tabs;
-  const visibleTabs = canMeetings
+  // и пользуется кабинетом пайщика (заявки, объявления, авто). Охране доступны
+  // только заявки по въезду и экстренная связь по госномеру.
+  const accountantTabs = [
+    '/', '/meters', '/invoices', '/funds', '/polls', '/documents', '/proxies', '/profile',
+    ...((accountantSpots.data?.length ?? 0) > 0 ? ['/tickets', '/ads', '/vehicles'] : []),
+  ];
+  let baseTabs: Tab[] = tabs;
+  if (isAccountant) baseTabs = tabs.filter((tab) => accountantTabs.includes(tab.to));
+  if (isSecurity) {
+    baseTabs = tabs.filter((tab) => ['/', '/tickets', '/vehicles', '/profile'].includes(tab.to));
+    baseTabs.push({ to: '/admin/tickets', label: 'Обработка', icon: 'shield', end: false });
+  }
+  const visibleTabs: Tab[] = canMeetings
     ? [
         ...baseTabs.slice(0, 5),
         {

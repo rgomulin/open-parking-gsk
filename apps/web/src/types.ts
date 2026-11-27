@@ -107,23 +107,37 @@ export interface Poll {
 
 export interface Ticket {
   id: string;
+  userId: string;
   category: string;
   description: string;
-  status: string;
+  status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED';
   adminComment: string | null;
+  photoKeys: string[];
+  photoUrls: string[];
   createdAt: string;
+  updatedAt: string;
   user: { fullName: string };
   spot: { number: string } | null;
 }
 
 export interface Ad {
   id: string;
+  userId: string;
   category: string;
   title: string;
   description: string;
   priceText: string | null;
   contactInfo: string;
+  isActive: boolean;
+  createdAt: string;
   user: { fullName: string };
+}
+
+export interface Vehicle {
+  id: string;
+  plateNumber: string;
+  model: string | null;
+  createdAt: string;
 }
 
 export interface AppNotification {

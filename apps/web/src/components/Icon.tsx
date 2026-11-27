@@ -19,6 +19,7 @@ const paths: Record<string, string[]> = {
   target: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8', 'M12 11v2'],
   file: ['M6 3h9l4 4v14H6z', 'M15 3v5h4', 'M9 13h7', 'M9 17h5'],
   proxy: ['M6 4h12v16H6z', 'M9 9h6', 'M9 13h6', 'M9 17h3'],
+  car: ['M5 16v3', 'M19 16v3', 'M4 16h16v-5l-2-5H6l-2 5z', 'M7 13h2', 'M15 13h2'],
 };
 
 interface IconProps extends SVGProps<SVGSVGElement> {

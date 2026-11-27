@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { TICKET_CATEGORIES } from '@gsk/shared';
 import { api, errorMessage } from '../api/client';
 import {
@@ -10,6 +10,7 @@ import {
   PageHeader,
   StatusBadge,
 } from '../components/ui';
+import { PhotoModal, type PhotoPreview } from '../components/PhotoModal';
 import { useApi } from '../hooks/useApi';
 import type { Spot, Ticket } from '../types';
 
@@ -18,8 +19,14 @@ const labels: Record<string, string> = {
   ELECTRICITY: 'Электроэнергия',
   LEAK: 'Протечка',
   CLEANING: 'Уборка',
+  PASS: 'Пропуск / доступ',
   OTHER: 'Другое',
 };
+
+interface PendingPhoto {
+  key: string;
+  url: string;
+}
 
 export function TicketsPage() {
   const tickets = useApi<Ticket[]>('/portal/tickets');
@@ -28,8 +35,47 @@ export function TicketsPage() {
   const [category, setCategory] = useState<(typeof TICKET_CATEGORIES)[number]>('GATES');
   const [description, setDescription] = useState('');
   const [spotId, setSpotId] = useState('');
+  const [photos, setPhotos] = useState<PendingPhoto[]>([]);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PhotoPreview | null>(null);
+
+  const onFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (files.length === 0) return;
+    if (photos.length + files.length > 3) {
+      setError('Можно приложить не более 3 фотографий');
+      return;
+    }
+    setUploading(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      files.forEach((file) => form.append('photos', file));
+      const result = await api<{ keys: string[] }>('/portal/tickets/photos', {
+        method: 'POST',
+        body: form,
+      });
+      setPhotos((current) => [
+        ...current,
+        ...result.keys.map((key, index) => ({ key, url: URL.createObjectURL(files[index]) })),
+      ]);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removePhoto = (key: string) => {
+    setPhotos((current) => {
+      const found = current.find((photo) => photo.key === key);
+      if (found) URL.revokeObjectURL(found.url);
+      return current.filter((photo) => photo.key !== key);
+    });
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -38,8 +84,15 @@ export function TicketsPage() {
     try {
       await api('/portal/tickets', {
         method: 'POST',
-        body: { category, description, spotId: spotId || null },
+        body: {
+          category,
+          description,
+          spotId: spotId || null,
+          photoKeys: photos.map((photo) => photo.key),
+        },
       });
+      photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+      setPhotos([]);
       setDescription('');
       setSpotId('');
       setOpen(false);
@@ -110,8 +163,37 @@ export function TicketsPage() {
               minLength={5}
             />
           </div>
+          <div>
+            <label className="label" htmlFor="ticket-photos">Фото (до 3)</label>
+            <input
+              id="ticket-photos"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic"
+              multiple
+              onChange={(event) => void onFiles(event)}
+              className="input"
+            />
+            {uploading && <p className="mt-1 text-xs text-slate-500">Загружаем фото…</p>}
+            {photos.length > 0 && (
+              <div className="mt-2 flex gap-2">
+                {photos.map((photo) => (
+                  <div key={photo.key} className="relative">
+                    <img src={photo.url} alt="Фото заявки" className="h-16 w-16 rounded-lg object-cover" />
+                    <button
+                      type="button"
+                      aria-label="Убрать фото"
+                      onClick={() => removePhoto(photo.key)}
+                      className="absolute -right-1 -top-1 rounded-full bg-slate-900 px-1.5 text-xs text-white"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           {error && <p className="text-sm text-rose-600">{error}</p>}
-          <button type="submit" className="btn w-full" disabled={busy}>
+          <button type="submit" className="btn w-full" disabled={busy || uploading}>
             {busy ? 'Отправляем…' : 'Отправить заявку'}
           </button>
         </form>
@@ -128,13 +210,28 @@ export function TicketsPage() {
               <div>
                 <p className="font-bold text-slate-900">{labels[ticket.category] ?? ticket.category}</p>
                 <p className="text-xs text-slate-500">
-                  {ticket.user.fullName} · {formatDate(ticket.createdAt)}
+                  {formatDate(ticket.createdAt)}
                   {ticket.spot ? ` · место № ${ticket.spot.number}` : ''}
                 </p>
               </div>
               <StatusBadge status={ticket.status} />
             </div>
             <p className="mt-2 text-sm text-slate-700">{ticket.description}</p>
+            {ticket.photoUrls.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {ticket.photoUrls.map((url, index) => (
+                  <button
+                    key={`${ticket.id}-${index}`}
+                    type="button"
+                    onClick={() =>
+                      setPreview({ url, caption: `${labels[ticket.category]} — фото ${index + 1}` })
+                    }
+                  >
+                    <img src={url} alt={`Фото заявки ${index + 1}`} className="h-20 w-20 rounded-lg object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
             {ticket.adminComment && (
               <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
                 <span className="font-semibold">Ответ правления: </span>
@@ -144,6 +241,8 @@ export function TicketsPage() {
           </div>
         ))}
       </div>
+
+      <PhotoModal preview={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }

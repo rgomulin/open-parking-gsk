@@ -1,14 +1,43 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
-import { buildPaymentQR, isGskMember, isOwner } from '@gsk/shared';
-import type { CreateAdDto, CreateTicketDto, PersonFlags, PortalSummary } from '@gsk/shared';
+import {
+  buildPaymentQR,
+  isGskMember,
+  isOwner,
+  normalizePlateNumber,
+  VEHICLE_BLOCK_REASONS,
+} from '@gsk/shared';
+import type {
+  AdQueryDto,
+  AdView,
+  CreateAdDto,
+  CreateTicketDto,
+  CreateVehicleDto,
+  NotifyBlockDto,
+  NotifyBlockResult,
+  PersonFlags,
+  PortalSummary,
+  TicketView,
+  VehicleView,
+} from '@gsk/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { GovernanceStorageService } from '../storage/storage.service';
 
 const TICKET_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.BOARD_MEMBER, UserRole.SECURITY];
+const RATE_LIMIT_MS = 10 * 60 * 1000;
+
+const blockReasonLabels: Record<string, string> = {
+  BLOCK_EXIT: 'Перекрыл выезд',
+  ALARM: 'Сработала сигнализация',
+  WINDOW_LIGHTS: 'Открыто окно / горят фары',
+};
 
 @Injectable()
 export class PortalService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: GovernanceStorageService,
+  ) {}
 
   private spotScope(userId: string, role: UserRole): Prisma.ParkingSpotWhereInput {
     return role === UserRole.ADMIN ? {} : { ownerId: userId };
@@ -136,9 +165,39 @@ export class PortalService {
     }));
   }
 
-  tickets(userId: string, role: UserRole) {
-    return this.prisma.ticket.findMany({
-      where: TICKET_ROLES.includes(role) ? {} : { userId },
+  // ----------------------------- ЗАЯВКИ -----------------------------------
+
+  private async ticketView(ticket: {
+    id: string;
+    userId: string;
+    category: string;
+    description: string;
+    status: TicketView['status'];
+    adminComment: string | null;
+    photoUrls: string[];
+    spotId: string | null;
+    spot: { number: string } | null;
+    user: { fullName: string };
+    createdAt: Date;
+    updatedAt: Date;
+  }): Promise<TicketView> {
+    const photoUrls = await Promise.all(
+      ticket.photoUrls.map((key) => this.storage.signedUrl(key)),
+    );
+    return {
+      ...ticket,
+      category: ticket.category as TicketView['category'],
+      photoKeys: ticket.photoUrls,
+      photoUrls: photoUrls.filter((url): url is string => url !== null),
+      createdAt: ticket.createdAt.toISOString(),
+      updatedAt: ticket.updatedAt.toISOString(),
+    };
+  }
+
+  /** В личном кабинете пользователь видит только свои заявки. */
+  async tickets(userId: string): Promise<TicketView[]> {
+    const tickets = await this.prisma.ticket.findMany({
+      where: { userId },
       include: {
         user: { select: { fullName: true } },
         spot: { select: { number: true } },
@@ -146,27 +205,77 @@ export class PortalService {
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
+    return Promise.all(tickets.map((ticket) => this.ticketView(ticket)));
   }
 
-  async createTicket(userId: string, dto: CreateTicketDto, role: UserRole) {
+  /** Multipart: до 3 фото в локальный MinIO; ключи затем передаются в createTicket. */
+  async uploadTicketPhotos(userId: string, files: Express.Multer.File[]): Promise<string[]> {
+    if (files.length === 0) throw new ForbiddenException('Выберите фото');
+    if (files.length > 3) throw new ForbiddenException('Можно приложить не более 3 фотографий');
+    const keys: string[] = [];
+    for (const file of files) {
+      const uploaded = await this.storage.put('tickets', userId, file);
+      keys.push(uploaded.key);
+    }
+    return keys;
+  }
+
+  async createTicket(userId: string, dto: CreateTicketDto, role: UserRole): Promise<TicketView> {
     if (dto.spotId && role !== UserRole.ADMIN) {
       const spot = await this.prisma.parkingSpot.findUnique({ where: { id: dto.spotId } });
       if (!spot || spot.ownerId !== userId) {
         throw new ForbiddenException('Можно указать только своё машино-место');
       }
     }
-    return this.prisma.ticket.create({
+    // Ключ формируется бэкендом как tickets/<userId>/… — не даём привязать чужое фото.
+    const photoKeys = dto.photoKeys ?? [];
+    if (photoKeys.some((key) => !key.startsWith(`tickets/${userId}/`))) {
+      throw new ForbiddenException('Нельзя прикрепить фото другого пользователя');
+    }
+    const ticket = await this.prisma.ticket.create({
       data: {
         userId,
         spotId: dto.spotId ?? null,
         category: dto.category,
         description: dto.description,
+        photoUrls: photoKeys,
+      },
+      include: {
+        user: { select: { fullName: true } },
+        spot: { select: { number: true } },
       },
     });
+    return this.ticketView(ticket);
   }
 
-  createAd(userId: string, dto: CreateAdDto) {
-    return this.prisma.classifiedAd.create({
+  // --------------------------- ОБЪЯВЛЕНИЯ ---------------------------------
+
+  private async assertOwner(userId: string, flags: PersonFlags): Promise<void> {
+    if (isOwner(flags)) return;
+    // Бухгалтер-собственник участвует в кабинете пайщика; сотрудник без мест — нет.
+    const spots = await this.prisma.parkingSpot.count({ where: { ownerId: userId } });
+    if (spots === 0) {
+      throw new ForbiddenException('Доступно пайщикам и собственникам машино-мест');
+    }
+  }
+
+  async ads(userId: string, flags: PersonFlags, query: AdQueryDto): Promise<AdView[]> {
+    // Активные объявления соседей + свои снятые с публикации — для управления.
+    const ads = await this.prisma.classifiedAd.findMany({
+      where: {
+        ...(query.category ? { category: query.category } : {}),
+        OR: [{ isActive: true }, { userId }],
+      },
+      include: { user: { select: { fullName: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return ads.map((ad) => ({ ...ad, createdAt: ad.createdAt.toISOString() })) as AdView[];
+  }
+
+  async createAd(userId: string, dto: CreateAdDto, flags: PersonFlags): Promise<AdView> {
+    await this.assertOwner(userId, flags);
+    const ad = await this.prisma.classifiedAd.create({
       data: {
         userId,
         category: dto.category,
@@ -175,17 +284,124 @@ export class PortalService {
         priceText: dto.priceText ?? null,
         contactInfo: dto.contactInfo,
       },
+      include: { user: { select: { fullName: true } } },
     });
+    return { ...ad, createdAt: ad.createdAt.toISOString() } as AdView;
   }
 
-  ads() {
-    return this.prisma.classifiedAd.findMany({
-      where: { isActive: true },
+  async setAdActive(userId: string, id: string, isActive: boolean): Promise<AdView> {
+    const existing = await this.prisma.classifiedAd.findUnique({ where: { id } });
+    if (!existing || existing.userId !== userId) {
+      throw new NotFoundException('Объявление не найдено');
+    }
+    const ad = await this.prisma.classifiedAd.update({
+      where: { id },
+      data: { isActive },
       include: { user: { select: { fullName: true } } },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
     });
+    return { ...ad, createdAt: ad.createdAt.toISOString() } as AdView;
   }
+
+  async deleteAd(userId: string, id: string): Promise<{ deleted: boolean }> {
+    const result = await this.prisma.classifiedAd.deleteMany({ where: { id, userId } });
+    if (result.count === 0) throw new NotFoundException('Объявление не найдено');
+    return { deleted: true };
+  }
+
+  // ---------------------------- АВТОМОБИЛИ --------------------------------
+
+  async vehicles(userId: string): Promise<VehicleView[]> {
+    const vehicles = await this.prisma.vehicle.findMany({
+      where: { userId },
+      orderBy: { plateNumber: 'asc' },
+    });
+    return vehicles.map((vehicle) => ({
+      ...vehicle,
+      createdAt: vehicle.createdAt.toISOString(),
+    }));
+  }
+
+  async addVehicle(userId: string, dto: CreateVehicleDto): Promise<VehicleView> {
+    const plateNumber = normalizePlateNumber(dto.plateNumber);
+    if (plateNumber.length < 4) throw new ForbiddenException('Некорректный госномер');
+    const vehicle = await this.prisma.vehicle.create({
+      data: { userId, plateNumber, model: dto.model ?? null },
+    });
+    return { ...vehicle, createdAt: vehicle.createdAt.toISOString() };
+  }
+
+  async deleteVehicle(userId: string, id: string): Promise<{ deleted: boolean }> {
+    const result = await this.prisma.vehicle.deleteMany({ where: { id, userId } });
+    if (result.count === 0) throw new NotFoundException('Автомобиль не найден');
+    return { deleted: true };
+  }
+
+  /**
+   * «Мешает выехать»: поиск только по нормализованному номеру. На frontend уходит
+   * нейтральный DTO — ФИО, телефон, email и номер места владельца не передаются.
+   */
+  async notifyBlock(userId: string, dto: NotifyBlockDto): Promise<NotifyBlockResult> {
+    const plateNumber = normalizePlateNumber(dto.plateNumber);
+    const vehicles = await this.prisma.vehicle.findMany({
+      where: { plateNumber },
+      select: { userId: true },
+    });
+    if (vehicles.length === 0) {
+      return {
+        found: false,
+        notified: false,
+        message: 'Автомобиль не найден в реестре. Обратитесь на пост охраны.',
+      };
+    }
+
+    // Не более одного уведомления по одному номеру от одного пользователя за 10 минут.
+    const recent = await this.prisma.vehicleBlockAlert.findFirst({
+      where: {
+        plateNumber,
+        fromUserId: userId,
+        createdAt: { gte: new Date(Date.now() - RATE_LIMIT_MS) },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (recent) {
+      return {
+        found: true,
+        notified: false,
+        message: 'Уведомление по этому номеру уже отправлено недавно.',
+      };
+    }
+
+    const ownerIds = [...new Set(vehicles.map((vehicle) => vehicle.userId))];
+    const reason = VEHICLE_BLOCK_REASONS.includes(dto.reason) ? dto.reason : 'BLOCK_EXIT';
+    const reasonText = blockReasonLabels[reason] ?? 'Мешает выезду';
+    let notified = 0;
+
+    for (const ownerId of ownerIds) {
+      const pref = await this.prisma.notificationPreference.findUnique({ where: { userId: ownerId } });
+      await this.prisma.vehicleBlockAlert.create({
+        data: { plateNumber, fromUserId: userId, toUserId: ownerId, reason },
+      });
+      if (!pref?.notifyVehicleBlock || !pref.channelInApp) continue;
+      await this.prisma.notification.create({
+        data: {
+          userId: ownerId,
+          type: 'VEHICLE_BLOCK',
+          title: 'Срочно: проблема с вашим автомобилем',
+          body: `${reasonText}. Пройдите на пост охраны или свяжитесь с правлением.`,
+          link: '/vehicles',
+        },
+      });
+      notified += 1;
+    }
+
+    return {
+      found: true,
+      notified: notified > 0,
+      message: notified > 0 ? 'Владелец уведомлён.' : 'Запрос принят, уведомления отключены.',
+    };
+  }
+
+  // --------------------------- УВЕДОМЛЕНИЯ --------------------------------
 
   notifications(userId: string) {
     return this.prisma.notification.findMany({

@@ -1,10 +1,66 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
-import { OWNER_PORTAL_ROLES, createAdSchema, createTicketSchema } from '@gsk/shared';
-import type { CreateAdDto, CreateTicketDto } from '@gsk/shared';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import {
+  adQuerySchema,
+  createAdSchema,
+  createTicketSchema,
+  createVehicleSchema,
+  notifyBlockSchema,
+  OWNER_PORTAL_ROLES,
+  setAdActiveSchema,
+} from '@gsk/shared';
+import type {
+  AdQueryDto,
+  CreateAdDto,
+  CreateTicketDto,
+  CreateVehicleDto,
+  NotifyBlockDto,
+  PersonFlags,
+  SetAdActiveDto,
+} from '@gsk/shared';
 import { CurrentUser, RequestUser } from '../common/current-user.decorator';
 import { Roles } from '../common/roles.decorator';
 import { ZodPipe } from '../common/zod.pipe';
+import {
+  TICKET_PHOTO_MAX_BYTES,
+  TICKET_PHOTO_MAX_COUNT,
+  TICKET_PHOTO_MIME_TYPES,
+} from '../storage/storage.service';
 import { PortalService } from './portal.service';
+
+const ticketPhotos = FilesInterceptor('photos', TICKET_PHOTO_MAX_COUNT, {
+  storage: memoryStorage(),
+  limits: { fileSize: TICKET_PHOTO_MAX_BYTES, files: TICKET_PHOTO_MAX_COUNT },
+  fileFilter: (_request, file, callback) => {
+    if (!(TICKET_PHOTO_MIME_TYPES as readonly string[]).includes(file.mimetype)) {
+      callback(
+        new BadRequestException('Можно загрузить только JPG, PNG, WebP или HEIC'),
+        false,
+      );
+      return;
+    }
+    callback(null, true);
+  },
+});
+
+const flagsOf = (user: RequestUser): PersonFlags => ({
+  isMember: user.isMember,
+  isOwnerNonMember: user.isOwnerNonMember,
+  isStaff: user.isStaff,
+});
 
 @Controller('portal')
 export class PortalController {
@@ -12,11 +68,7 @@ export class PortalController {
 
   @Get('summary')
   summary(@CurrentUser() user: RequestUser) {
-    return this.portal.summary(user.sub, user.role, {
-      isMember: user.isMember,
-      isOwnerNonMember: user.isOwnerNonMember,
-      isStaff: user.isStaff,
-    });
+    return this.portal.summary(user.sub, user.role, flagsOf(user));
   }
 
   @Get('spots')
@@ -32,19 +84,12 @@ export class PortalController {
   @Get('polls')
   @Roles(...OWNER_PORTAL_ROLES)
   polls(@CurrentUser() user: RequestUser) {
-    return this.portal.polls(
-      {
-        isMember: user.isMember,
-        isOwnerNonMember: user.isOwnerNonMember,
-        isStaff: user.isStaff,
-      },
-      user.sub,
-    );
+    return this.portal.polls(flagsOf(user), user.sub);
   }
 
   @Get('tickets')
   tickets(@CurrentUser() user: RequestUser) {
-    return this.portal.tickets(user.sub, user.role);
+    return this.portal.tickets(user.sub);
   }
 
   @Post('tickets')
@@ -55,9 +100,20 @@ export class PortalController {
     return this.portal.createTicket(user.sub, dto, user.role);
   }
 
+  /** Сначала загружаем фото, затем передаём полученные ключи в POST /portal/tickets. */
+  @Post('tickets/photos')
+  @UseInterceptors(ticketPhotos)
+  async uploadTicketPhotos(
+    @CurrentUser() user: RequestUser,
+    @UploadedFiles() files: Express.Multer.File[],
+  ) {
+    if (!files?.length) throw new BadRequestException('Выберите фото');
+    return { keys: await this.portal.uploadTicketPhotos(user.sub, files) };
+  }
+
   @Get('ads')
-  ads() {
-    return this.portal.ads();
+  ads(@CurrentUser() user: RequestUser, @Query(new ZodPipe(adQuerySchema)) query: AdQueryDto) {
+    return this.portal.ads(user.sub, flagsOf(user), query);
   }
 
   @Post('ads')
@@ -65,7 +121,48 @@ export class PortalController {
     @CurrentUser() user: RequestUser,
     @Body(new ZodPipe(createAdSchema)) dto: CreateAdDto,
   ) {
-    return this.portal.createAd(user.sub, dto);
+    return this.portal.createAd(user.sub, dto, flagsOf(user));
+  }
+
+  @Patch('ads/:id')
+  setAdActive(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body(new ZodPipe(setAdActiveSchema)) dto: SetAdActiveDto,
+  ) {
+    return this.portal.setAdActive(user.sub, id, dto.isActive);
+  }
+
+  @Delete('ads/:id')
+  deleteAd(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.portal.deleteAd(user.sub, id);
+  }
+
+  @Get('vehicles')
+  vehicles(@CurrentUser() user: RequestUser) {
+    return this.portal.vehicles(user.sub);
+  }
+
+  @Post('vehicles')
+  addVehicle(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(createVehicleSchema)) dto: CreateVehicleDto,
+  ) {
+    return this.portal.addVehicle(user.sub, dto);
+  }
+
+  @Delete('vehicles/:id')
+  deleteVehicle(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.portal.deleteVehicle(user.sub, id);
+  }
+
+  /** Доступно всем авторизованным, включая SECURITY; ответ обезличен (152-ФЗ). */
+  @Post('vehicles/notify-block')
+  notifyBlock(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodPipe(notifyBlockSchema)) dto: NotifyBlockDto,
+  ) {
+    return this.portal.notifyBlock(user.sub, dto);
   }
 
   @Get('notifications')

@@ -12,4 +12,5 @@ export * from './calculations';
 export * from './quorum';
 export * from './bankStatement';
 export * from './displayName';
+export * from './plate';
 export * from './types';

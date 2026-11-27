@@ -26,6 +26,10 @@ const ACCOUNTANT_ALLOWED = [
   /^\/api\/portal\/polls(?:\/.*)?$/,
   /^\/api\/portal\/proxies(?:\/.*)?$/,
   /^\/api\/portal\/documents(?:\/.*)?$/,
+  // Спринт 5: бухгалтер-собственник пользуется кабинетом пайщика (заявки, объявления,
+  // свои авто и «Мешает выехать»). Админская модерация (/api/admin/tickets, /api/admin/ads)
+  // намеренно не разрешена.
+  /^\/api\/portal\/(?:tickets|ads|vehicles)(?:\/.*)?$/,
   /^\/api\/admin\/meters(?:\/.*)?$/,
   /^\/api\/admin\/invoices(?:\/.*)?$/,
   /^\/api\/admin\/billing(?:\/.*)?$/,

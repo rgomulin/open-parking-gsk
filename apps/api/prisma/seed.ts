@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient, FeeCalcMode, VoteWeightMode, VoterScope } from '@prisma/client';
 import { hashSync } from 'bcryptjs';
-import { buildInvoicePurpose, calcElectricityKopecks, calcFeeKopecks } from '@gsk/shared';
+import { buildInvoicePurpose, calcElectricityKopecks, calcFeeKopecks, normalizePlateNumber } from '@gsk/shared';
 import * as Minio from 'minio';
 import { randomBytes } from 'node:crypto';
 import { buildProtocolPdf } from '../src/voting/protocol-pdf';
@@ -264,6 +264,11 @@ async function main(): Promise<void> {
   await initDemoStorage();
   // Импорт выписки — демо-операция: сбрасываем её, чтобы seed оставался воспроизводимым.
   await prisma.bankPayment.deleteMany({});
+  // Спринт 5: убираем следы сценарных проверок и счётчик антиспама «Мешает выехать».
+  await prisma.vehicleBlockAlert.deleteMany({});
+  await prisma.ticket.deleteMany({ where: { description: { startsWith: 'Тест спринта 5' } } });
+  await prisma.classifiedAd.deleteMany({ where: { title: { startsWith: 'Тест спринта 5' } } });
+  await prisma.notification.deleteMany({ where: { type: { in: ['TICKET', 'VEHICLE_BLOCK'] } } });
 
   const settings = await prisma.systemSettings.upsert({
     where: { id: 1 },
@@ -454,20 +459,26 @@ async function main(): Promise<void> {
     });
   }
 
-  for (const [index, phone] of [
-    '+79160000004',
-    '+79160000005',
-    '+79160000006',
-    '+79160000001',
-  ].entries()) {
-    const plate = `А${100 + index}ВС777`;
-    const existing = await prisma.vehicle.findFirst({ where: { plateNumber: plate } });
+  // Спринт 5: 4 автомобиля с номерами в канонической кириллической записи.
+  for (const vehicle of [
+    { ownerPhone: '+79160000004', plate: 'а123вс 777', model: 'Lada Granta' },
+    { ownerPhone: '+79160000005', plate: 'B234UK199', model: 'Kia Rio' },
+    { ownerPhone: '+79160000006', plate: 'С345ОР777', model: 'Renault Logan' },
+    { ownerPhone: '+79160000001', plate: 'е456mx 777', model: 'Hyundai Solaris' },
+  ]) {
+    const plateNumber = normalizePlateNumber(vehicle.plate);
+    const userId = users.get(vehicle.ownerPhone)!;
+    const existing = await prisma.vehicle.findFirst({ where: { plateNumber } });
     if (!existing) {
-      await prisma.vehicle.create({
-        data: { plateNumber: plate, model: 'Lada Granta', userId: users.get(phone)! },
+      await prisma.vehicle.create({ data: { plateNumber, model: vehicle.model, userId } });
+    } else if (existing.userId !== userId || existing.model !== vehicle.model) {
+      await prisma.vehicle.update({
+        where: { id: existing.id },
+        data: { userId, model: vehicle.model },
       });
     }
   }
+  console.log('   🚗 автомобилей: 4');
 
   const poll = await prisma.poll.findFirst({ where: { title: 'Утверждение сметы на текущий год' } });
   if (!poll) {
@@ -596,19 +607,66 @@ async function main(): Promise<void> {
     }
   }
 
-  const ticketDescription = 'Не работает шлагбаум на въезде с улицы.';
-  const ticket = await prisma.ticket.findFirst({ where: { description: ticketDescription } });
-  if (!ticket) {
-    const spot = await prisma.parkingSpot.findUniqueOrThrow({ where: { number: 'A-101' } });
-    await prisma.ticket.create({
-      data: {
-        userId: spot.ownerId,
-        spotId: spot.id,
-        category: 'GATES',
-        description: ticketDescription,
-      },
-    });
+  // Спринт 5: заявки в разных статусах, чтобы видно было и обработку, и ответ правления.
+  for (const item of [
+    {
+      description: 'Не работает шлагбаум на въезде с улицы.',
+      category: 'GATES',
+      status: 'NEW' as const,
+      spot: 'A-101',
+      ownerPhone: '+79160000004',
+      adminComment: null,
+      daysAgo: 1,
+    },
+    {
+      description: 'Протечка с потолка над машино-местом после дождя.',
+      category: 'LEAK',
+      status: 'IN_PROGRESS' as const,
+      spot: 'A-102',
+      ownerPhone: '+79160000005',
+      adminComment: 'Заявка принята, вызван подрядчик.',
+      daysAgo: 3,
+    },
+    {
+      description: 'Не горит освещение на -2 уровне у въезда.',
+      category: 'ELECTRICITY',
+      status: 'RESOLVED' as const,
+      spot: 'B-205',
+      ownerPhone: '+79160000006',
+      adminComment: 'Заменена лампа.',
+      daysAgo: 7,
+    },
+    {
+      description: 'Нужен пропуск для посетителя на въезд.',
+      category: 'PASS',
+      status: 'NEW' as const,
+      spot: '',
+      ownerPhone: '+79160000004',
+      adminComment: null,
+      daysAgo: 0,
+    },
+  ].entries()) {
+    const spot = item.spot ? await prisma.parkingSpot.findUnique({ where: { number: item.spot } }) : null;
+    const createdAt = new Date(Date.now() - item.daysAgo * 864e5);
+    const data = {
+      userId: users.get(item.ownerPhone)!,
+      spotId: spot?.id ?? null,
+      category: item.category,
+      description: item.description,
+      status: item.status,
+      adminComment: item.adminComment,
+    };
+    const existing = await prisma.ticket.findFirst({ where: { description: item.description } });
+    if (!existing) {
+      await prisma.ticket.create({
+        data: { ...data, createdAt, updatedAt: createdAt },
+      });
+    } else {
+      // Повторный seed возвращает демо-статусы и комментарии к исходному состоянию.
+      await prisma.ticket.update({ where: { id: existing.id }, data });
+    }
   }
+  console.log('   📝 заявок: 4');
 
   for (const ad of [
     {
@@ -626,6 +684,14 @@ async function main(): Promise<void> {
       priceText: null,
       contactInfo: 'через личный кабинет',
       ownerPhone: '+79160000006',
+    },
+    {
+      title: 'Нашли связку ключей у въезда',
+      category: 'LOST_FOUND',
+      description: 'Связка ключей с брелоком на парковке у ворот. Забрать у охраны.',
+      priceText: null,
+      contactInfo: 'пост охраны',
+      ownerPhone: '+79160000005',
     },
   ]) {
     const exists = await prisma.classifiedAd.findFirst({ where: { title: ad.title } });

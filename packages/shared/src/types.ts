@@ -1,6 +1,7 @@
 import type { PersonFlags, UserRole } from './roles';
 import type { BankPayment, StatementCandidate } from './bankStatement';
 import type { GskDocumentCategory } from './schemas/governance';
+import type { AdCategory, TicketCategory, TicketStatus } from './schemas/portal';
 import type { QuorumResult } from './quorum';
 
 export interface AuthUser {
@@ -546,5 +547,61 @@ export interface PollRegistry {
   gskName: string;
   rows: PollRegistryRow[];
   generatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Спринт 5: заявки, доска объявлений и экстренная связь по госномеру
+// ---------------------------------------------------------------------------
+
+/** Заявка пайщика: photoKeys — ключи MinIO, photoUrls — подписанные ссылки. */
+export interface TicketView {
+  id: string;
+  userId: string;
+  category: TicketCategory;
+  description: string;
+  status: TicketStatus;
+  adminComment: string | null;
+  photoKeys: string[];
+  photoUrls: string[];
+  spotId: string | null;
+  spot: { number: string } | null;
+  user: { fullName: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdView {
+  id: string;
+  userId: string;
+  category: AdCategory;
+  title: string;
+  description: string;
+  priceText: string | null;
+  contactInfo: string;
+  isActive: boolean;
+  createdAt: string;
+  user: { fullName: string };
+}
+
+export interface VehicleView {
+  id: string;
+  /** Канонический формат: заглавная кириллица без пробелов. */
+  plateNumber: string;
+  model: string | null;
+  createdAt: string;
+}
+
+export interface TicketPhotoUploadResult {
+  keys: string[];
+}
+
+/**
+ * Ответ «Мешает выехать» намеренно обезличен: никаких ФИО, телефонов, email
+ * и номеров мест владельца (152-ФЗ). Уведомление отправляется только на бэкенде.
+ */
+export interface NotifyBlockResult {
+  found: boolean;
+  notified: boolean;
+  message: string;
 }
 

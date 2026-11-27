@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import {
+  AD_MODERATOR_ROLES,
   ADMIN_PANEL_ROLES,
   BILLING_EDITOR_ROLES,
   BOARD_MEETING_ROLES,
   FINANCE_ROLES,
   GOVERNANCE_MANAGER_ROLES,
   OWNER_PORTAL_ROLES,
+  TICKET_MODERATOR_ROLES,
   type UserRole as Role,
 } from '@gsk/shared';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -19,6 +21,8 @@ import { AdminPollsPage } from './pages/AdminPollsPage';
 import { AdminProxiesPage } from './pages/AdminProxiesPage';
 import { BillingAdminPage } from './pages/BillingAdminPage';
 import { ConsentPage } from './pages/ConsentPage';
+import { AdminAdsPage } from './pages/AdminAdsPage';
+import { AdminTicketsPage } from './pages/AdminTicketsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
 import { GskDocumentsPage } from './pages/GskDocumentsPage';
@@ -34,6 +38,7 @@ import { ProxiesPage } from './pages/ProxiesPage';
 import { ProxyVotePage } from './pages/ProxyVotePage';
 import { TicketsPage } from './pages/TicketsPage';
 import { TargetFundsPage } from './pages/TargetFundsPage';
+import { VehiclesPage } from './pages/VehiclesPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
@@ -55,9 +60,6 @@ function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }
   if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
   return children;
 }
-
-/** Заявки и объявления: бухгалтер и охрана не участвуют. */
-const NON_ACCOUNTANT_ROLES = OWNER_PORTAL_ROLES.filter((role) => role !== 'ACCOUNTANT');
 
 export function App() {
   return (
@@ -102,7 +104,7 @@ export function App() {
             <Route
               path="tickets"
               element={
-                <RequireRole roles={NON_ACCOUNTANT_ROLES}>
+                <RequireRole roles={OWNER_PORTAL_ROLES}>
                   <TicketsPage />
                 </RequireRole>
               }
@@ -110,11 +112,12 @@ export function App() {
             <Route
               path="ads"
               element={
-                <RequireRole roles={NON_ACCOUNTANT_ROLES}>
+                <RequireRole roles={OWNER_PORTAL_ROLES}>
                   <AdsPage />
                 </RequireRole>
               }
             />
+            <Route path="vehicles" element={<VehiclesPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route
               path="meetings"
@@ -169,6 +172,22 @@ export function App() {
               element={
                 <RequireRole roles={ADMIN_PANEL_ROLES}>
                   <MeterReportsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/tickets"
+              element={
+                <RequireRole roles={TICKET_MODERATOR_ROLES}>
+                  <AdminTicketsPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="admin/ads"
+              element={
+                <RequireRole roles={AD_MODERATOR_ROLES}>
+                  <AdminAdsPage />
                 </RequireRole>
               }
             />

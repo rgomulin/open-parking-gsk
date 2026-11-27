@@ -23,6 +23,16 @@ export const PROXY_SCAN_MIME_TYPES = [
   'image/heic',
   'image/heif',
 ] as const;
+/** Фото к заявкам: до 5 МБ, только изображения, до 3 файлов на заявку. */
+export const TICKET_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const TICKET_PHOTO_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+] as const;
+export const TICKET_PHOTO_MAX_COUNT = 3;
 
 const MIME_EXTENSIONS: Record<string, string> = {
   'application/pdf': 'pdf',
@@ -86,7 +96,7 @@ export class GovernanceStorageService implements OnModuleInit {
   }
 
   async put(
-    prefix: 'documents' | 'proxies',
+    prefix: 'documents' | 'proxies' | 'tickets',
     ownerId: string,
     file: Express.Multer.File,
   ): Promise<{ key: string; fileName: string; mimeType: string; sizeBytes: number }> {

@@ -125,6 +125,13 @@ export const DEADLINE_EDITOR_ROLES: UserRole[] = [
   UserRole.ACCOUNTANT,
 ];
 
+/** Модерация доски объявлений: правление, председатель и администратор. */
+export const AD_MODERATOR_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
+
 /** Роли, которые могут готовить пакеты документов для выбранного пайщика. */
 export const EVIDENCE_ISSUER_ROLES: UserRole[] = [
   UserRole.ADMIN,

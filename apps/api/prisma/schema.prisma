@@ -467,13 +467,17 @@ model Ticket {
   user         User         @relation(fields: [userId], references: [id])
   spotId       String?
   spot         ParkingSpot? @relation(fields: [spotId], references: [id])
-  category     String       // GATES, ELECTRICITY, LEAK, CLEANING, OTHER
+  category     String       // GATES, ELECTRICITY, LEAK, CLEANING, PASS, OTHER
   description  String
+  /** Ключи объектов в локальном MinIO; наружу отдаются подписанные ссылки. */
   photoUrls    String[]
   status       TicketStatus @default(NEW)
   adminComment String?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, category])
 }
 
 model ClassifiedAd {
@@ -487,6 +491,8 @@ model ClassifiedAd {
   contactInfo String
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
+
+  @@index([category, isActive])
 }
 
 model Notification {
@@ -499,6 +505,21 @@ model Notification {
   link      String?
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+
+/**
+ * Защита от спама в «Мешает выехать»: не более одного уведомления
+ * по одному госномеру от одного пользователя раз в 10 минут.
+ */
+model VehicleBlockAlert {
+  id          String   @id @default(uuid())
+  plateNumber String   // Канонический формат: заглавная кириллица без пробелов
+  fromUserId  String
+  toUserId    String
+  reason      String
+  createdAt   DateTime @default(now())
+
+  @@index([plateNumber, fromUserId, createdAt])
 }
 
 // ==================== ЗАДЕЛ НА 2-Й ЭТАП: ОБХОДЫ И ППР ====================
