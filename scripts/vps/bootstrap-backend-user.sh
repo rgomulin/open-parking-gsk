@@ -146,6 +146,12 @@ fi
 if [[ "$MODE" == "apply" ]]; then
   [[ "$PUB_KEY" == ssh-* ]] || die "Не удалось прочитать публичный ключ из $BACKEND_PUB"
 fi
+# ssh склеивает аргументы удалённой команды пробелами, поэтому публичный ключ
+# (с пробелами) передаём одним токеном в base64.
+PUB_KEY_B64=""
+if [[ -n "$PUB_KEY" ]]; then
+  PUB_KEY_B64="$(printf '%s' "$PUB_KEY" | python3 -c 'import base64,sys; sys.stdout.write(base64.b64encode(sys.stdin.buffer.read()).decode())')"
+fi
 if [[ -f "$BACKEND_KEY" ]]; then
   check_key_perms "$BACKEND_KEY"
 fi
@@ -265,13 +271,17 @@ fi
 remote_report() {
   log "Собираю отчёт по VPS (под $REPORT_SSH_USER, без изменений)"
   if ssh "${SSH_OPTS[@]}" -i "$REPORT_SSH_KEY" "${REPORT_SSH_USER}@${VPS_HOST}" 'bash -s' \
-    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "${PUB_KEY:-__NO_PUB_KEY__}" "$MODE" "$API_PORT" "$MINIO_PORT" <<'REMOTE_REPORT'
+    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "${PUB_KEY_B64:-__NO_PUB_KEY__}" "$MODE" "$API_PORT" "$MINIO_PORT" <<'REMOTE_REPORT'
 set -uo pipefail
 USER_NAME="$1"
 BASE_DIR="$2"
 COMPOSE_REL="$3"
-PUB_KEY="$4"
-[[ "$PUB_KEY" == "__NO_PUB_KEY__" ]] && PUB_KEY=""
+PUB_KEY_ENC="$4"
+if [[ "$PUB_KEY_ENC" == "__NO_PUB_KEY__" ]]; then
+  PUB_KEY=""
+else
+  PUB_KEY="$(printf '%s' "$PUB_KEY_ENC" | base64 -d)"
+fi
 MODE="$5"
 API_PORT="$6"
 MINIO_PORT="$7"
@@ -710,13 +720,14 @@ remote_provision() {
   log "Подключаюсь под $VPS_ROOT_USER для однократной настройки сервера"
 
   ssh "${SSH_OPTS[@]}" -i "$ROOT_KEY" "${VPS_ROOT_USER}@${VPS_HOST}" 'bash -s' \
-    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "$PUB_KEY" "$API_PORT" <<'REMOTE_SCRIPT'
+    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "$PUB_KEY_B64" "$API_PORT" <<'REMOTE_SCRIPT'
 set -euo pipefail
 USER_NAME="$1"
 BASE_DIR="$2"
 COMPOSE_REL="$3"
-PUB_KEY="$4"
+PUB_KEY_ENC="$4"
 API_PORT="$5"
+PUB_KEY="$(printf '%s' "$PUB_KEY_ENC" | base64 -d)"
 
 rlog() { printf '[vps] %s\n' "$*"; }
 command -v useradd >/dev/null 2>&1 || { echo 'ERROR: useradd не найден' >&2; exit 1; }
@@ -755,6 +766,8 @@ AUTH_KEYS="$USER_HOME/.ssh/authorized_keys"
 touch "$AUTH_KEYS"
 chmod 0600 "$AUTH_KEYS"
 chown "$USER_NAME:$USER_NAME" "$AUTH_KEYS"
+# Удаляем битые строки, оставшиеся после старой передачи ключа с пробелами.
+sed -i -e '/^ssh-ed25519$/d' -e '/^ssh-rsa$/d' -e '/^ecdsa-sha2-nistp[0-9]*$/d' "$AUTH_KEYS"
 if grep -Fqx -- "$PUB_KEY" "$AUTH_KEYS"; then
   rlog 'Публичный ключ уже установлен — дублей не добавляем'
 else
@@ -820,10 +833,10 @@ REMOTE_SCRIPT
 verify_backend() {
   log "Проверяю доступ под $VPS_BACKEND_USER"
   ssh "${SSH_OPTS[@]}" -i "$BACKEND_KEY" "${VPS_BACKEND_USER}@${VPS_HOST}" 'bash -s' \
-    -- "$VPS_BASE_DIR" "$PUB_KEY" <<'REMOTE_VERIFY'
+    -- "$VPS_BASE_DIR" "$PUB_KEY_B64" <<'REMOTE_VERIFY'
 set -euo pipefail
 BASE_DIR="$1"
-PUB_KEY="$2"
+PUB_KEY="$(printf '%s' "$2" | base64 -d)"
 printf '[verify] user=%s home=%s\n' "$(id -un)" "$HOME"
 for d in app config backups logs data; do
   if [[ -d "$BASE_DIR/$d" ]]; then
