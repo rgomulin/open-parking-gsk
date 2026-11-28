@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NotificationChannel, canNotify } from '@gsk/shared';
 import type {
   NotificationPreferenceView,
@@ -51,7 +52,13 @@ export class NotificationService {
     private readonly prisma: PrismaService,
     private readonly max: MaxService,
     private readonly webPush: WebPushService,
+    private readonly config: ConfigService,
   ) {}
+
+  /** В демо внешние каналы подменяются моком на клиенте — SDK и push не вызываются. */
+  private get demoMode(): boolean {
+    return this.config.get<string>('DEMO_MODE')?.trim().toLowerCase() === 'true';
+  }
 
   /**
    * Резервирует ключ без отправки уведомления — используется тихими часами Cron:
@@ -105,7 +112,7 @@ export class NotificationService {
         await this.emitUnread(input.userId);
       }
 
-      if (canNotify(pref, input.type, NotificationChannel.MAX)) {
+      if (!this.demoMode && canNotify(pref, input.type, NotificationChannel.MAX)) {
         const user = await this.prisma.user.findUnique({
           where: { id: input.userId },
           select: { maxChatId: true },
@@ -119,7 +126,7 @@ export class NotificationService {
         }
       }
 
-      if (canNotify(pref, input.type, NotificationChannel.WEB_PUSH)) {
+      if (!this.demoMode && canNotify(pref, input.type, NotificationChannel.WEB_PUSH)) {
         await this.webPush.send(input.userId, {
           title: 'ГСК: новое уведомление',
           body: 'Подробности в личном кабинете.',

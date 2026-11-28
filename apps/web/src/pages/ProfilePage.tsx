@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
-import { DEMO_MODE } from '../api/demo/flag';
+import { DEMO_FULL_MODE, DEMO_MODE } from '../api/demo/flag';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBox, formatDate, Loading, PageHeader, RolePill, SuccessNote } from '../components/ui';
 import { useApi } from '../hooks/useApi';
@@ -40,6 +40,16 @@ const DEFAULT_PREFERENCES: PreferenceDraft = {
 
 // Username появится после регистрации ГСК в MAX; до тех пор — только пояснение.
 const MAX_BOT_USERNAME = '';
+const DEMO_CHANNELS = DEMO_MODE || DEMO_FULL_MODE;
+const DEMO_MAX_KEY = 'gsk_demo_max_bound';
+
+function readDemoMaxBound(): boolean {
+  try {
+    return localStorage.getItem(DEMO_MAX_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 function readChanged() {
   window.dispatchEvent(new Event(NOTIFICATIONS_READ_EVENT));
@@ -59,6 +69,8 @@ export function ProfilePage() {
   const [bindCode, setBindCode] = useState('');
   const [maxBusy, setMaxBusy] = useState(false);
   const [maxError, setMaxError] = useState<string | null>(null);
+  const [demoMaxBound, setDemoMaxBound] = useState(readDemoMaxBound);
+  const maxBound = DEMO_CHANNELS ? demoMaxBound : Boolean(maxStatus.data?.isBound);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
@@ -71,7 +83,7 @@ export function ProfilePage() {
   }, [preferences.data]);
 
   useEffect(() => {
-    if (DEMO_MODE || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (DEMO_CHANNELS || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
     navigator.serviceWorker.ready
       .then((registration) => registration.pushManager.getSubscription())
       .then((subscription) => setPushEnabled(Boolean(subscription)))
@@ -91,7 +103,14 @@ export function ProfilePage() {
   };
 
   const simulate = async () => {
-    await api('/portal/notifications/simulate', { method: 'POST' });
+    // Статическое демо создаёт уведомление локально, full-demo — через API в БД и SSE.
+    const path = DEMO_FULL_MODE
+      ? '/demo/notifications/emulate'
+      : '/portal/notifications/simulate';
+    await api(path, {
+      method: 'POST',
+      ...(DEMO_FULL_MODE ? { body: { type: 'METER_REMINDER' } } : {}),
+    });
     notifications.reload();
   };
 
@@ -117,6 +136,11 @@ export function ProfilePage() {
     setMaxBusy(true);
     setMaxError(null);
     try {
+      if (DEMO_CHANNELS) {
+        setDemoMaxBound(true);
+        localStorage.setItem(DEMO_MAX_KEY, 'true');
+        return;
+      }
       await api('/portal/notifications/max/bind', { method: 'POST', body: { code: bindCode.trim() } });
       maxStatus.reload();
       setBindCode('');
@@ -131,6 +155,11 @@ export function ProfilePage() {
     setMaxBusy(true);
     setMaxError(null);
     try {
+      if (DEMO_CHANNELS) {
+        setDemoMaxBound(false);
+        localStorage.removeItem(DEMO_MAX_KEY);
+        return;
+      }
       await api('/portal/notifications/max', { method: 'DELETE' });
       maxStatus.reload();
     } catch (error) {
@@ -144,8 +173,8 @@ export function ProfilePage() {
     setPushBusy(true);
     setPushError(null);
     try {
-      if (DEMO_MODE) {
-        // В демо браузерный push не нужен: мок-слой сохраняет подписку локально.
+      if (DEMO_CHANNELS) {
+        // В демо браузерный push не нужен: подписка сохраняется локально/в демо-БД.
         await api('/portal/notifications/push/subscribe', {
           method: 'POST',
           body: {
@@ -189,7 +218,7 @@ export function ProfilePage() {
     setPushBusy(true);
     setPushError(null);
     try {
-      if (DEMO_MODE) {
+      if (DEMO_CHANNELS) {
         await api('/portal/notifications/push/unsubscribe', {
           method: 'DELETE',
           body: { endpoint: 'demo://push' },
@@ -305,7 +334,7 @@ export function ProfilePage() {
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold">Уведомления</h2>
             <div className="flex gap-2">
-              {DEMO_MODE && (
+              {DEMO_CHANNELS && (
                 <button
                   type="button"
                   className="btn-secondary !px-3 !py-1.5 text-xs"
@@ -387,6 +416,7 @@ export function ProfilePage() {
             <h2 className="text-lg font-bold">Каналы доставки</h2>
             <p className="mt-1 text-xs text-slate-500">
               Каналы необязательны: приложение работает и без MAX, и без Web Push.
+              {DEMO_CHANNELS && ' В демо эти два канала эмулируются: настоящие сообщения и push не отправляются.'}
             </p>
             <div className="mt-3 grid gap-2">
               {PREFERENCE_FLAGS.filter((flag) => flag.group === 'channels').map(renderToggle)}
@@ -404,51 +434,79 @@ export function ProfilePage() {
           <div className="card">
             <h2 className="text-lg font-bold">Чат-бот MAX</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Статус: <strong>{maxStatus.data?.isBound ? 'привязан' : 'не привязан'}</strong>
+              Статус: <strong>{maxBound ? 'привязан' : 'не привязан'}</strong>
+              {DEMO_CHANNELS && ' (демо)'}
             </p>
-            {maxStatus.error && <ErrorBox message={maxStatus.error} onRetry={maxStatus.reload} />}
-            {MAX_BOT_USERNAME ? (
-              <a
-                href={`https://max.ru/${MAX_BOT_USERNAME}`}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 inline-block text-sm font-semibold text-brand-700 underline"
-              >
-                Открыть бота ГСК Паркинг
-              </a>
-            ) : (
-              <p className="mt-2 text-xs text-slate-500">
-                Ссылка на бота появится после регистрации ГСК в MAX. Отправьте боту команду{' '}
-                <code>/start &lt;код&gt;</code>, затем введите код ниже.
-              </p>
+            {maxStatus.error && !DEMO_CHANNELS && (
+              <ErrorBox message={maxStatus.error} onRetry={maxStatus.reload} />
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <input
-                value={bindCode}
-                onChange={(event) => setBindCode(event.target.value)}
-                placeholder="Код из чата с ботом"
-                aria-label="Код привязки MAX"
-                className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-              <button
-                type="button"
-                className="btn-secondary !py-2 text-xs"
-                disabled={maxBusy}
-                onClick={() => void bindMax()}
-              >
-                Привязать MAX
-              </button>
-              {maxStatus.data?.isBound && (
+            {DEMO_CHANNELS ? (
+              <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   className="btn-secondary !py-2 text-xs"
                   disabled={maxBusy}
-                  onClick={() => void unbindMax()}
+                  onClick={() => void bindMax()}
                 >
-                  Отвязать
+                  {maxBound ? 'Привязано (демо)' : 'Привязать (демо)'}
                 </button>
-              )}
-            </div>
+                {maxBound && (
+                  <button
+                    type="button"
+                    className="btn-secondary !py-2 text-xs"
+                    disabled={maxBusy}
+                    onClick={() => void unbindMax()}
+                  >
+                    Отвязать
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                {MAX_BOT_USERNAME ? (
+                  <a
+                    href={`https://max.ru/${MAX_BOT_USERNAME}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-block text-sm font-semibold text-brand-700 underline"
+                  >
+                    Открыть бота ГСК Паркинг
+                  </a>
+                ) : (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Ссылка на бота появится после регистрации ГСК в MAX. Отправьте боту команду{' '}
+                    <code>/start &lt;код&gt;</code>, затем введите код ниже.
+                  </p>
+                )}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <input
+                    value={bindCode}
+                    onChange={(event) => setBindCode(event.target.value)}
+                    placeholder="Код из чата с ботом"
+                    aria-label="Код привязки MAX"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    className="btn-secondary !py-2 text-xs"
+                    disabled={maxBusy}
+                    onClick={() => void bindMax()}
+                  >
+                    Привязать MAX
+                  </button>
+                  {maxStatus.data?.isBound && (
+                    <button
+                      type="button"
+                      className="btn-secondary !py-2 text-xs"
+                      disabled={maxBusy}
+                      onClick={() => void unbindMax()}
+                    >
+                      Отвязать
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
             {maxError && <ErrorBox message={maxError} />}
             <p className="mt-3 text-xs text-slate-500">
               В демо привязка имитируется локально: реальный бот, токен и webhook не используются,
@@ -461,7 +519,7 @@ export function ProfilePage() {
             <p className="mt-1 text-sm text-slate-600">
               Статус: <strong>{pushEnabled ? 'подписка активна' : 'подписки нет'}</strong>
             </p>
-            {vapid.error && !DEMO_MODE && (
+            {vapid.error && !DEMO_CHANNELS && (
               <ErrorBox message={vapid.error} onRetry={vapid.reload} />
             )}
             <div className="mt-3 flex flex-wrap gap-2">
@@ -469,7 +527,7 @@ export function ProfilePage() {
                 <button
                   type="button"
                   className="btn-secondary !py-2 text-xs"
-                  disabled={pushBusy || (!DEMO_MODE && vapid.loading)}
+                  disabled={pushBusy || (!DEMO_CHANNELS && vapid.loading)}
                   onClick={() => void enablePush()}
                 >
                   {pushBusy ? 'Подключаем…' : 'Разрешить уведомления'}

@@ -2,6 +2,28 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-28 18:59:42 +0300 — feat: emulate MAX and Web Push in full demo (sprint 8.2)
+
+Выполнен промпт `prompts/08.2-max-emulation-full-demo.md`: эмуляция MAX и Web Push перенесена
+в полноценное демо с бэкендом. Настоящий бот не регистрируется: токен, webhook, `chat_id` и VAPID
+в демо не используются, а `NotificationService` при `DEMO_MODE=true` полностью отключает вызовы
+MAX и Web Push (даже если env заполнен), помечая доставку как эмулированную.
+
+- **Бэкенд:** новый `POST /api/demo/notifications/emulate` (только при `DEMO_MODE=true`, под JWT)
+  создаёт настоящее уведомление в демо-БД через `NotificationService` и возвращает
+  `{ ok, type, delivery: 'EMULATED' }`; уведомление уходит через SSE и открывает мок чата.
+  `GET /api/demo/status` уже отдаёт `maxEmulation: true`.
+- **Фронтенд:** кнопка «Показать в чате MAX (демо)» работает в обеих сборках — в статической через
+  локальный мок-слой, в полной через новый API-эндпоинт; в настройках канал MAX помечен как демо,
+  привязка MAX — локальный флаг `localStorage` без запроса к API, Web Push не вызывает
+  `pushManager.subscribe`. Реальные коды привязки и VAPID-настройки в демо скрыты.
+- **Документация:** обновлены `README.md`, `README-dev.md`, `CLAUDE.md`, `.cursorrules` (спринты
+  8/8.1/8.2 завершены, следующий — 9), а также названия кнопки в промптах 08 и 8.2.
+- **Проверено:** `pnpm typecheck`, `pnpm test`, `pnpm build`, `build:demo`, `build:demo-full`;
+  `POST /api/demo/notifications/emulate` вернул 200 и создал уведомление в БД; в браузере полного
+  демо кнопка открыла `MaxChatMock`, счётчик вырос, ошибок консоли и запросов к
+  `platform-api2.max.ru`/push-сервисам нет. Пуш не делался.
+
 ## 2026-11-28 18:49:03 +0300 — fix(web): make desktop navigation scrollable with edge arrows
 
 Десктопное меню в шапке больше не выходит за правый край страницы. Контейнер вкладок в
