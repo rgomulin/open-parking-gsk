@@ -627,14 +627,20 @@ fi
 
 printf '=== VPS: Docker и порты ===\n'
 if command -v docker >/dev/null 2>&1; then
-  if docker info >/dev/null 2>&1; then
-    ok "docker daemon: active"
-    ok "containers: $(docker ps -a --format '{{.Names}}' 2>/dev/null | wc -l | tr -d ' ')"
-    ok "images: $(docker images --format '{{.Repository}}' 2>/dev/null | wc -l | tr -d ' ')"
-    VOLUMES="$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E 'gsk|postgres|minio' | tr '\n' ' ' || true)"
-    if [[ -n "$VOLUMES" ]]; then ok "gsk-volumes: $VOLUMES"; else warn "gsk-volumes не найдены (создадутся при первом up)"; fi
+  if [[ "$CAN_ROOT" == "true" ]]; then
+    if docker info >/dev/null 2>&1; then
+      ok "docker daemon: active"
+      ok "containers: $(docker ps -a --format '{{.Names}}' 2>/dev/null | wc -l | tr -d ' ')"
+      ok "images: $(docker images --format '{{.Repository}}' 2>/dev/null | wc -l | tr -d ' ')"
+      VOLUMES="$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E 'gsk|postgres|minio' | tr '\n' ' ' || true)"
+      if [[ -n "$VOLUMES" ]]; then ok "gsk-volumes: $VOLUMES"; else warn "gsk-volumes не найдены (создадутся при первом up)"; fi
+    else
+      miss "docker daemon не отвечает" "проверить Docker Engine"
+    fi
+  elif [[ -S /var/run/docker.sock || -S /run/docker.sock ]]; then
+    ok "docker socket: есть (daemon проверяется под root)"
   else
-    miss "docker daemon не отвечает" "проверить Docker Engine и права пользователя"
+    warn "docker socket не найден — daemon проверится под root"
   fi
 fi
 port_in_use() {
