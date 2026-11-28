@@ -265,12 +265,13 @@ fi
 remote_report() {
   log "Собираю отчёт по VPS (под $REPORT_SSH_USER, без изменений)"
   if ssh "${SSH_OPTS[@]}" -i "$REPORT_SSH_KEY" "${REPORT_SSH_USER}@${VPS_HOST}" 'bash -s' \
-    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "$PUB_KEY" "$MODE" "$API_PORT" "$MINIO_PORT" <<'REMOTE_REPORT'
+    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "${PUB_KEY:-__NO_PUB_KEY__}" "$MODE" "$API_PORT" "$MINIO_PORT" <<'REMOTE_REPORT'
 set -uo pipefail
 USER_NAME="$1"
 BASE_DIR="$2"
 COMPOSE_REL="$3"
 PUB_KEY="$4"
+[[ "$PUB_KEY" == "__NO_PUB_KEY__" ]] && PUB_KEY=""
 MODE="$5"
 API_PORT="$6"
 MINIO_PORT="$7"
