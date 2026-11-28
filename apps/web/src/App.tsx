@@ -20,6 +20,8 @@ import { AppLayout } from './components/AppLayout';
 import { DemoBadge } from './components/DemoBadge';
 import { FullDemoBadge } from './components/FullDemoBadge';
 import { UpdateBanner } from './components/UpdateBanner';
+import { InstallPrompt } from './components/InstallPrompt';
+import { OfflineBanner } from './components/OfflineBanner';
 import { ConsentModal } from './components/ConsentModal';
 import { AdsPage } from './pages/AdsPage';
 import { AdminDocumentsPage } from './pages/AdminDocumentsPage';
@@ -81,6 +83,8 @@ export function App() {
       <DemoBadge />
       <FullDemoBadge />
       <UpdateBanner />
+      <InstallPrompt />
+      <OfflineBanner />
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />

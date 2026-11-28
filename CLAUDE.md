@@ -192,6 +192,9 @@
     (apple-touch-icon, shortcuts) и проверка иконок 192/512; service worker и UpdateBanner
     остаются на месте.
   - Промпт: `prompts/09.5-pwa-polish.md`.
+  - **Реализовано:** `InstallPrompt.tsx` (событие `beforeinstallprompt`, отказ запоминается в
+    `localStorage`), `OfflineBanner.tsx` (`online`/`offline`), `shortcuts` и apple-touch-icon
+    в манифесте/HTML; service worker на `injectManifest` и `UpdateBanner` сохранены.
 
 - **Спринт 10. Подготовка продакшн-инфраструктуры и развёртывание на VPS в РФ (152-ФЗ):**
   - Multi-stage `Dockerfile` для `apps/api` и `apps/web`, `docker-compose.prod.yml` с автоматическим HTTPS (Caddy/Nginx), закрытыми от внешнего мира PostgreSQL и MinIO.

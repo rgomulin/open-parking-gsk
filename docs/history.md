@@ -2,6 +2,22 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-28 20:20:00 +0300 — feat: polish PWA install and offline experience (sprint 9.5)
+
+Финальная полировка PWA: пользователь видит кнопку установки и предупреждение о потере сети;
+манифест дополнен быстрыми действиями. Реальные MAX и Flash Call не подключаются.
+
+- **Установка:** новый `InstallPrompt.tsx` ловит `beforeinstallprompt`, показывает свою кнопку
+  и запоминает отказ в `localStorage` (`gsk-pwa-install-dismissed`).
+- **Офлайн:** `OfflineBanner.tsx` слушает `online`/`offline` и показывает плашку о возможных
+  устаревших данных; в лёгком демо данные остаются в браузере.
+- **Манифест и HTML:** добавлены `shortcuts` на «Счётчики» и «Квитанции», `apple-touch-icon`,
+  пути иконок переведены на `%BASE_URL%` для корректной работы на GitHub Pages. Иконки 192/512
+  по-прежнему генерируются `pnpm --filter @gsk/web icons`; `injectManifest`, push и
+  `UpdateBanner` не изменены.
+- **Документация:** обновлены `CLAUDE.md`, `README.md`, `README-dev.md` и `.cursorrules`.
+- **Проверено:** `pnpm typecheck`, `pnpm test`, `pnpm build`, `build:demo` и `build:demo-full`.
+
 ## 2026-11-28 20:10:00 +0300 — feat: import owner registry from Excel (sprint 9.4)
 
 Администратор может загрузить реестр пайщиков и машино-мест из `.xlsx`, проверить предпросмотр

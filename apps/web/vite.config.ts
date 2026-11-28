@@ -37,6 +37,19 @@ export default defineConfig(({ mode }) => {
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
+          // Быстрые действия из иконки на домашнем экране (с учётом базы GitHub Pages).
+          shortcuts: [
+            {
+              name: 'Передать показания',
+              short_name: 'Счётчики',
+              url: `${base}meters`,
+            },
+            {
+              name: 'Мои квитанции',
+              short_name: 'Квитанции',
+              url: `${base}invoices`,
+            },
+          ],
         },
         // Свой service worker: precache + обработка push/notificationclick.
         // registerType: 'prompt' и ручной registerSW в main.tsx сохраняем без изменений.
