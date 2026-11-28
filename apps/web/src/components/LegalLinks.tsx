@@ -18,7 +18,7 @@ export function LegalLinks({ className = '' }: { className?: string }) {
       </Link>
       {DEMO_MODE && (
         <a
-          href="https://github.com/rgomulin/open-parking-gsk"
+          href="https://github.com/rgomulin/opengsk"
           target="_blank"
           rel="noopener noreferrer"
           className={linkClass}

@@ -2,6 +2,19 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 01:21:29 +0300 — docs: update links after repository rename to opengsk
+
+После переименования репозитория в `rgomulin/opengsk` обновлены актуальные
+ссылки и примеры конфигурации.
+
+- `README.md` и `README-dev.md`: ссылки на демо GitHub Pages и исходный код
+  указывают на `https://rgomulin.github.io/opengsk/` и
+  `https://github.com/rgomulin/opengsk`.
+- `apps/web/src/components/LegalLinks.tsx`: GitHub-ссылка в футере кабинета.
+- `apps/web/.env.example`: комментарий с примером `VITE_BASE_PATH=/opengsk/`.
+- Исторические записи в `docs/history.md` и промпты спринтов не переписывались,
+  они описывают состояние на момент своих коммитов. Пуш не делался.
+
 ## 2026-11-28 23:31:01 +0300 — feat: pick free VPS ports and keep Caddy on host (sprint 10)
 
 Учтено, что на сервере могут работать другие сервисы: бэкенд не должен

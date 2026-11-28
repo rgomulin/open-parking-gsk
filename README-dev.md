@@ -15,7 +15,7 @@ pnpm workspaces + Turborepo, NestJS + Prisma (PostgreSQL 16), React 19 + Vite + 
 
 ## Демо-сборка для GitHub Pages
 
-**Демо онлайн:** https://rgomulin.github.io/open-parking-gsk/ · репозиторий: https://github.com/rgomulin/open-parking-gsk
+**Демо онлайн:** https://rgomulin.github.io/opengsk/ · репозиторий: https://github.com/rgomulin/opengsk
 
 | Главная: пайщик | Квитанция с QR: пайщик |
 | --- | --- |
