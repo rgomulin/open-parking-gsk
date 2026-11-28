@@ -652,7 +652,7 @@ async function main(): Promise<void> {
   }
 
   // Спринт 5: заявки в разных статусах, чтобы видно было и обработку, и ответ правления.
-  for (const item of [
+  for (const [, item] of [
     {
       description: 'Не работает шлагбаум на въезде с улицы.',
       category: 'GATES',

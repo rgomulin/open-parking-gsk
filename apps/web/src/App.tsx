@@ -18,6 +18,7 @@ import {
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AppLayout } from './components/AppLayout';
 import { DemoBadge } from './components/DemoBadge';
+import { FullDemoBadge } from './components/FullDemoBadge';
 import { UpdateBanner } from './components/UpdateBanner';
 import { ConsentModal } from './components/ConsentModal';
 import { AdsPage } from './pages/AdsPage';
@@ -78,6 +79,7 @@ export function App() {
   return (
     <BrowserRouter basename={base === '/' ? undefined : base}>
       <DemoBadge />
+      <FullDemoBadge />
       <UpdateBanner />
       <AuthProvider>
         <Routes>

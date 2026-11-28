@@ -9,7 +9,11 @@
     "test": "turbo run test",
     "db:generate": "pnpm --filter @gsk/api prisma:generate",
     "db:migrate": "pnpm --filter @gsk/api prisma:migrate",
-    "db:seed": "pnpm --filter @gsk/api db:seed"
+    "db:seed": "pnpm --filter @gsk/api db:seed",
+    "demo:full:up": "docker compose --profile demo up -d --wait postgres_demo && (curl -fsS http://localhost:9000/minio/health/live >/dev/null 2>&1 || docker compose up -d --wait minio) && DATABASE_URL='postgresql://gsk_user:gsk_password@localhost:5433/gsk_demo?schema=public' pnpm --filter @gsk/api exec prisma migrate deploy && DATABASE_URL='postgresql://gsk_user:gsk_password@localhost:5433/gsk_demo?schema=public' pnpm db:seed && echo \"Demo DB gsk_demo is ready on localhost:5433. Start API with DEMO_MODE=true and the same DATABASE_URL (pnpm --filter @gsk/api dev), then web with pnpm --filter @gsk/web dev:demo-full.\"",
+    "demo:full:down": "docker compose --profile demo down",
+    "demo:full:reset": "curl -fsS -X POST http://localhost:3001/api/demo/reset && echo \"\"",
+    "demo:full:logs": "docker compose --profile demo logs -f"
   },
   "devDependencies": {
     "turbo": "2.5.8",

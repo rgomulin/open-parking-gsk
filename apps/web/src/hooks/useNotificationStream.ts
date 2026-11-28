@@ -115,7 +115,7 @@ export function useNotificationStream({
     // EventSource не умеет выставлять Authorization, поэтому токен боковым каналом.
     // Если бэкенд его не примет, повторные ошибки переведут нас на опрос.
     const token = getToken();
-    const url = `${BASE_URL}/notifications/stream${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    const url = `${BASE_URL}/portal/notifications/stream${token ? `?token=${encodeURIComponent(token)}` : ''}`;
 
     const connect = () => {
       if (disposed) return;

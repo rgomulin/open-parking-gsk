@@ -7,6 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "build:demo": "tsc --noEmit && VITE_DEMO_MODE=true vite build && node scripts/copy-404.mjs",
+    "dev:demo-full": "VITE_DEMO_MODE=false VITE_DEMO_BADGE=true VITE_API_URL=http://localhost:3001/api vite --host 0.0.0.0",
+    "build:demo-full": "tsc --noEmit && VITE_DEMO_MODE=false VITE_DEMO_BADGE=true VITE_API_URL=http://localhost:3001/api vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/generate-icons.mjs"

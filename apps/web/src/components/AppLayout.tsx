@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, UserRole, type UserRole as Role } from '@gsk/shared';
-import { DEMO_MODE } from '../api/demo/flag';
+import { DEMO_FULL_MODE, DEMO_MODE } from '../api/demo/flag';
 import { useAuth } from '../auth/AuthContext';
 import { ConsentModal } from './ConsentModal';
 import { Icon } from './Icon';
@@ -141,7 +141,7 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-nav md:pb-8">
-      <header className={`sticky z-30 border-b border-slate-200 bg-white/95 backdrop-blur ${DEMO_MODE ? 'top-[34px]' : 'top-0'}`}>
+      <header className={`sticky z-30 border-b border-slate-200 bg-white/95 backdrop-blur ${DEMO_MODE || DEMO_FULL_MODE ? 'top-[34px]' : 'top-0'}`}>
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 font-bold text-white">
             P

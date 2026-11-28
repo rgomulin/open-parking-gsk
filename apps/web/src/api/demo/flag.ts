@@ -3,6 +3,8 @@
  * Всё остальное демо-состояние подгружается динамически только при VITE_DEMO_MODE=true.
  */
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
+/** Маркер полноценного демо с настоящим бэкендом (VITE_DEMO_BADGE=true). */
+export const DEMO_FULL_MODE = import.meta.env.VITE_DEMO_BADGE === 'true';
 export const DEMO_BASE_PATH = import.meta.env.BASE_URL || '/';
 export const DEMO_STORAGE_KEY = 'gsk_demo_state_v1';
 export const DEMO_PASSWORD = 'Demo12345!';

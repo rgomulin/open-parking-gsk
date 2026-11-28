@@ -5,6 +5,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
+import { DemoModule } from './demo/demo.module';
 import { DocumentsModule } from './documents/documents.module';
 import { ProxiesModule } from './proxies/proxies.module';
 import { AccountantScopeGuard } from './auth/guards/accountant-scope.guard';
@@ -38,6 +39,7 @@ import { VotingModule } from './voting/voting.module';
     PortalModule,
     MetersModule,
     BillingModule,
+    DemoModule,
     SecurityModule,
     NotificationsModule,
     AdminModule,

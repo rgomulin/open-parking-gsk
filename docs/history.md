@@ -2,6 +2,31 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-28 18:35:00 +0300 — feat: full-stack demo with separate database and reset endpoint (sprint 8.1)
+
+Выполнен промпт `prompts/08.1-full-stack-demo.md`: поднято полноценное демо с настоящим
+бэкендом на отдельной вымышленной БД.
+
+- **Инфраструктура:** сервис `postgres_demo` в профиле `demo` Compose (БД `gsk_demo`, порт 5433,
+  отдельный volume), корневые скрипты `demo:full:up/down/reset/logs`. `demo:full:up` ждёт готовности
+  контейнеров, применяет все миграции и выполняет seed; MinIO переиспользуется, если уже запущен.
+  Старая сборка GitHub Pages (`build:demo`) не затронута.
+- **Бэкенд:** `DemoModule` с публичным `GET /api/demo/status` (`demoMode`, `dataVersion`,
+  `maxEmulation`) и `POST /api/demo/reset` (только при `DEMO_MODE=true`, опциональный заголовок
+  `x-demo-token`; сброс перезапускает тот же seed через `prisma db seed`, не импортируя seed.ts).
+  Env-плейсхолдеры `DEMO_MODE`, `DEMO_RESET_TOKEN`, `DEMO_DATA_VERSION`.
+- **Фронтенд:** `FullDemoBadge` в шапке («Демо с бэкендом (тестовые данные)» и «Сбросить
+  демо-данные» с подтверждением и перезагрузкой), `DEMO_FULL_MODE`, скрипты `dev:demo-full` и
+  `build:demo-full`; отступ липкой шапки учитывает оба бейджа.
+- **Исправления:** в seed цикл заявок использовал `.entries()` без распаковки кортежа — на свежей
+  БД создавались записи с `undefined` и невалидной датой (на существующей БД баг маскировался);
+  `useNotificationStream` открывал SSE по `/api/notifications/stream` вместо
+  `/api/portal/notifications/stream` — в офлайн-демо это не проявлялось, в full-demo давало 404.
+- **Проверено:** `pnpm typecheck`, `pnpm test` (82 + 8), `pnpm build`, `build:demo`, `build:demo-full`;
+  `pnpm demo:full:up` на чистой демо-БД (18 миграций + seed), `GET /api/demo/status`,
+  `POST /api/demo/reset` (200), вход через REST и SSE 200; в браузере full-demo сборки — бейдж,
+  вход по демо-аккаунту PostgreSQL и отсутствие ошибок консоли. Пуш не делался.
+
 ## 2026-11-28 18:01:33 +0300 — fix(web): clarify demo MAX button label
 
 Кнопка в демо-разделе уведомлений переименована из «Смоделировать напоминание» в «Показать в чате

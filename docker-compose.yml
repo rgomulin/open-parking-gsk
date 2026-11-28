@@ -17,6 +17,27 @@ services:
       timeout: 5s
       retries: 10
 
+  # Демо-БД (Спринт 8.1): отдельный профиль, порт и volume — демо не пишет в боевую БД.
+  postgres_demo:
+    image: postgres:16-alpine
+    container_name: gsk_postgres_demo
+    restart: unless-stopped
+    profiles:
+      - demo
+    environment:
+      POSTGRES_USER: gsk_user
+      POSTGRES_PASSWORD: gsk_password
+      POSTGRES_DB: gsk_demo
+    ports:
+      - "5433:5432"
+    volumes:
+      - demo_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gsk_user -d gsk_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   # Официальный образ MinIO больше не публикуется на Docker Hub,
   # поэтому используем последний доступный образ MinIO от Bitnami.
   minio:
@@ -44,4 +65,5 @@ services:
 
 volumes:
   postgres_data:
+  demo_postgres_data:
   minio_data:
