@@ -2,6 +2,20 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-28 13:29:33 +0300 — docs: clarify MAX bot integration in sprint 8 prompt
+
+Уточнён раздел про MAX в `prompts/08-notifications-max-push-cron.md` после сверки с актуальной
+документацией MAX Bot API: метод SDK называется `sendMessageToChat`, а не `sendMessage`; получение
+событий в проде — только Webhook (`POST /subscriptions` с `update_types`, `secret` и проверкой
+заголовка `X-Max-Bot-Api-Secret`), Long Polling оставлен только для локальной разработки; добавлены
+дедупликация событий и очистка `maxChatId` по `bot_removed`/`bot_stopped`. Отдельно зафиксировано,
+почему `User.maxChatId` хранится как `String? @unique`: `chat_id` в MAX — int64, который не влезает
+в Prisma `Int` (32 бита) и может потерять точность при парсинге в JS `Number` (до 2⁵³); `BigInt`
+потребовал бы ручной сериализации в каждом DTO. На границе webhook/bind добавлена проверка строки
+регуляркой `^\d{1,19}$`, перед отправкой — `Number.isSafeInteger`, а для значений больше 2⁵³ —
+сырой `POST /messages` с числовым литералом из строки. Соответствующий сценарий добавлен в раздел
+проверки. Код не менялся — только промпт и эта запись.
+
 ## 2026-11-28 02:01:43 +0300 — docs: add sprint 8 prompt for notification system
 
 Добавлен промпт `prompts/08-notifications-max-push-cron.md` для восьмого спринта — системы
