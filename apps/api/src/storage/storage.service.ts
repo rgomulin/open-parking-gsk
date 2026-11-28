@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { assertStorageQuota } from './quota';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import * as Minio from 'minio';
@@ -102,6 +103,7 @@ export class GovernanceStorageService implements OnModuleInit {
   ): Promise<{ key: string; fileName: string; mimeType: string; sizeBytes: number }> {
     const extension = MIME_EXTENSIONS[file.mimetype] ?? 'bin';
     const key = `${prefix}/${ownerId}/${randomUUID()}.${extension}`;
+    await assertStorageQuota(this.client, this.bucket, file.size);
     await this.client.putObject(this.bucket, key, file.buffer, file.size, {
       'Content-Type': file.mimetype,
     });

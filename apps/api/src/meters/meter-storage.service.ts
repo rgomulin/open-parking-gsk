@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { assertStorageQuota } from '../storage/quota';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import * as Minio from 'minio';
@@ -66,6 +67,7 @@ export class MeterStorageService implements OnModuleInit {
   async putMeterPhoto(meterId: string, file: Express.Multer.File): Promise<string> {
     const extension = MIME_EXTENSIONS[file.mimetype] ?? 'bin';
     const objectName = `meters/${meterId}/${randomUUID()}.${extension}`;
+    await assertStorageQuota(this.client, this.bucket, file.size);
     await this.client.putObject(this.bucket, objectName, file.buffer, file.size, {
       'Content-Type': file.mimetype,
     });

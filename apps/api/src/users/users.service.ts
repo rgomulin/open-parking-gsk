@@ -4,6 +4,7 @@ import { canAssignRole } from '@gsk/shared';
 import type { CreateUserDto, UpdateProfileDto, UpdateRoleDto } from '@gsk/shared';
 import { hash } from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
+import { DEMO_MAX_USERS } from '../common/limits';
 
 const flagsSelect = {
   isMember: true,
@@ -22,6 +23,10 @@ export class UsersService {
     try {
       const passwordHash = await hash(dto.password, 10);
       return await this.prisma.$transaction(async (tx) => {
+        const count = await tx.user.count();
+        if (count >= DEMO_MAX_USERS) {
+          throw new ForbiddenException(`Достигнут лимит пользователей демо: ${DEMO_MAX_USERS}`);
+        }
         const user = await tx.user.create({
           data: {
             fullName: dto.fullName,

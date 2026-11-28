@@ -119,5 +119,15 @@ bash scripts/vps/bootstrap-backend-user.sh
 - Продовый `.env` в `/srv/opengsk/config/.env` (права `0600`):
   `DATABASE_URL`, `JWT_SECRET`, `WEB_ORIGIN`, MinIO, VAPID, CRON-настройки.
   Демо-сид в прод не применяется; нужен отдельный сценарий первого `ADMIN`.
-- Ежедневные бэкапы (`pg_dump` + данные MinIO) в `/srv/opengsk/backups`
-  и проверка восстановления.
+- Продовый `.env` дополнить ограничениями демо:
+  `DEMO_MAX_USERS=40`, `DEMO_MAX_STORAGE_BYTES=1073741824`. Первое не даёт
+  тестовому админу создать больше 40 пользователей (включая импорт реестра —
+  лишние строки пропускаются), второе суммирует размер всех объектов MinIO перед
+  каждой загрузкой и отклоняет файл, если лимит превышен. Пофайловые лимиты уже
+  есть: 20 МБ на документ/скан, 5 МБ на фото, до 3 фото на заявку.
+- Логи Docker в `docker-compose.prod.yml` ограничить
+  `logging.options: {max-size: 10m, max-file: 3}`; Caddy уже ротирует свои логи
+  (20 МиБ, 5 файлов).
+- `scripts/backup.sh` — ежедневный `pg_dump` + снимок volume MinIO в
+  `/srv/opengsk/backups/{daily,weekly}`; daily хранится 7 дней, weekly — 4 копии.
+  Запуск через cron под `opengsk-backend`.

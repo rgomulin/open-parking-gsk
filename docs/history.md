@@ -2,6 +2,26 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 02:03:09 +0300 — feat: add demo quotas and backup rotation
+
+Защита демо-стенда от случайного раздувания: лимиты пользователей и хранилища,
+а также ротация бэкапов.
+
+- `apps/api/src/common/limits.ts`: `DEMO_MAX_USERS` (по умолчанию 40) и
+  `DEMO_MAX_STORAGE_BYTES` (1 ГиБ), переопределяются через env.
+- `UsersService.create` проверяет лимит внутри транзакции; `RegistryService.import`
+  пропускает строки сверх лимита в `skippedRows`, не падая всей импортной транзакцией.
+- `apps/api/src/storage/quota.ts`: перед каждой загрузкой суммирует размер всех
+  объектов MinIO и отклоняет файл при превышении лимита; подключено и к
+  `GovernanceStorageService.put`, и к `MeterStorageService.putMeterPhoto`.
+  Пофайловые лимиты (20 МБ документы, 5 МБ фото, 3 фото на заявку) остались.
+- `scripts/backup.sh`: ежедневный `pg_dump` + снимок volume MinIO, ротация
+  daily 7 дней / weekly 4 копии; права `0755`.
+- `.env.example` (-root и apps/api) дополнены новыми переменными;
+  `docs/DEPLOY_VPS_RU.md` описывает квоты и ротацию логов/бэкапов.
+- Проверено: `pnpm typecheck` и `pnpm test` (85 unit + 9 smoke) прошли. Пуш не
+  делался.
+
 ## 2026-11-29 01:50:40 +0300 — fix: make VPS report work without root access
 
 После отключения `USE_ROOT_ACCESS` отчёт под `opengsk-backend` показывал

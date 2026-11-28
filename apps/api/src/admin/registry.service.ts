@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import { parseRegistryRows, registryImportSchema } from '@gsk/shared';
 import type { RegistryImportResult, RegistryPreview } from '@gsk/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { DEMO_MAX_USERS } from '../common/limits';
 
 /** Спринт 9.4: разбор .xlsx и транзакционный импорт реестра (только ADMIN). */
 @Injectable()
@@ -42,6 +43,7 @@ export class RegistryService {
 
     await this.prisma.$transaction(async (tx) => {
       const seen = new Set<string>();
+      let projectedUsers = await tx.user.count();
       for (const row of parsed.data.rows) {
         const login = row.phone ?? row.email ?? '';
         if (seen.has(login)) {
@@ -61,6 +63,11 @@ export class RegistryService {
         });
 
         if (!user) {
+          if (projectedUsers >= DEMO_MAX_USERS) {
+            result.skippedRows += 1;
+            continue;
+          }
+          projectedUsers += 1;
           const password = randomBytes(9).toString('base64url');
           user = await tx.user.create({
             data: {
