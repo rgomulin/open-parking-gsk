@@ -14,6 +14,11 @@
 - Caddy уже установлен на хосте и завершает HTTPS; второй Caddy в Docker
   **не поднимаем** (конфликт 80/443). `sudo`, `curl`, `cron`/systemd timer,
   `tzdata` (`Europe/Moscow`), синхронизация времени, fail2ban.
+- Отчёт `--check` отдельно оценивает ресурсы под Docker: архитектуру `x86_64/arm64`,
+  ядро 4+, CPU (норма 2+), RAM (норма 4096 MiB, минимум 2048), свободное место
+  на `/` (норма 20480 MiB), systemd, cgroups v1/v2, overlayfs и `iptables` для
+  NAT. Нехватка RAM/диска или отсутствие cgroups/iptables — `MISSING`,
+  пограничные значения — `WARN`.
 - Node.js/pnpm на сервере не нужны: образы собираются локально/в CI и
   доставляются в registry. В Docker только `api`, `postgres` и `minio`:
   PostgreSQL не публикуется на хост вообще, API и MinIO — только на

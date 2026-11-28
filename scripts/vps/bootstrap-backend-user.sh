@@ -499,6 +499,100 @@ if [[ "$(id -u)" != "0" ]] && command -v sudo >/dev/null 2>&1; then
   if sudo -n -l "$WRAPPER" >/dev/null 2>&1; then ok "sudo разрешает $WRAPPER"; else warn "sudo не разрешает $WRAPPER"; fi
 fi
 
+printf '=== VPS: ресурсы для Docker ===\n'
+DOCKER_RESOURCES_OK=true
+DOCKER_RESOURCES_WARN=false
+
+DOCKER_ARCH="$(uname -m)"
+case "$DOCKER_ARCH" in
+  x86_64|amd64|aarch64|arm64) ok "архитектура: $DOCKER_ARCH" ;;
+  *) warn "архитектура: $DOCKER_ARCH — Docker может быть недоступен"; DOCKER_RESOURCES_OK=false ;;
+esac
+
+KERNEL_MAJOR="$(uname -r | cut -d. -f1)"
+if [[ "$KERNEL_MAJOR" =~ ^[0-9]+$ ]] && (( KERNEL_MAJOR >= 4 )); then
+  ok "ядро: $(uname -r)"
+else
+  miss "ядро $(uname -r) слишком старое для Docker" "обновить ядро до 4.x+"
+  DOCKER_RESOURCES_OK=false
+fi
+
+CPU_COUNT="$(nproc 2>/dev/null || printf '0')"
+if [[ "$CPU_COUNT" =~ ^[0-9]+$ ]] && (( CPU_COUNT >= 2 )); then
+  ok "CPU: $CPU_COUNT ядра"
+elif [[ "$CPU_COUNT" =~ ^[0-9]+$ ]] && (( CPU_COUNT >= 1 )); then
+  warn "CPU: $CPU_COUNT — мало для API + PostgreSQL + MinIO"
+  DOCKER_RESOURCES_WARN=true
+else
+  warn "CPU: не удалось определить"
+fi
+
+MEM_MB="$(awk '/MemTotal:/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || printf '0')"
+if [[ "$MEM_MB" =~ ^[0-9]+$ ]]; then
+  if (( MEM_MB >= 4096 )); then
+    ok "RAM: $MEM_MB MiB (норма >=4096)"
+  elif (( MEM_MB >= 2048 )); then
+    warn "RAM: $MEM_MB MiB — минимум для Docker, но мало для трёх сервисов; рекомендуется >=4096"
+    DOCKER_RESOURCES_WARN=true
+  else
+    miss "RAM: $MEM_MB MiB — недостаточно для Docker и бэкенда" "увеличить память до 4 ГБ"
+    DOCKER_RESOURCES_OK=false
+  fi
+else
+  warn "RAM: не удалось определить"
+fi
+
+DISK_FREE_MB="$(df -m / 2>/dev/null | tail -n 1 | awk '{print $4}')"
+if [[ "$DISK_FREE_MB" =~ ^[0-9]+$ ]]; then
+  if (( DISK_FREE_MB >= 20480 )); then
+    ok "свободно на /: $DISK_FREE_MB MiB"
+  elif (( DISK_FREE_MB >= 10240 )); then
+    warn "свободно на /: $DISK_FREE_MB MiB — мало для образов, volumes и бэкапов (норма >=20480)"
+    DOCKER_RESOURCES_WARN=true
+  else
+    miss "свободно на /: $DISK_FREE_MB MiB — недостаточно" "расширить диск минимум до 30 ГБ"
+    DOCKER_RESOURCES_OK=false
+  fi
+else
+  warn "свободное место: не удалось определить"
+fi
+
+if [[ -d /run/systemd/system ]]; then
+  ok "systemd: доступен"
+else
+  warn "systemd не найден — Docker использует другой init"
+fi
+if [[ -e /sys/fs/cgroup ]]; then
+  if [[ -e /sys/fs/cgroup/cgroup.controllers ]]; then
+    ok "cgroups: v2"
+  else
+    ok "cgroups: v1"
+  fi
+else
+  miss "cgroups не смонтированы — Docker не запустится" "проверить загрузку ядра и /sys/fs/cgroup"
+  DOCKER_RESOURCES_OK=false
+fi
+if grep -qi 'overlay' /proc/filesystems 2>/dev/null || modprobe -n -q overlay 2>/dev/null; then
+  ok "overlayfs: доступен (модуль может загрузиться при старте Docker)"
+else
+  warn "overlayfs недоступен — Docker будет использовать другой storage driver"
+  DOCKER_RESOURCES_WARN=true
+fi
+if command -v iptables >/dev/null 2>&1 || command -v iptables-nft >/dev/null 2>&1; then
+  ok "iptables для Docker NAT: есть"
+else
+  miss "iptables не найден — Docker не сможет настроить NAT" "apt install -y iptables"
+  DOCKER_RESOURCES_OK=false
+fi
+
+if [[ "$DOCKER_RESOURCES_OK" == "true" && "$DOCKER_RESOURCES_WARN" == "false" ]]; then
+  ok "Ресурсов достаточно для Docker + API/PostgreSQL/MinIO"
+elif [[ "$DOCKER_RESOURCES_OK" == "true" ]]; then
+  warn "Ресурсов достаточно с оговорками — см. WARN выше"
+else
+  miss "Ресурсов недостаточно для полного стека" "увеличить CPU/RAM/диск либо упростить схему"
+fi
+
 printf '=== VPS: Docker и порты ===\n'
 if command -v docker >/dev/null 2>&1; then
   if docker info >/dev/null 2>&1; then
