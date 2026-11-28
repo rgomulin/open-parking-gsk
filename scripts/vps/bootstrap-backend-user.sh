@@ -318,7 +318,7 @@ if command -v timedatectl >/dev/null 2>&1; then
 fi
 
 printf '=== VPS: ПО ===\n'
-for tool in docker sudo curl ufw cron tar gzip; do
+for tool in docker sudo curl cron tar gzip; do
   if command -v "$tool" >/dev/null 2>&1 || [[ -x "/usr/sbin/$tool" ]]; then
     ok "$tool: $(command -v "$tool" || printf '/usr/sbin/%s' "$tool")"
   else
@@ -326,12 +326,56 @@ for tool in docker sudo curl ufw cron tar gzip; do
       docker) miss "Docker Engine" "установить Docker Engine 24+ из официального репозитория" ;;
       sudo)   miss "sudo" "apt install -y sudo" ;;
       curl)   miss "curl (healthcheck, диагностика)" "apt install -y curl" ;;
-      ufw)    miss "ufw (фаервол)" "apt install -y ufw; разрешить 22/80/443" ;;
       cron)   miss "cron/systemd timer (бэкапы и напоминания)" "apt install -y cron" ;;
       *)      miss "$tool" "apt install -y $tool" ;;
     esac
   fi
 done
+
+# Фаервол может быть не ufw: проверяем распространённые альтернативы.
+check_firewall() {
+  local status count
+  if command -v ufw >/dev/null 2>&1; then
+    status="$(ufw status 2>/dev/null | head -n 1)"
+    if [[ "$status" =~ [Aa]ctive ]]; then
+      ok "фаервол: ufw (active)"
+    else
+      warn "ufw установлен, но не активен (${status:-статус недоступен})"
+    fi
+    return 0
+  fi
+  if command -v firewall-cmd >/dev/null 2>&1; then
+    status="$(firewall-cmd --state 2>/dev/null || printf 'unknown')"
+    if [[ "$status" == "running" ]]; then
+      ok "фаервол: firewalld (running)"
+    else
+      warn "firewalld установлен, но не запущен ($status)"
+    fi
+    return 0
+  fi
+  if command -v nft >/dev/null 2>&1; then
+    count="$(nft list ruleset 2>/dev/null | wc -l | tr -d ' ')"
+    if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 0 )); then
+      ok "фаервол: nftables (строк правил: $count)"
+    else
+      warn "nftables установлен, но набор правил пуст"
+    fi
+    return 0
+  fi
+  if command -v iptables >/dev/null 2>&1; then
+    count="$(iptables -S 2>/dev/null | wc -l | tr -d ' ')"
+    if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 3 )); then
+      ok "фаервол: iptables (правил: $count)"
+    else
+      warn "iptables есть, но активных правил нет"
+    fi
+    return 0
+  fi
+  miss "фаервол (ufw / nftables / firewalld / iptables)" "установить ufw либо настроить уже стоящий nftables/firewalld; разрешить 22/80/443"
+  return 1
+}
+check_firewall || true
+
 if command -v docker >/dev/null 2>&1; then
   docker --version 2>/dev/null | sed 's/^/[OK] /' || true
   if docker compose version >/dev/null 2>&1; then
@@ -514,7 +558,8 @@ printf 'OK=%s MISSING=%s WARN=%s\n' "$OK_COUNT" "$MISSING_COUNT" "$WARN_COUNT"
 if (( MISSING_COUNT > 0 )); then
   printf 'Что нужно доустановить/настроить:%b\n' "$MISSING_LIST"
 fi
-printf 'Базовый набор: apt update && apt install -y sudo curl ufw cron tzdata ca-certificates fail2ban\n'
+printf 'Базовый набор: apt update && apt install -y sudo curl cron tzdata ca-certificates fail2ban\n'
+printf 'Фаервол: не ставить ufw поверх активных nftables/firewalld/iptables; иначе apt install -y ufw\n'
 printf 'Docker: официальный репозиторий Docker Engine 24+ + docker-compose-plugin\n'
 printf 'HTTPS: Caddy на хосте (80/443); /api → 127.0.0.1:%s, files → 127.0.0.1:%s\n' "$API_PORT" "$MINIO_PORT"
 printf 'Выбранные порты: API=%s, MinIO=%s; PostgreSQL не публикуется на хост\n' "$API_PORT" "$MINIO_PORT"
