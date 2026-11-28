@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
@@ -13,6 +14,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
 import { HealthController } from './health.controller';
 import { MeetingsModule } from './meetings/meetings.module';
 import { MetersModule } from './meters/meters.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { PortalModule } from './portal/portal.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SecurityModule } from './security/security.module';
@@ -29,6 +31,7 @@ import { VotingModule } from './voting/voting.module';
     }),
     PrismaModule,
     StorageModule,
+    ScheduleModule.forRoot(),
     AuthModule,
     UsersModule,
     SettingsModule,
@@ -36,6 +39,7 @@ import { VotingModule } from './voting/voting.module';
     MetersModule,
     BillingModule,
     SecurityModule,
+    NotificationsModule,
     AdminModule,
     DocumentsModule,
     ProxiesModule,

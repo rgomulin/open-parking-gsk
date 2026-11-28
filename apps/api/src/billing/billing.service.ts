@@ -11,6 +11,7 @@ import {
   calcElectricityKopecks,
   calcFeeKopecks,
   invoiceDueDate,
+  NotificationType,
   matchStatementPayments,
   parse1cBankStatement,
 } from '@gsk/shared';
@@ -27,6 +28,7 @@ import type {
   UpdateTargetFundDto,
   CreateTargetFundDto,
 } from '@gsk/shared';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 type InvoiceWithSpot = Prisma.InvoiceGetPayload<{
@@ -36,7 +38,10 @@ type InvoiceWithSpot = Prisma.InvoiceGetPayload<{
 /** Сервис начислений, сверки оплат и целевых фондов (Спринт 3). */
 @Injectable()
 export class BillingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationService,
+  ) {}
 
   private async settings() {
     const settings = await this.prisma.systemSettings.findUnique({ where: { id: 1 } });
@@ -399,12 +404,17 @@ export class BillingService {
         role: { in: [UserRole.ADMIN, UserRole.CHAIRMAN, UserRole.ACCOUNTANT] },
         isActive: true,
       },
-      select: { id: true, notifPrefs: true },
+      select: { id: true },
     });
-    const data = recipients
-      .filter((user) => user.notifPrefs?.remindInvoices !== false)
-      .map((user) => ({ userId: user.id, type: 'INVOICE', title, body, link }));
-    if (data.length > 0) await this.prisma.notification.createMany({ data });
+    for (const user of recipients) {
+      await this.notifications.notify({
+        userId: user.id,
+        type: NotificationType.INVOICE,
+        title,
+        body,
+        link,
+      });
+    }
   }
 
   private async fundView(fund: {

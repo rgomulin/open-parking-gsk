@@ -1,10 +1,13 @@
 import 'reflect-metadata';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
-import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
+  // Загружаем .env до импорта AppModule: выражения @Cron читают env на этапе
+  // определения класса, а ConfigModule в декораторе AppModule — уже позже.
+  ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env', '../../.env'] });
+  const { AppModule } = await import('./app.module');
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 

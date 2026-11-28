@@ -1,10 +1,14 @@
 import {
   calcElectricityKopecks,
   calcFeeKopecks,
+  canNotify,
+  NotificationChannel,
   normalizePlateNumber,
   UserRole,
 } from '@gsk/shared';
+import type { NotificationPreferenceView, NotificationType } from '@gsk/shared';
 import type { BoardMeeting } from '../../types';
+import { emitNotificationSignal } from '../../utils/notificationEvents';
 import { demoPhotoUrl, demoScanUrl } from './data';
 import { DEMO_PASSWORD } from './flag';
 import { xlsxBlob, pdfBlob } from './exportBlob';
@@ -14,6 +18,7 @@ import type {
   DemoInvoice,
   DemoMeter,
   DemoNotification,
+  DemoNotificationPreference,
   DemoPoll,
   DemoReading,
   DemoState,
@@ -141,8 +146,45 @@ function notify(
     id: demoId('n'), userId, type, title, body, link,
     isRead: false, createdAt: new Date().toISOString(),
   };
-  state.notifications.push(notification);
+  // Как и на бэкенде: запись в «колокольчик» — только при включённом IN_APP;
+  // доставка в MAX/Web Push не зависит от IN_APP, но учитывает флаги события.
+  const preference = state.notificationPreferences.find((item) => item.userId === userId);
+  const notificationType = type as NotificationType;
+  const inApp = canNotify(preference, notificationType, NotificationChannel.IN_APP);
+  const max = canNotify(preference, notificationType, NotificationChannel.MAX);
+  const webPush = canNotify(preference, notificationType, NotificationChannel.WEB_PUSH);
+  if (!inApp && !max && !webPush) return;
+  if (inApp) state.notifications.push(notification);
+  // Обезличенный сигнал для «колокольчика» и мока MAX (никаких ПДн в передаче).
+  if (activeDemoUserId === userId) {
+    emitNotificationSignal({ id: notification.id, type, title });
+  }
 }
+
+function defaultNotificationPreference(userId: string): DemoNotificationPreference {
+  return {
+    userId,
+    remindMeters: true, remindInvoices: true, remindPolls: true,
+    notifyTickets: true, notifyVehicleBlock: true, notifyViolations: true, notifyProxy: true,
+    channelInApp: true, channelMax: true, channelWebPush: true,
+  };
+}
+
+/** Идентификатор вошедшего демо-пользователя для текущего запроса. */
+let activeDemoUserId: string | null = null;
+
+function preferenceFor(state: DemoState, userId: string): DemoNotificationPreference {
+  return state.notificationPreferences.find((item) => item.userId === userId)
+    ?? defaultNotificationPreference(userId);
+}
+
+function preferenceView(preference: DemoNotificationPreference): NotificationPreferenceView {
+  return { ...preference };
+}
+
+/** В демо нет реального VAPID-ключа: публичная заглушка используется только локально. */
+const DEMO_VAPID_PUBLIC_KEY =
+  'BEl62iUYgUivxIkv69yViEuiBIa-Ib9JxGkM7wN6fE5TgH7sI5Jw0rN3dPqLuK0mZgqXhV9pF2eS4tY6bC8dA';
 
 /** Демо-загрузка фото: ключи генерируются локально, файлы никуда не уходят. */
 function uploadedPhotoKeys(body: unknown, prefix: string): string[] {
@@ -291,6 +333,7 @@ function proxyAlertResult(state: DemoState, body: Record<string, unknown>, fromU
 /** Единая точка перехвата: возвращает результат, который оборачивается в Response. */
 export async function handleDemoRequest(path: string, options: DemoRequest): Promise<DemoResult> {
   const state = getDemoState();
+  activeDemoUserId = currentUser(state, options.token)?.id ?? null;
   try {
     const [pathname, query = ''] = path.split('?');
     const segments = pathname.split('/').filter(Boolean);
@@ -658,11 +701,94 @@ export async function handleDemoRequest(path: string, options: DemoRequest): Pro
         saveDemoState(state);
         return noContent();
       }
+      // SSE в статической деме не открывается: события приходят локальной шиной.
+      // Эндпоинт оставлен как no-op, чтобы контракт совпадал с настоящим API.
+      if (pathname === '/portal/notifications/stream' && method === 'GET') {
+        return ok({ ok: true });
+      }
       if (pathname === '/portal/notifications' && method === 'GET') {
         return ok(state.notifications
           .filter((notification) => notification.userId === current.id)
           .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
           .map((notification) => notificationView(notification)));
+      }
+      if (pathname === '/portal/notifications/preferences' && method === 'GET') {
+        return ok(preferenceView(preferenceFor(state, current.id)));
+      }
+      if (pathname === '/portal/notifications/preferences' && method === 'PATCH') {
+        let preference = state.notificationPreferences.find((item) => item.userId === current.id);
+        if (!preference) {
+          preference = defaultNotificationPreference(current.id);
+          state.notificationPreferences.push(preference);
+        }
+        for (const key of [
+          'remindMeters', 'remindInvoices', 'remindPolls', 'notifyTickets',
+          'notifyVehicleBlock', 'notifyViolations', 'notifyProxy',
+          'channelInApp', 'channelMax', 'channelWebPush',
+        ] as const) {
+          if (typeof dto[key] === 'boolean') preference[key] = dto[key] as boolean;
+        }
+        saveDemoState(state);
+        return ok(preferenceView(preference));
+      }
+      if (pathname === '/portal/notifications/read-all' && method === 'POST') {
+        let updated = 0;
+        for (const notification of state.notifications) {
+          if (notification.userId === current.id && !notification.isRead) {
+            notification.isRead = true;
+            updated += 1;
+          }
+        }
+        saveDemoState(state);
+        return ok({ updated });
+      }
+      if (pathname === '/portal/notifications/max' && method === 'GET') {
+        return ok({ isBound: Boolean(state.maxBindings[current.id]?.isBound) });
+      }
+      if (pathname === '/portal/notifications/max/bind' && method === 'POST') {
+        const code = text(dto.code).trim();
+        ensure(code.length > 0, 'Введите код из чата с ботом.');
+        state.maxBindings[current.id] = { isBound: true, boundAt: new Date().toISOString() };
+        saveDemoState(state);
+        return ok({ isBound: true });
+      }
+      if (pathname === '/portal/notifications/max' && method === 'DELETE') {
+        state.maxBindings[current.id] = { isBound: false, boundAt: null };
+        saveDemoState(state);
+        return ok({ isBound: false });
+      }
+      if (pathname === '/portal/notifications/push/vapid-public-key' && method === 'GET') {
+        return ok({ publicKey: DEMO_VAPID_PUBLIC_KEY });
+      }
+      if (pathname === '/portal/notifications/push/subscribe' && method === 'POST') {
+        const endpoint = text(dto.endpoint);
+        const keys = objectBody(dto.keys);
+        ensure(Boolean(endpoint), 'Укажите endpoint подписки.');
+        ensure(Boolean(text(keys.p256dh)) && Boolean(text(keys.auth)), 'Некорректные ключи подписки.');
+        const currentSubs = state.pushSubscriptions[current.id] ?? [];
+        if (!currentSubs.some((item) => item.endpoint === endpoint)) {
+          currentSubs.push({
+            endpoint,
+            keys: { p256dh: text(keys.p256dh), auth: text(keys.auth) },
+          });
+          state.pushSubscriptions[current.id] = currentSubs;
+        }
+        saveDemoState(state);
+        return ok({ ok: true });
+      }
+      if (pathname === '/portal/notifications/push/unsubscribe' && method === 'DELETE') {
+        const endpoint = text(dto.endpoint);
+        state.pushSubscriptions[current.id] = (state.pushSubscriptions[current.id] ?? [])
+          .filter((item) => item.endpoint !== endpoint);
+        saveDemoState(state);
+        return ok({ ok: true });
+      }
+      if (pathname === '/portal/notifications/simulate' && method === 'POST') {
+        // Вместо Cron: демонстрация уведомления и эмуляции MAX в один клик.
+        notify(state, current.id, 'METER_REMINDER', 'Напоминание о показаниях',
+          'Передайте показания счётчиков до 10 числа.', '/meters');
+        saveDemoState(state);
+        return ok({ ok: true });
       }
       if (segments[1] === 'notifications' && segments[3] === 'read' && method === 'PATCH') {
         const notification = state.notifications.find(
@@ -671,7 +797,7 @@ export async function handleDemoRequest(path: string, options: DemoRequest): Pro
         ensure(notification, 'Уведомление не найдено.', 404);
         notification!.isRead = true;
         saveDemoState(state);
-        return ok({ ok: true });
+        return ok({ updated: 1 });
       }
     }
 

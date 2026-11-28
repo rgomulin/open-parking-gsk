@@ -5,6 +5,7 @@ import {
   isGskMember,
   isOwner,
   normalizePlateNumber,
+  NotificationType,
   VEHICLE_BLOCK_REASONS,
 } from '@gsk/shared';
 import type {
@@ -21,6 +22,7 @@ import type {
   TicketView,
   VehicleView,
 } from '@gsk/shared';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SecurityService } from '../security/security.service';
 import { GovernanceStorageService } from '../storage/storage.service';
@@ -41,6 +43,7 @@ export class PortalService {
     private readonly prisma: PrismaService,
     private readonly storage: GovernanceStorageService,
     private readonly security: SecurityService,
+    private readonly notifier: NotificationService,
   ) {}
 
   private spotScope(userId: string, role: UserRole): Prisma.ParkingSpotWhereInput {
@@ -390,7 +393,6 @@ export class PortalService {
     let notified = 0;
 
     for (const ownerId of ownerIds) {
-      const pref = await this.prisma.notificationPreference.findUnique({ where: { userId: ownerId } });
       await this.prisma.vehicleBlockAlert.create({
         data: {
           plateNumber,
@@ -405,15 +407,14 @@ export class PortalService {
           notificationBody,
         },
       });
-      if (!pref?.notifyVehicleBlock || !pref.channelInApp) continue;
-      await this.prisma.notification.create({
-        data: {
-          userId: ownerId,
-          type: 'VEHICLE_BLOCK',
-          title: 'Срочно: проблема с вашим автомобилем',
-          body: notificationBody,
-          link: '/vehicles',
-        },
+      // Точный текст (включая контакты по желанию отправителя) уходит только
+      // в запись БД и в ЛК владельца; MAX/Web Push получают обезличенный смысл.
+      await this.notifier.notify({
+        userId: ownerId,
+        type: NotificationType.VEHICLE_BLOCK,
+        title: 'Срочно: проблема с вашим автомобилем',
+        body: notificationBody,
+        link: '/vehicles',
       });
       notified += 1;
     }
@@ -454,6 +455,7 @@ export class PortalService {
       where: { id, userId },
       data: { isRead: true },
     });
+    if (result.count > 0) await this.notifier.emitUnread(userId);
     return { updated: result.count };
   }
 }

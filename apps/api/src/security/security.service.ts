@@ -7,6 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import {
   normalizePlateNumber,
+  NotificationType,
   VIOLATION_APPROVER_ROLES,
   type CreateMaintenanceLogDto,
   type CreateViolationDto,
@@ -17,6 +18,7 @@ import {
   type ViolationQueryDto,
   type ViolationView,
 } from '@gsk/shared';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   TICKET_PHOTO_MAX_BYTES,
@@ -38,6 +40,7 @@ export class SecurityService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: GovernanceStorageService,
+    private readonly notifications: NotificationService,
   ) {}
 
   // ------------------------- ОБХОДЫ И ППР ----------------------------------
@@ -178,7 +181,7 @@ export class SecurityService {
   }
 
   async violations(query: ViolationQueryDto, userId: string): Promise<ViolationView[]> {
-    await expireOverdueViolations(this.prisma);
+    await expireOverdueViolations(this.prisma, this.notifications);
     const violations = await this.prisma.violation.findMany({
       where: {
         reporterId: userId,
@@ -221,20 +224,16 @@ export class SecurityService {
     // Охранник только фиксирует нарушение: решение принимает правление.
     const board = await this.prisma.user.findMany({
       where: { role: { in: [...VIOLATION_APPROVER_ROLES] }, isActive: true },
-      select: { id: true, notifPrefs: true },
+      select: { id: true },
     });
-    const recipients = board
-      .filter((member) => member.notifPrefs?.notifyViolations !== false)
-      .filter((member) => member.notifPrefs?.channelInApp !== false)
-      .map((member) => ({
+    for (const member of board) {
+      await this.notifications.notify({
         userId: member.id,
-        type: 'VIOLATION',
+        type: NotificationType.VIOLATION,
         title: 'Новое нарушение на утверждении',
         body: `${dto.description} Проверьте фото и задайте срок устранения.`,
         link: '/admin/violations',
-      }));
-    if (recipients.length > 0) {
-      await this.prisma.notification.createMany({ data: recipients });
+      });
     }
     return violationView(violation, this.storage);
   }
@@ -255,7 +254,7 @@ export class SecurityService {
   }
 
   async portalViolations(userId: string) {
-    await expireOverdueViolations(this.prisma);
+    await expireOverdueViolations(this.prisma, this.notifications);
     const violations = await this.prisma.violation.findMany({
       where: {
         ...(await this.myViolationWhere(userId)),
@@ -291,7 +290,7 @@ export class SecurityService {
     id: string,
     dto: ResolveViolationDto,
   ) {
-    await expireOverdueViolations(this.prisma);
+    await expireOverdueViolations(this.prisma, this.notifications);
     const violation = await this.prisma.violation.findFirst({
       where: { id, ...(await this.myViolationWhere(userId)) },
     });

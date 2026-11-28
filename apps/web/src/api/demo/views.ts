@@ -21,6 +21,7 @@ import type {
   MeterEditability,
   MeterReport,
   MyMeter,
+  NotificationType,
   MaintenanceLogView,
   MaintenanceTaskView,
   PollAdminView,
@@ -416,7 +417,7 @@ export function vehicleView(vehicle: import('./types').DemoVehicle): Vehicle {
 
 export function notificationView(notification: import('./types').DemoNotification): AppNotification {
   return {
-    id: notification.id, type: notification.type, title: notification.title,
+    id: notification.id, type: notification.type as NotificationType, title: notification.title,
     body: notification.body, link: notification.link, isRead: notification.isRead,
     createdAt: notification.createdAt,
   };

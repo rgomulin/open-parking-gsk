@@ -29,6 +29,17 @@ enum VoteWeightMode {
   BY_SPOT
 }
 
+/** Спринт 8: единый тип уведомлений (совпадает с NotificationType в @gsk/shared). */
+enum NotificationType {
+  METER_REMINDER
+  INVOICE
+  POLL
+  TICKET
+  VEHICLE_BLOCK
+  VIOLATION
+  PROXY
+}
+
 model SystemSettings {
   id                  Int            @id @default(1)
   gskName             String
@@ -103,6 +114,8 @@ model NotificationPreference {
   notifyVehicleBlock  Boolean @default(true) // «Мешает выехать»
   /** Спринт 7: предупреждение о нарушении и срок устранения. */
   notifyViolations    Boolean @default(true)
+  /** Спринт 8: новая доверенность или решение по скану. */
+  notifyProxy         Boolean @default(true)
   channelInApp        Boolean @default(true) // Колокольчик в ЛК
   channelMax          Boolean @default(true) // Бот в MAX
   channelWebPush      Boolean @default(true) // Push в PWA
@@ -502,15 +515,32 @@ model ClassifiedAd {
 }
 
 model Notification {
-  id        String   @id @default(uuid())
+  id        String           @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String   // METER_REMINDER, INVOICE, POLL, TICKET, VEHICLE_BLOCK
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
   title     String
   body      String
   link      String?
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt, isRead])
+}
+
+/**
+ * Спринт 8: защита Cron от дублей. Ключ формируется заданием, например
+ * `METER:<userId>:<YYYY-MM>`, `INVOICE:<invoiceId>` или `POLL:<pollId>:<userId>:24h`.
+ * Связь с User не нужна — запись живёт независимо и не блокирует удаление пользователя.
+ */
+model ReminderLog {
+  id     String           @id @default(uuid())
+  key    String           @unique
+  userId String
+  type   NotificationType
+  sentAt DateTime         @default(now())
+
+  @@index([userId])
 }
 
 /**

@@ -1,7 +1,7 @@
 import type { ApiError } from '@gsk/shared';
 import { DEMO_MODE } from './demo/flag';
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api';
+export const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api';
 const TOKEN_KEY = 'gsk_token';
 
 /** Событие: сервер сообщил, что согласие 152-ФЗ отсутствует или отозвано. */

@@ -1,4 +1,4 @@
-import type { AuthUser, ProxyDocumentView } from '@gsk/shared';
+import type { AuthUser, NotificationPreferenceView, ProxyDocumentView } from '@gsk/shared';
 import type { BoardMeeting } from '../../types';
 
 /** Демо-пользователь: те же поля, что отдаёт /auth/me, плюс локальный пароль. */
@@ -171,6 +171,20 @@ export interface DemoNotification {
   createdAt: string;
 }
 
+/** Настройки уведомлений хранятся отдельно для каждого демо-пользователя. */
+export type DemoNotificationPreference = NotificationPreferenceView;
+
+/** Имитация привязки MAX: только флаг, никакого chat_id в демо-состоянии. */
+export interface DemoMaxBinding {
+  isBound: boolean;
+  boundAt: string | null;
+}
+
+export interface DemoPushSubscription {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
 // ---------------------- СПРИНТ 7: ОБХОДЫ И НАРУШЕНИЯ ----------------------
 
 export interface DemoMaintenanceCheckItem {
@@ -261,6 +275,9 @@ export interface DemoState {
   maintenanceLogs: DemoMaintenanceLog[];
   violations: DemoViolation[];
   notifications: DemoNotification[];
+  notificationPreferences: DemoNotificationPreference[];
+  maxBindings: Record<string, DemoMaxBinding>;
+  pushSubscriptions: Record<string, DemoPushSubscription[]>;
   meetings: BoardMeeting[];
   settings: DemoSettings;
 }

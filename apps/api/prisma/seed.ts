@@ -21,6 +21,20 @@ const twoMonthsAgo = periodMonthsAgo(2);
 
 const TARIFF_KOPECKS = 15_000; // 150 ₽ за 1 м² в месяц
 
+/** Спринт 8: все настройки уведомлений по умолчанию включены (в том числе notifyProxy). */
+const NOTIFICATION_PREF_DEFAULTS = {
+  remindMeters: true,
+  remindInvoices: true,
+  remindPolls: true,
+  notifyTickets: true,
+  notifyVehicleBlock: true,
+  notifyViolations: true,
+  notifyProxy: true,
+  channelInApp: true,
+  channelMax: true,
+  channelWebPush: true,
+} as const;
+
 const demoUsers = [
   {
     phone: '+79160000001',
@@ -350,10 +364,17 @@ async function main(): Promise<void> {
 
     await prisma.notificationPreference.upsert({
       where: { userId: user.id },
-      create: { userId: user.id },
+      create: { userId: user.id, ...NOTIFICATION_PREF_DEFAULTS },
       update: {},
     });
   }
+  // Спринт 8: бэкап для всех уже существующих пользователей (созданных не через seed
+  // или до появления некоторых флагов). Повторный seed не перезаписывает выбор пайщика.
+  const allUserIds = await prisma.user.findMany({ select: { id: true } });
+  await prisma.notificationPreference.createMany({
+    data: allUserIds.map(({ id }) => ({ userId: id, ...NOTIFICATION_PREF_DEFAULTS })),
+    skipDuplicates: true,
+  });
   console.log(`   👤 пользователей: ${users.size}`);
 
   for (const spot of demoSpots) {
@@ -887,6 +908,19 @@ async function main(): Promise<void> {
       },
     });
   }
+
+  // Спринт 8: демонстрационный ключ дедупликации Cron. Префикс SEED отделяет его
+  // от ключей реальных заданий (METER:, INVOICE:, POLL:), чтобы не глушить напоминания.
+  await prisma.reminderLog.createMany({
+    data: [
+      {
+        key: `SEED:METER_REMINDER:${user1Id}:${period}`,
+        userId: user1Id,
+        type: 'METER_REMINDER',
+      },
+    ],
+    skipDuplicates: true,
+  });
 
   // Три тестовых документа ГСК разных категорий.
   for (const document of [

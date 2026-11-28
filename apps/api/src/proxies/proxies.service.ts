@@ -8,6 +8,7 @@ import {
 import { Prisma, VoteAuditAction } from '@prisma/client';
 import {
   GOVERNANCE_MANAGER_ROLES,
+  NotificationType,
   calcVoteWeight,
   isSpotEligible,
 } from '@gsk/shared';
@@ -21,6 +22,7 @@ import type {
   ProxyVoteResult,
 } from '@gsk/shared';
 import { randomBytes } from 'node:crypto';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GovernanceStorageService } from '../storage/storage.service';
 
@@ -54,6 +56,7 @@ export class ProxiesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: GovernanceStorageService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private include() {
@@ -159,16 +162,15 @@ export class ProxiesService {
       where: { role: { in: GOVERNANCE_MANAGER_ROLES }, isActive: true },
       select: { id: true },
     });
-    if (board.length === 0) return;
-    await this.prisma.notification.createMany({
-      data: board.map((user) => ({
+    for (const user of board) {
+      await this.notifications.notify({
         userId: user.id,
-        type: 'PROXY',
+        type: NotificationType.PROXY,
         title: 'Новая доверенность на проверку',
         body: `${principalName} выдал доверенность представителю ${agentFullName}. Проверьте скан.`,
         link: '/admin/proxies',
-      })),
-    });
+      });
+    }
   }
 
   /** Отзыв доверенности собственником: ссылка перестаёт работать сразу. */

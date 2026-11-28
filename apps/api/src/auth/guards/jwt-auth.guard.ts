@@ -19,14 +19,23 @@ export class JwtAuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const request = context.switchToHttp().getRequest<Request & { user?: RequestUser }>();
+    const request = context.switchToHttp().getRequest<
+      Request & { user?: RequestUser; query?: Record<string, unknown> }
+    >();
     const header = request.headers.authorization;
-    if (!header?.startsWith('Bearer ')) {
+    // EventSource не умеет ставить Authorization: только для SSE допускаем ?token=.
+    const streamToken =
+      /\/portal\/notifications\/stream$/.test(request.path) &&
+      typeof request.query?.token === 'string'
+        ? request.query.token
+        : undefined;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : streamToken;
+    if (!token) {
       throw new UnauthorizedException('Требуется авторизация');
     }
 
     try {
-      const payload = await this.jwt.verifyAsync<RequestUser>(header.slice(7));
+      const payload = await this.jwt.verifyAsync<RequestUser>(token);
       if (!payload?.sub) throw new Error('empty sub');
       request.user = payload;
       return true;

@@ -1,4 +1,11 @@
-import type { PersonFlags } from '@gsk/shared';
+import type { NotificationType, PersonFlags } from '@gsk/shared';
+
+export type { NotificationPreferenceView } from '@gsk/shared';
+
+/** Статус привязки MAX: сам chat_id на frontend не отдаётся. */
+export interface MaxBindingStatus {
+  isBound: boolean;
+}
 
 export interface BoardMeeting {
   id: string;
@@ -142,7 +149,7 @@ export interface Vehicle {
 
 export interface AppNotification {
   id: string;
-  type: string;
+  type: NotificationType;
   title: string;
   body: string;
   link: string | null;

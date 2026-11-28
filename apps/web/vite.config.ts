@@ -13,6 +13,10 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
+        // Кастомный service worker: precache + push/notificationclick из src/sw.ts.
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
         // Обновления предлагаем пользователю баннером, а не перезагружаем страницу сами.
         registerType: 'prompt',
         // Регистрацию вызываем в main.tsx через useRegisterSW, чтобы показывать баннер.
@@ -34,8 +38,9 @@ export default defineConfig(({ mode }) => {
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
-        workbox: {
-          navigateFallback: `${base}index.html`,
+        // Свой service worker: precache + обработка push/notificationclick.
+        // registerType: 'prompt' и ручной registerSW в main.tsx сохраняем без изменений.
+        injectManifest: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
           // pdfmake с шрифтами — отдельный ленивый чанк, он больше 2 MiB.
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,

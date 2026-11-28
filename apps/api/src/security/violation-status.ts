@@ -1,3 +1,5 @@
+import { NotificationType } from '@gsk/shared';
+import type { NotificationService } from '../notifications/notification.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
 /** Владелец нарушения: владелец места или владелец авто по каноническому номеру. */
@@ -20,7 +22,10 @@ export async function findOwnerIdForViolation(
  * всегда актуален в момент запроса. BLOCKED не означает штраф: это только
  * пометка о приостановке автоматического проезда до устранения.
  */
-export async function expireOverdueViolations(prisma: PrismaService): Promise<void> {
+export async function expireOverdueViolations(
+  prisma: PrismaService,
+  notifications: NotificationService,
+): Promise<void> {
   const overdue = await prisma.violation.findMany({
     where: { status: 'WARNING_ACTIVE', deadlineAt: { lt: new Date() } },
     select: {
@@ -45,16 +50,12 @@ export async function expireOverdueViolations(prisma: PrismaService): Promise<vo
       plateNumber: violation.plateNumber,
     });
     if (!ownerId) continue;
-    const pref = await prisma.notificationPreference.findUnique({ where: { userId: ownerId } });
-    if (!pref?.notifyViolations || !pref.channelInApp) continue;
-    await prisma.notification.create({
-      data: {
-        userId: ownerId,
-        type: 'VIOLATION',
-        title: 'Срок устранения нарушения истёк',
-        body: `Проезд может быть приостановлен до устранения: ${violation.description}`,
-        link: '/violations',
-      },
+    await notifications.notify({
+      userId: ownerId,
+      type: NotificationType.VIOLATION,
+      title: 'Срок устранения нарушения истёк',
+      body: `Проезд может быть приостановлен до устранения: ${violation.description}`,
+      link: '/violations',
     });
   }
 }

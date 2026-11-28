@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, UserRole, type UserRole as Role } from '@gsk/shared';
 import { DEMO_MODE } from '../api/demo/flag';
@@ -5,9 +6,16 @@ import { useAuth } from '../auth/AuthContext';
 import { ConsentModal } from './ConsentModal';
 import { Icon } from './Icon';
 import { LegalLinks } from './LegalLinks';
+import { MaxChatMock } from './MaxChatMock';
 import { RolePill } from './ui';
 import { useApi } from '../hooks/useApi';
-import type { Spot } from '../types';
+import { useNotificationStream } from '../hooks/useNotificationStream';
+import type { NotificationPreferenceView, Spot } from '../types';
+import {
+  maxChatTextFor,
+  NOTIFICATIONS_READ_EVENT,
+  PREFERENCES_SAVED_EVENT,
+} from '../utils/notificationEvents';
 
 interface Tab {
   to: string;
@@ -46,6 +54,45 @@ export function AppLayout() {
   const accountantSpots = useApi<Spot[]>(
     user?.role === UserRole.ACCOUNTANT ? '/portal/spots' : null,
   );
+  const consentReady = Boolean(user?.pdnConsentAt);
+  const summary = useApi<{ unreadNotifications: number }>(
+    consentReady ? '/portal/summary' : null,
+  );
+  const preferences = useApi<NotificationPreferenceView>(
+    consentReady ? '/portal/notifications/preferences' : null,
+  );
+  const [liveUnread, setLiveUnread] = useState<number | null>(null);
+  const [maxMessage, setMaxMessage] = useState<string | null>(null);
+  const closeMaxChat = useCallback(() => setMaxMessage(null), []);
+  const unreadNotifications = liveUnread ?? summary.data?.unreadNotifications ?? 0;
+
+  useNotificationStream({
+    enabled: consentReady,
+    onUnread: (count) => setLiveUnread(count),
+    onNotification: (signal) => {
+      // Оптимистично +1, точное число придёт событием unread/опросом/REST.
+      setLiveUnread((current) => (current ?? summary.data?.unreadNotifications ?? 0) + 1);
+      summary.reload();
+      // MAX — необязательный канал; при выключенном канале мок не показываем.
+      if (preferences.data?.channelMax !== false) {
+        setMaxMessage(maxChatTextFor(signal));
+      }
+    },
+  });
+
+  useEffect(() => {
+    const refreshAfterRead = () => {
+      setLiveUnread(0);
+      summary.reload();
+    };
+    const refreshPreferences = () => preferences.reload();
+    window.addEventListener(NOTIFICATIONS_READ_EVENT, refreshAfterRead);
+    window.addEventListener(PREFERENCES_SAVED_EVENT, refreshPreferences);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_READ_EVENT, refreshAfterRead);
+      window.removeEventListener(PREFERENCES_SAVED_EVENT, refreshPreferences);
+    };
+  }, [summary.reload, preferences.reload]);
 
   if (!ready) {
     return (
@@ -115,6 +162,19 @@ export function AppLayout() {
               <span>{inAdmin ? 'В кабинет' : 'Панель управления'}</span>
             </NavLink>
           )}
+          <NavLink
+            to="/profile"
+            title="Уведомления"
+            aria-label={`Уведомления${unreadNotifications > 0 ? `, непрочитанных: ${unreadNotifications}` : ''}`}
+            className="relative rounded-xl p-2 text-slate-500 hover:bg-slate-100"
+          >
+            <Icon name="bell" size={20} />
+            {unreadNotifications > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                {unreadNotifications > 99 ? '99+' : unreadNotifications}
+              </span>
+            )}
+          </NavLink>
           <button
             type="button"
             title="Выйти"
@@ -150,6 +210,8 @@ export function AppLayout() {
         ))}
         {canAdmin && <TabLink to="/admin" label="Управление" icon="shield" end={false} mobile />}
       </nav>
+
+      <MaxChatMock message={maxMessage} onClose={closeMaxChat} />
     </div>
   );
 }

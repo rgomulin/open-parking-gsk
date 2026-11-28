@@ -20,27 +20,33 @@ export class UsersService {
       throw new ForbiddenException('Членом правления можно назначить только члена ГСК');
     }
     try {
-      return await this.prisma.user.create({
-        data: {
-          fullName: dto.fullName,
-          phone: dto.phone ?? null,
-          email: dto.email ?? null,
-          passwordHash: await hash(dto.password, 10),
-          role: dto.role as never,
-          isMember: dto.isMember,
-          isOwnerNonMember: dto.isOwnerNonMember,
-          isStaff: dto.isStaff,
-          egrnDetails: dto.egrnDetails ?? null,
-        },
-        select: {
-          id: true,
-          fullName: true,
-          phone: true,
-          email: true,
-          role: true,
-          ...flagsSelect,
-          egrnDetails: true,
-        },
+      const passwordHash = await hash(dto.password, 10);
+      return await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            fullName: dto.fullName,
+            phone: dto.phone ?? null,
+            email: dto.email ?? null,
+            passwordHash,
+            role: dto.role as never,
+            isMember: dto.isMember,
+            isOwnerNonMember: dto.isOwnerNonMember,
+            isStaff: dto.isStaff,
+            egrnDetails: dto.egrnDetails ?? null,
+          },
+          select: {
+            id: true,
+            fullName: true,
+            phone: true,
+            email: true,
+            role: true,
+            ...flagsSelect,
+            egrnDetails: true,
+          },
+        });
+        // Все флаги NotificationPreference по умолчанию true (значения БД).
+        await tx.notificationPreference.create({ data: { userId: user.id } });
+        return user;
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

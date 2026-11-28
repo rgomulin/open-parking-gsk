@@ -2,6 +2,41 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-28 17:55:24 +0300 — feat: notification system with bell, preferences and cron reminders (sprint 8)
+
+Выполнен промпт `prompts/08-notifications-max-push-cron.md`. Реализована сквозная система
+уведомлений на всех слоях.
+
+- **Общий слой:** `packages/shared/src/schemas/notifications.ts` — `NotificationType` (семь типов),
+  `NotificationChannel` (`IN_APP`/`MAX`/`WEB_PUSH`), соответствие события флагу, `canNotify` с
+  единой семантикой «отсутствующая запись или поле = включено», Zod-схемы и view-типы; 24 новых
+  unit-теста (всего 82 в пакете).
+- **БД:** миграция `20261128180000_sprint8_notifications` — enum `NotificationType`, перевод
+  `Notification.type`, индекс `(userId, createdAt, isRead)`, флаг `notifyProxy`, модель
+  `ReminderLog` с уникальным ключом. Миграция применена на локальную PostgreSQL, Prisma Client
+  пересоздан, seed воспроизводим и создаёт настройки для всех пользователей.
+- **API:** новый `NotificationService` пишет одну строку в БД и доставляет не более одного
+  сообщения в каждый канал, гася ошибки MAX и Web Push; все прежние прямые вызовы
+  `prisma.notification.create` заменены в биллинге, доверенностях, портале, security,
+  security-admin, moderation и violation-status. Добавлены `read-all`, `GET/PATCH preferences`,
+  SSE `GET .../stream`, ручки привязки MAX по одноразовому коду и подписки Web Push, публичный
+  webhook с проверкой `X-Max-Bot-Api-Secret`. JWT через `?token=` разрешён только на потоке
+  уведомлений (EventSource не умеет выставлять заголовок). При создании пользователя сразу
+  создаётся `NotificationPreference`.
+- **Cron:** `@nestjs/schedule`, таймзона `CRON_TIMEZONE`, три задания (счётчики, неоплаченные
+  квитанции, голосования с недостигнутым кворумом) с дедупликацией через `ReminderLog` и тихими
+  часами 22:00–08:00; ленивый переход в `BLOCKED` из Спринта 7 не изменён.
+- **Фронтенд:** колокольчик с бейджем в `AppLayout`, вкладки «Уведомления»/«Настройки» в
+  `ProfilePage`, `useNotificationStream` с откатом на опрос раз в 30 с, `MaxChatMock.tsx`
+  (обезличенный HTML/CSS-мок чата без реального бота), VAPID-подписка через `pushManager`.
+  PWA переведено на `injectManifest` с `apps/web/src/sw.ts` (precache и обработчики
+  `push`/`notificationclick`); баннер обновления `UpdateBanner` сохранён. Демо-слой обновлён до
+  версии 3.
+- **Проверено:** `pnpm typecheck`, `pnpm test` (82 теста shared + 8 smoke API), `pnpm build`,
+  `pnpm --filter @gsk/web build:demo`; HTTP-сценарии на локальном API (логин, настройки, read-all,
+  SSE, отказ webhook без секрета, создание пользователя с настройками); в браузере демо-сборки —
+  колокольчик, вкладки, мок чата MAX и счётчик без ошибок консоли. Пуш не делался.
+
 ## 2026-11-28 17:25:18 +0300 — docs: renumber MAX sprint and drop real bot from demo
 
 Отказались от реального чат-бота MAX в демо: репозиторий открытый, а регистрация бота требует

@@ -9,6 +9,7 @@ export * from './schemas/voting';
 export * from './schemas/governance';
 export * from './schemas/boardMeeting';
 export * from './schemas/billing';
+export * from './schemas/notifications';
 export * from './calculations';
 export * from './quorum';
 export * from './bankStatement';

@@ -10,8 +10,10 @@ import type {
   DemoInvoice,
   DemoMaintenanceLog,
   DemoMaintenanceTask,
+  DemoMaxBinding,
   DemoMeter,
   DemoNotification,
+  DemoNotificationPreference,
   DemoPoll,
   DemoReading,
   DemoSettings,
@@ -24,8 +26,8 @@ import type {
   DemoVote,
 } from './types';
 
-// Версия увеличена в Спринте 7: добавились чек-листы и нарушения.
-export const DEMO_STATE_VERSION = 2;
+// Версия увеличена в Спринте 8: добавились настройки уведомлений, MAX и Web Push.
+export const DEMO_STATE_VERSION = 3;
 
 /** Набор заведомо вымышленных реквизитов: реальных ПДн и банковских счетов здесь нет. */
 export const DEMO_BANK = {
@@ -530,6 +532,25 @@ export function createInitialState(): DemoState {
     },
   ];
 
+  const notificationPreferences: DemoNotificationPreference[] = users.map((user) => ({
+    userId: user.id,
+    remindMeters: true,
+    remindInvoices: true,
+    remindPolls: true,
+    notifyTickets: true,
+    notifyVehicleBlock: true,
+    notifyViolations: true,
+    notifyProxy: true,
+    channelInApp: true,
+    channelMax: true,
+    channelWebPush: true,
+  }));
+
+  const maxBindings: Record<string, DemoMaxBinding> = Object.fromEntries(
+    users.map((user) => [user.id, { isBound: false, boundAt: null }]),
+  );
+  const pushSubscriptions: Record<string, []> = {};
+
   const meetings: BoardMeeting[] = [
     {
       id: 'meeting-1', title: 'Заседание правления (демо)',
@@ -550,6 +571,7 @@ export function createInitialState(): DemoState {
   return {
     version: DEMO_STATE_VERSION, users, spots, meters, readings, invoices, funds, polls,
     votes, proxies, documents, tickets, ads, vehicles, alerts, maintenanceTasks, maintenanceLogs,
-    violations, notifications, meetings, settings,
+    violations, notifications, notificationPreferences, maxBindings, pushSubscriptions,
+    meetings, settings,
   };
 }

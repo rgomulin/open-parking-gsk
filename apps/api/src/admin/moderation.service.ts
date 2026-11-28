@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
-import { SECURITY_TICKET_CATEGORIES } from '@gsk/shared';
+import { NotificationType, SECURITY_TICKET_CATEGORIES } from '@gsk/shared';
 import type {
   AdQueryDto,
   AdView,
@@ -11,6 +11,7 @@ import type {
   VehicleAlertView,
 } from '@gsk/shared';
 import type { RequestUser } from '../common/current-user.decorator';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GovernanceStorageService } from '../storage/storage.service';
 
@@ -19,6 +20,7 @@ export class ModerationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: GovernanceStorageService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private assertTicketScope(ticket: { category: string }, user: RequestUser): void {
@@ -112,22 +114,18 @@ export class ModerationService {
     status: string,
     comment: string | null | undefined,
   ): Promise<void> {
-    const pref = await this.prisma.notificationPreference.findUnique({ where: { userId } });
-    if (!pref?.notifyTickets || !pref.channelInApp) return;
     const labels: Record<string, string> = {
       NEW: 'новая',
       IN_PROGRESS: 'в работе',
       RESOLVED: 'выполнена',
       REJECTED: 'отклонена',
     };
-    await this.prisma.notification.create({
-      data: {
-        userId,
-        type: 'TICKET',
-        title: 'Статус вашей заявки изменился',
-        body: `Заявка ${labels[status] ?? status}.${comment ? ` Комментарий: ${comment}` : ''}`,
-        link: '/tickets',
-      },
+    await this.notifications.notify({
+      userId,
+      type: NotificationType.TICKET,
+      title: 'Статус вашей заявки изменился',
+      body: `Заявка ${labels[status] ?? status}.${comment ? ` Комментарий: ${comment}` : ''}`,
+      link: '/tickets',
     });
   }
 

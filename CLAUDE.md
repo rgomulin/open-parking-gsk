@@ -150,6 +150,7 @@
   - Интеграция с официальным чат-ботом отечественного мессенджера **MAX** (`@maxhub/max-bot-api`, привязка `maxChatId`) и Web Push (VAPID).
   - Планировщик напоминаний (Cron): о передаче показаний счётчиков, новых квитанциях и приближающемся завершении голосований для набора кворума.
   - В демо (как статическом, так и с бэкендом) MAX и Web Push эмулируются HTML/CSS-моком чата: реальные токены бота и webhook не используются.
+  - **Реализовано:** `packages/shared/src/schemas/notifications.ts` (`NotificationType`/`NotificationChannel`, `canNotify`, Zod-схемы), миграция `20261128180000_sprint8_notifications` (enum, `notifyProxy`, `ReminderLog`, индекс), `NotificationService` с SSE и всеми тремя каналами, замена прямых `notification.create` во всех сервисах, ручки `/api/portal/notifications/{preferences,read-all,stream,max,push/*}` и публичный `/api/integrations/max/webhook`, `@nestjs/schedule` с тихими часами и дедупликацией. UI: колокольчик в `AppLayout` и вкладки в `ProfilePage`, `MaxChatMock.tsx`, `useNotificationStream`, service worker `src/sw.ts` (injectManifest). JWT для SSE допускается в `?token=` только на потоке уведомлений.
 
 - **Спринт 8.1. Полноценное демо с бэкендом:**
   - Подъём полного стека (NestJS + PostgreSQL + MinIO + Vite) одной командой, отдельная демо-БД, воспроизводимый seed с вымышленными данными и всеми ролями, сброс демо через API.

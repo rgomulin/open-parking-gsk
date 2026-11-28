@@ -13,6 +13,8 @@ import type {
   ViolationQueryDto,
   ViolationView,
 } from '@gsk/shared';
+import { NotificationType } from '@gsk/shared';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   maintenanceTaskView,
@@ -27,6 +29,7 @@ export class SecurityAdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: GovernanceStorageService,
+    private readonly notifications: NotificationService,
   ) {}
 
   // ------------------------- ЧЕК-ЛИСТЫ -------------------------------------
@@ -95,7 +98,7 @@ export class SecurityAdminService {
   // ------------------------- НАРУШЕНИЯ -------------------------------------
 
   async violations(query: ViolationQueryDto): Promise<ViolationView[]> {
-    await expireOverdueViolations(this.prisma);
+    await expireOverdueViolations(this.prisma, this.notifications);
     const violations = await this.prisma.violation.findMany({
       where: {
         ...(query.status ? { status: query.status } : {}),
@@ -117,10 +120,12 @@ export class SecurityAdminService {
     title: string,
     body: string,
   ): Promise<void> {
-    const pref = await this.prisma.notificationPreference.findUnique({ where: { userId } });
-    if (!pref?.notifyViolations || !pref.channelInApp) return;
-    await this.prisma.notification.create({
-      data: { userId, type: 'VIOLATION', title, body, link: '/violations' },
+    await this.notifications.notify({
+      userId,
+      type: NotificationType.VIOLATION,
+      title,
+      body,
+      link: '/violations',
     });
   }
 
@@ -199,7 +204,7 @@ export class SecurityAdminService {
     approverId: string,
     dto: ConfirmViolationDto,
   ): Promise<ViolationView> {
-    await expireOverdueViolations(this.prisma);
+    await expireOverdueViolations(this.prisma, this.notifications);
     const existing = await this.prisma.violation.findUnique({
       where: { id },
       include: { spot: { select: { ownerId: true } } },

@@ -368,6 +368,49 @@ Do not use: Telegram, WhatsApp, Google Auth, Apple ID, зарубежные S3/C
   `WARNING_ACTIVE` и `BLOCKED`. Демо-слой `apps/web/src/api/demo` (версия состояния увеличена до 2)
   реализует те же эндпоинты на `localStorage`; сброс демо-данных очищает и их.
 
+## Уведомления (Спринт 8)
+
+- **Общий контракт.** `packages/shared/src/schemas/notifications.ts`: `NotificationType`
+  (`METER_REMINDER`, `INVOICE`, `POLL`, `TICKET`, `VEHICLE_BLOCK`, `VIOLATION`, `PROXY`),
+  `NotificationChannel` (`IN_APP`, `MAX`, `WEB_PUSH`), `NOTIFICATION_EVENT_FLAG`,
+  `canNotify(pref, type, channel)`, Zod-схемы настроек и view-типы. Отсутствующая запись
+  `NotificationPreference` или отсутствующее поле трактуется как «включено» — раньше проверки
+  `!== false` и `!pref?.flag` в разных сервисах противоречили друг другу.
+- **Диспетчер.** `NotificationService.notify()` делает одну запись `Notification` (только при
+  включённом `IN_APP`) и не более одной доставки в каждый из остальных каналов, при этом ошибки
+  MAX и Web Push гасятся и не роняют оплату/заявку/голосование. Все прежние прямые вызовы
+  `prisma.notification.create` в биллинге, доверенностях, портале, охране, модерации и
+  `violation-status.ts` заменены на диспетчер. Уведомление об оплате квитанции, новой
+  доверенности, заявке, нарушении и «Мешает выехать» сохранило свои текст и ссылки.
+- **Портальные ручки.** `GET /api/portal/notifications` (50 последних),
+  `PATCH /api/portal/notifications/:id/read`, `POST .../read-all`,
+  `GET/PATCH .../preferences`, `GET .../stream` (SSE: `notification`, `unread`, `_ping`),
+  `GET .../max`, `POST .../max/bind`, `DELETE .../max`, `GET .../push/vapid-public-key`,
+  `POST .../push/subscribe`, `DELETE .../push/unsubscribe`. Счётчик непрочитанных уже был в
+  `/api/portal/summary`. `EventSource` не умеет ставить `Authorization`, поэтому JWT для SSE
+  принимается только в `?token=` и только на `/api/portal/notifications/stream`.
+- **UI.** «Колокольчик» с бейджем в шапке, вкладки «Уведомления»/«Настройки» в профиле:
+  семь типов событий и три канала, «Прочитать все», привязка MAX по одноразовому коду,
+  Web Push через `pushManager.subscribe`. `GET /api/users/me` по-прежнему отдаёт `notifPrefs`.
+- **Cron.** `@nestjs/schedule`, таймзона `CRON_TIMEZONE` (по умолчанию `Europe/Moscow`),
+  задания `CRON_METER_REMINDER`, `CRON_INVOICE_REMINDER`, `CRON_POLL_REMINDER` (по умолчанию
+  09:00, 10:00, 11:00), `POLL_REMINDER_HOURS`. Повторным прогонам мешает уникальный ключ
+  `ReminderLog` (`METER:<userId>:<YYYY-MM>`, `INVOICE:<invoiceId>`, `POLL:<pollId>:<userId>:24h`);
+  в тихие часы 22:00–08:00 ключ резервируется, а отправка пропускается. Переход `BLOCKED`
+  из Спринта 7 остался ленивым, без Cron.
+- **MAX и Web Push в демо.** Реальный бот не регистрируется: в статическом демо и в будущем демо
+  с бэкендом каналы показываются HTML/CSS-моком чата (`MaxChatMock.tsx`) с обезличенным текстом
+  и пометкой «Демо — сообщение не отправлялось». Бэкенд-код MAX и VAPID работает только при
+  наличии env-переменных, в демо их нет и внешних вызовов не происходит. Переменные:
+  `MAX_BOT_TOKEN`, `MAX_API_URL`, `MAX_WEBHOOK_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+  `VAPID_SUBJECT`, `CRON_TIMEZONE`; приватные ключи и токен — только на сервере. Service worker
+  собран через `injectManifest` из `apps/web/src/sw.ts` (precache + `push`/`notificationclick`),
+  баннер `UpdateBanner` из Спринта 7 продолжает работать.
+- **Миграция и демо.** `20261128180000_sprint8_notifications`: enum `NotificationType`, индекс
+  `Notification(userId, createdAt, isRead)`, `notifyProxy`, таблица `ReminderLog`. Seed создаёт
+  настройки для всех пользователей и один воспроизводимый `ReminderLog` с префиксом `SEED:`;
+  демо-состояние `apps/web/src/api/demo` обновлено до версии 3 (настройки, мок-сообщения, сброс).
+
 ## Заседания правления
 
 - В личном кабинете есть вкладка «Заседания» для `CHAIRMAN`, `BOARD_MEMBER` и `ADMIN`.
@@ -553,11 +596,10 @@ Source: GitHub Actions`, затем запушить в `main` (или нажа�
 новая сборка, `UpdateBanner` показывает «Доступна новая версия сайта» с кнопками «Обновить»
 (вызывает `updateServiceWorker(true)`) и «Позже». Данные пользователя при этом сохраняются.
 
-## Следующие спринты (8, 8.1, 8.2)
+## Следующие спринты (8.1, 8.2)
 
-Спринт 8 — система уведомлений: настраиваемые напоминания и каналы (`NotificationPreference`),
-интеграция с MAX и Web Push (VAPID), Cron-напоминания о счётчиках, квитанциях и завершающихся
-голосованиях; в обоих демо MAX и Web Push эмулируются моком чата без реального бота и токенов.
+Спринт 8 завершён: система уведомлений с «колокольчиком», настройками каналов и Cron-напоминаниями;
+MAX и Web Push в демо показаны моком чата, настоящий бот не регистрируется.
 Спринт 8.1 — полноценное демо с настоящим бэкендом (PostgreSQL, MinIO, NestJS) на вымышленных данных.
 Спринт 8.2 — эмуляция MAX и Web Push в этом демо с бэкендом. Остаются в дорожной карте: реальная проверка УКЭП
 (Госключ/ФНС), ЕСИА для привязки номера к личности, импорт реестра из Excel и деплой в РФ.
