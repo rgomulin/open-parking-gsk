@@ -11,11 +11,14 @@
 - 2 vCPU, 4 ГБ RAM, 30–40 ГБ SSD.
 - Docker Engine + `docker compose` plugin (устанавливаются отдельно до деплоя;
   скрипт ниже только проверяет их наличие).
-- Caddy или Nginx+certbot для HTTPS, `sudo`, `curl`, `cron`/systemd timer,
-  `tzdata` (`Europe/Moscow`), синхронизация времени.
+- Caddy уже установлен на хосте и завершает HTTPS; второй Caddy в Docker
+  **не поднимаем** (конфликт 80/443). `sudo`, `curl`, `cron`/systemd timer,
+  `tzdata` (`Europe/Moscow`), синхронизация времени, fail2ban.
 - Node.js/pnpm на сервере не нужны: образы собираются локально/в CI и
-  доставляются в registry. PostgreSQL и MinIO не публикуются наружу — только
-  внутренняя Docker-сеть.
+  доставляются в registry. В Docker только `api`, `postgres` и `minio`:
+  PostgreSQL не публикуется на хост вообще, API и MinIO — только на
+  `127.0.0.1` для хостового Caddy. Статика веба лежит на хосте и раздаётся
+  тем же Caddy.
 
 ## 2. Подготовка пользователя и каталогов
 
@@ -52,6 +55,25 @@ bash scripts/vps/bootstrap-backend-user.sh
 Повторный запуск идемпотентен: пользователь, ключ, каталоги и sudoers не
 создаются заново и не дублируются.
 
+### Выбор портов при конфликтах
+
+На VPS могут уже работать другие сайты и БД, поэтому перед настройкой скрипт
+проверяет слушаемые порты через `ss -lnt` (при отсутствии — `netstat`) и
+выбирает свободные.
+
+- `VPS_API_PORT` (по умолчанию `3001`) и `VPS_MINIO_PORT` (`9000`) — базовые
+  значения. Если порт занят другим сервисом, берётся следующий свободный из
+  диапазона `VPS_PORT_SCAN_LIMIT` (20 портов). Свой уже поднятый контейнер
+  распознаётся по имени `opengsk` — его порт сохраняется.
+- `VPS_PORT_STRATEGY=auto` — выбрать свободный; `strict` — упасть с ошибкой,
+  если базовый порт занят.
+- Выбранные значения записываются в `scripts/vps/.env.ports.local` (игнорируется
+  Git) и при повторных запусках перекрывают базовые из `.env.local`. Чтобы
+  выбрать порты заново, удалите `.env.ports.local`.
+- Caddy остаётся на хосте: `/api` → `127.0.0.1:<API_PORT>`, `files.домен` →
+  `127.0.0.1:<MINIO_PORT>`, статика → каталог веба на хосте. PostgreSQL
+  собственного проекта порт на хост не публикует, поэтому чужой `5432` не мешает.
+
 ### Проверка перед установкой
 
 ```bash
@@ -81,9 +103,12 @@ bash scripts/vps/bootstrap-backend-user.sh
 
 ## 3. Следующие шаги спринта
 
-- `Dockerfile` для `apps/api` (multi-stage) и `apps/web` (статическая сборка).
-- `docker-compose.prod.yml`: API, PostgreSQL, MinIO, Caddy; только внутренняя
-  сеть для БД и хранилища; `MINIO_PUBLIC_ENDPOINT` — HTTPS-домен для подписанных
+- `Dockerfile` для `apps/api` (multi-stage). Веб собирается отдельно, а готовый
+  `apps/web/dist` кладётся на хост — отдельный nginx-контейнер не нужен.
+- `docker-compose.prod.yml`: только API, PostgreSQL и MinIO. API и MinIO
+  публикуются на `127.0.0.1` на выбранные порты, PostgreSQL — только во
+  внутренней сети. Caddy остаётся на хосте и проксирует `/api` и `files.домен`,
+  а также раздаёт статику. `MINIO_PUBLIC_ENDPOINT` — HTTPS-домен для подписанных
   ссылок на фото/сканы.
 - Продовый `.env` в `/srv/opengsk/config/.env` (права `0600`):
   `DATABASE_URL`, `JWT_SECRET`, `WEB_ORIGIN`, MinIO, VAPID, CRON-настройки.

@@ -17,6 +17,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${VPS_ENV_FILE:-${SCRIPT_DIR}/.env.local}"
+# Сгенерированный файл с выбранными портами перекрывает базовые значения из .env.local.
+PORT_FILE="${VPS_PORT_FILE:-$(dirname "$ENV_FILE")/.env.ports.local}"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 log() { printf '[vps] %s\n' "$*"; }
@@ -46,6 +48,10 @@ esac
 set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
+if [[ -f "$PORT_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$PORT_FILE"
+fi
 set +a
 
 expand_path() {
@@ -68,6 +74,10 @@ VPS_BACKEND_KEY_PATH="${VPS_BACKEND_KEY_PATH:-}"
 VPS_BASE_DIR="${VPS_BASE_DIR:-/srv/opengsk}"
 COMPOSE_REL_PATH="${COMPOSE_REL_PATH:-app/docker-compose.prod.yml}"
 USE_ROOT_ACCESS="${USE_ROOT_ACCESS:-true}"
+VPS_API_PORT="${VPS_API_PORT:-3001}"
+VPS_MINIO_PORT="${VPS_MINIO_PORT:-9000}"
+VPS_PORT_SCAN_LIMIT="${VPS_PORT_SCAN_LIMIT:-20}"
+VPS_PORT_STRATEGY="${VPS_PORT_STRATEGY:-auto}"
 
 [[ -n "$VPS_HOST" ]] || die "Не задан VPS_HOST"
 [[ -n "$VPS_BACKEND_KEY_PATH" ]] || die "Не задан VPS_BACKEND_KEY_PATH"
@@ -75,6 +85,16 @@ USE_ROOT_ACCESS="${USE_ROOT_ACCESS:-true}"
 [[ "$VPS_BASE_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || die "Некорректный VPS_BASE_DIR: $VPS_BASE_DIR"
 [[ "$COMPOSE_REL_PATH" =~ ^[A-Za-z0-9_./-]+$ ]] || die "Некорректный COMPOSE_REL_PATH: $COMPOSE_REL_PATH"
 [[ "$VPS_SSH_PORT" =~ ^[0-9]+$ ]] || die "Некорректный VPS_SSH_PORT: $VPS_SSH_PORT"
+for port_var in VPS_API_PORT VPS_MINIO_PORT; do
+  port_value="${!port_var}"
+  [[ "$port_value" =~ ^[0-9]+$ ]] || die "Некорректный $port_var: $port_value"
+  (( port_value >= 1024 && port_value <= 65535 )) || die "$port_var вне диапазона 1024-65535: $port_value"
+done
+[[ "$VPS_PORT_SCAN_LIMIT" =~ ^[0-9]+$ ]] || die "Некорректный VPS_PORT_SCAN_LIMIT: $VPS_PORT_SCAN_LIMIT"
+case "$VPS_PORT_STRATEGY" in
+  auto|strict) ;;
+  *) die "VPS_PORT_STRATEGY должен быть auto или strict" ;;
+esac
 
 case "$USE_ROOT_ACCESS" in
   true|TRUE|1|yes|YES) USE_ROOT=true ;;
@@ -148,17 +168,112 @@ if [[ "$USE_ROOT" == "true" && -f "$ROOT_KEY" ]]; then
   REPORT_SSH_KEY="$ROOT_KEY"
 fi
 
+# --- Выбор свободных портов на VPS (у чужого софта и БД порты могут быть заняты) ---
+remote_choose_ports() {
+  [[ -f "$REPORT_SSH_KEY" ]] || return 1
+  ssh "${SSH_OPTS[@]}" -i "$REPORT_SSH_KEY" "${REPORT_SSH_USER}@${VPS_HOST}" 'bash -s' \
+    -- "$VPS_API_PORT" "$VPS_MINIO_PORT" "$VPS_PORT_SCAN_LIMIT" "$VPS_PORT_STRATEGY" <<'REMOTE_PORTS'
+set -uo pipefail
+API_BASE="$1"
+MINIO_BASE="$2"
+LIMIT="$3"
+STRATEGY="$4"
+
+port_in_use() {
+  local p="$1"
+  if command -v ss >/dev/null 2>&1; then
+    ss -lnt 2>/dev/null | awk -v port=":$p" '$4 ~ port"$" {found=1} END{exit !found}'
+    return $?
+  fi
+  if command -v netstat >/dev/null 2>&1; then
+    netstat -lnt 2>/dev/null | awk -v port=":$p" '$4 ~ port"$" {found=1} END{exit !found}'
+    return $?
+  fi
+  return 2
+}
+
+port_used_by_gsk() {
+  local p="$1"
+  command -v docker >/dev/null 2>&1 || return 1
+  docker ps --format '{{.Names}} {{.Ports}}' 2>/dev/null \
+    | grep -F 'opengsk' | grep -F ":${p}->" >/dev/null 2>&1
+}
+
+choose_port() {
+  local base="$1" reserved="${2:-}" p last rc
+  last=$((base + LIMIT - 1))
+  for ((p=base; p<=last; p++)); do
+    if (( p > 65535 )); then break; fi
+    if [[ -n "$reserved" && "$p" == "$reserved" ]]; then continue; fi
+    if port_used_by_gsk "$p"; then printf '%s' "$p"; return 0; fi
+    port_in_use "$p"
+    rc=$?
+    case "$rc" in
+      0) continue ;;
+      1) printf '%s' "$p"; return 0 ;;
+      2) printf '[port] нет ss/netstat — оставляем %s как есть\n' "$base" >&2; printf '%s' "$base"; return 0 ;;
+    esac
+  done
+  return 1
+}
+
+API_PORT="$(choose_port "$API_BASE" "")" || {
+  printf '[port] нет свободного порта для API в диапазоне %s-%s\n' "$API_BASE" "$((API_BASE + LIMIT - 1))" >&2
+  exit 1
+}
+MINIO_PORT="$(choose_port "$MINIO_BASE" "$API_PORT")" || {
+  printf '[port] нет свободного порта для MinIO в диапазоне %s-%s\n' "$MINIO_BASE" "$((MINIO_BASE + LIMIT - 1))" >&2
+  exit 1
+}
+if [[ "$STRATEGY" == "strict" ]]; then
+  if [[ "$API_PORT" != "$API_BASE" ]]; then
+    printf '[port] strict: порт %s для API занят (выбран %s)\n' "$API_BASE" "$API_PORT" >&2
+    exit 1
+  fi
+  if [[ "$MINIO_PORT" != "$MINIO_BASE" ]]; then
+    printf '[port] strict: порт %s для MinIO занят (выбран %s)\n' "$MINIO_BASE" "$MINIO_PORT" >&2
+    exit 1
+  fi
+fi
+[[ "$API_PORT" == "$API_BASE" ]] || printf '[port] API: %s занят, выбран %s\n' "$API_BASE" "$API_PORT" >&2
+[[ "$MINIO_PORT" == "$MINIO_BASE" ]] || printf '[port] MinIO: %s занят, выбран %s\n' "$MINIO_BASE" "$MINIO_PORT" >&2
+printf 'API_PORT=%s\nMINIO_PORT=%s\n' "$API_PORT" "$MINIO_PORT"
+REMOTE_PORTS
+}
+
+API_PORT="$VPS_API_PORT"
+MINIO_PORT="$VPS_MINIO_PORT"
+PORTS_SELECTED=false
+if CHOSEN_PORTS="$(remote_choose_ports)"; then
+  API_PORT="$(printf '%s\n' "$CHOSEN_PORTS" | sed -n 's/^API_PORT=//p' | head -n 1)"
+  MINIO_PORT="$(printf '%s\n' "$CHOSEN_PORTS" | sed -n 's/^MINIO_PORT=//p' | head -n 1)"
+  if [[ -n "$API_PORT" && -n "$MINIO_PORT" ]]; then
+    PORTS_SELECTED=true
+  else
+    API_PORT="$VPS_API_PORT"
+    MINIO_PORT="$VPS_MINIO_PORT"
+    log "ВНИМАНИЕ: сервер не вернул выбранные порты — используем API=$API_PORT, MinIO=$MINIO_PORT"
+  fi
+else
+  if [[ "$VPS_PORT_STRATEGY" == "strict" && "$MODE" == "apply" ]]; then
+    die "Не удалось подтвердить порты на VPS (VPS_PORT_STRATEGY=strict)"
+  fi
+  log "ВНИМАНИЕ: не удалось проверить порты на VPS — используем API=$API_PORT, MinIO=$MINIO_PORT"
+fi
+
 # --- Отчёт о состоянии VPS (только чтение) ---
 remote_report() {
   log "Собираю отчёт по VPS (под $REPORT_SSH_USER, без изменений)"
   if ssh "${SSH_OPTS[@]}" -i "$REPORT_SSH_KEY" "${REPORT_SSH_USER}@${VPS_HOST}" 'bash -s' \
-    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "$PUB_KEY" "$MODE" <<'REMOTE_REPORT'
+    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "$PUB_KEY" "$MODE" "$API_PORT" "$MINIO_PORT" <<'REMOTE_REPORT'
 set -uo pipefail
 USER_NAME="$1"
 BASE_DIR="$2"
 COMPOSE_REL="$3"
 PUB_KEY="$4"
 MODE="$5"
+API_PORT="$6"
+MINIO_PORT="$7"
 
 OK_COUNT=0
 MISSING_COUNT=0
@@ -351,18 +466,44 @@ if command -v docker >/dev/null 2>&1; then
     miss "docker daemon не отвечает" "проверить Docker Engine и права пользователя"
   fi
 fi
+port_in_use() {
+  local p="$1"
+  ss -lnt 2>/dev/null | awk -v port=":$p" '$4 ~ port"$" {found=1} END{exit !found}'
+}
+port_used_by_gsk() {
+  local p="$1"
+  command -v docker >/dev/null 2>&1 || return 1
+  docker ps --format '{{.Names}} {{.Ports}}' 2>/dev/null \
+    | grep -F 'opengsk' | grep -F ":${p}->" >/dev/null 2>&1
+}
 if command -v ss >/dev/null 2>&1; then
-  for p in 22 80 443 3001 5432 9000 9001; do
-    if ss -lnt 2>/dev/null | awk -v port=":$p" '$4 ~ port"$" {found=1} END{exit !found}'; then
+  PORT_LIST="$(printf '%s\n' 22 80 443 "$API_PORT" "$MINIO_PORT" 5432 | sort -n -u | tr '\n' ' ')"
+  for p in $PORT_LIST; do
+    if port_in_use "$p"; then
       ok "port $p: listening"
     fi
   done
-  PUBLIC_DB="$(ss -lnt 2>/dev/null | awk '$4 ~ /:(5432|9000|9001)$/ && $4 !~ /127\.0\.0\.1/ {print $4}')"
-  if [[ -n "$PUBLIC_DB" ]]; then
-    warn "БД/MinIO слушаются на внешних интерфейсах: $PUBLIC_DB"
+  if port_used_by_gsk "$API_PORT"; then
+    ok "API port $API_PORT: занят нашим контейнером"
+  elif port_in_use "$API_PORT"; then
+    warn "API port $API_PORT: занят другим сервисом"
   else
-    ok "БД/MinIO не опубликованы на всех интерфейсах"
+    ok "API port $API_PORT: свободен"
   fi
+  if port_used_by_gsk "$MINIO_PORT"; then
+    ok "MinIO port $MINIO_PORT: занят нашим контейнером"
+  elif port_in_use "$MINIO_PORT"; then
+    warn "MinIO port $MINIO_PORT: занят другим сервисом"
+  else
+    ok "MinIO port $MINIO_PORT: свободен"
+  fi
+  PUBLIC_MINIO="$(ss -lnt 2>/dev/null | awk -v mp=":$MINIO_PORT" '$4 ~ mp"$" && $4 !~ /127\.0\.0\.1/ {print $4}')"
+  if [[ -n "$PUBLIC_MINIO" ]]; then
+    warn "MinIO слушается на внешних интерфейсах: $PUBLIC_MINIO — проверьте Caddy/ufw"
+  else
+    ok "MinIO не опубликован на всех интерфейсах"
+  fi
+  ok "PostgreSQL проекта не публикуется на хост — конфликт с чужим 5432 не мешает"
 else
   warn "ss недоступен — проверить порты вручную"
 fi
@@ -374,7 +515,8 @@ if (( MISSING_COUNT > 0 )); then
 fi
 printf 'Базовый набор: apt update && apt install -y sudo curl ufw cron tzdata ca-certificates fail2ban\n'
 printf 'Docker: официальный репозиторий Docker Engine 24+ + docker-compose-plugin\n'
-printf 'HTTPS: Caddy в контейнере (80/443, автоматические сертификаты)\n'
+printf 'HTTPS: Caddy на хосте (80/443); /api → 127.0.0.1:%s, files → 127.0.0.1:%s\n' "$API_PORT" "$MINIO_PORT"
+printf 'Выбранные порты: API=%s, MinIO=%s; PostgreSQL не публикуется на хост\n' "$API_PORT" "$MINIO_PORT"
 printf 'COMPOSE_REL: %s (проверить после появления docker-compose.prod.yml)\n' "$COMPOSE_REL"
 if [[ "$MODE" == "dry-run" ]]; then
   printf 'Режим --dry-run: изменения на VPS НЕ выполнялись\n'
@@ -413,6 +555,7 @@ print_local_plan() {
   else
     printf '[PLAN] root не используется (USE_ROOT_ACCESS=false)\n'
   fi
+  printf '[PLAN] порты: API=127.0.0.1:%s, MinIO=127.0.0.1:%s (Caddy остаётся на хосте)\n' "$API_PORT" "$MINIO_PORT"
   printf '[PLAN] создать пользователя %s (если его нет) и каталоги %s/{app,config,backups,logs,data}\n' "$VPS_BACKEND_USER" "$VPS_BASE_DIR"
   printf '[PLAN] установить pub-ключ в authorized_keys без дублей\n'
   printf '[PLAN] установить /usr/local/sbin/opengsk-deploy и sudoers opengsk-backend (whitelist команд)\n'
@@ -427,12 +570,13 @@ remote_provision() {
   log "Подключаюсь под $VPS_ROOT_USER для однократной настройки сервера"
 
   ssh "${SSH_OPTS[@]}" -i "$ROOT_KEY" "${VPS_ROOT_USER}@${VPS_HOST}" 'bash -s' \
-    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "$PUB_KEY" <<'REMOTE_SCRIPT'
+    -- "$VPS_BACKEND_USER" "$VPS_BASE_DIR" "$COMPOSE_REL_PATH" "$PUB_KEY" "$API_PORT" <<'REMOTE_SCRIPT'
 set -euo pipefail
 USER_NAME="$1"
 BASE_DIR="$2"
 COMPOSE_REL="$3"
 PUB_KEY="$4"
+API_PORT="$5"
 
 rlog() { printf '[vps] %s\n' "$*"; }
 command -v useradd >/dev/null 2>&1 || { echo 'ERROR: useradd не найден' >&2; exit 1; }
@@ -500,11 +644,11 @@ case "$ACTION" in
   restart) docker compose -f "$COMPOSE_FILE" restart ;;
   ps)      docker compose -f "$COMPOSE_FILE" ps ;;
   logs)    docker compose -f "$COMPOSE_FILE" logs --tail 200 ;;
-  health)  curl -fsS http://127.0.0.1:3001/api/health ;;
+  health)  curl -fsS http://127.0.0.1:__API_PORT__/api/health ;;
   *) echo 'Usage: opengsk-deploy {pull|up|restart|ps|logs|health}' >&2; exit 2 ;;
 esac
 WRAPPER_EOF
-sed -i "s|__BASE_DIR__|$BASE_DIR|g" "$WRAPPER_TMP"
+sed -i -e "s|__BASE_DIR__|$BASE_DIR|g" -e "s|__API_PORT__|$API_PORT|g" "$WRAPPER_TMP"
 if ! cmp -s "$WRAPPER_TMP" "$WRAPPER"; then
   install -m 0750 -o root -g root "$WRAPPER_TMP" "$WRAPPER"
   rlog "Обновлён $WRAPPER"
@@ -566,8 +710,21 @@ fi
 REMOTE_VERIFY
 }
 
+save_ports() {
+  [[ "$PORTS_SELECTED" == "true" ]] || return 0
+  cat > "$PORT_FILE" <<EOF
+# Сгенерировано bootstrap-backend-user.sh — не редактировать вручную.
+# Удалите файл, чтобы выбрать порты заново на основе .env.local.
+VPS_API_PORT=$API_PORT
+VPS_MINIO_PORT=$MINIO_PORT
+EOF
+  chmod 600 "$PORT_FILE"
+  log "Порты сохранены в $PORT_FILE: API=$API_PORT, MinIO=$MINIO_PORT"
+}
+
 case "$MODE" in
   apply)
+    save_ports
     if [[ "$USE_ROOT" == "true" ]]; then
       remote_provision
       verify_backend
