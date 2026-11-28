@@ -290,6 +290,8 @@ OK_COUNT=0
 MISSING_COUNT=0
 WARN_COUNT=0
 MISSING_LIST=""
+CAN_ROOT=false
+[[ "$(id -u)" == "0" ]] && CAN_ROOT=true
 
 ok() { OK_COUNT=$((OK_COUNT + 1)); printf '[OK] %s\n' "$*"; }
 warn() { WARN_COUNT=$((WARN_COUNT + 1)); printf '[WARN] %s\n' "$*"; }
@@ -345,39 +347,55 @@ done
 # Фаервол может быть не ufw: проверяем распространённые альтернативы.
 check_firewall() {
   local status count
-  if command -v ufw >/dev/null 2>&1; then
-    status="$(ufw status 2>/dev/null | head -n 1)"
-    if [[ "$status" =~ [Aa]ctive ]]; then
-      ok "фаервол: ufw (active)"
+  if command -v ufw >/dev/null 2>&1 || [[ -x /usr/sbin/ufw ]]; then
+    if [[ "$CAN_ROOT" == "true" ]]; then
+      status="$(ufw status 2>/dev/null | head -n 1)"
+      if [[ "$status" =~ [Aa]ctive ]]; then
+        ok "фаервол: ufw (active)"
+      else
+        warn "ufw установлен, но не активен (${status:-статус недоступен})"
+      fi
     else
-      warn "ufw установлен, но не активен (${status:-статус недоступен})"
+      ok "фаервол: ufw установлен (статус проверяется под root)"
     fi
     return 0
   fi
-  if command -v firewall-cmd >/dev/null 2>&1; then
-    status="$(firewall-cmd --state 2>/dev/null || printf 'unknown')"
-    if [[ "$status" == "running" ]]; then
-      ok "фаервол: firewalld (running)"
+  if command -v firewall-cmd >/dev/null 2>&1 || [[ -x /usr/bin/firewall-cmd ]]; then
+    if [[ "$CAN_ROOT" == "true" ]]; then
+      status="$(firewall-cmd --state 2>/dev/null || printf 'unknown')"
+      if [[ "$status" == "running" ]]; then
+        ok "фаервол: firewalld (running)"
+      else
+        warn "firewalld установлен, но не запущен ($status)"
+      fi
     else
-      warn "firewalld установлен, но не запущен ($status)"
+      ok "фаервол: firewalld установлен (состояние проверяется под root)"
     fi
     return 0
   fi
-  if command -v nft >/dev/null 2>&1; then
-    count="$(nft list ruleset 2>/dev/null | wc -l | tr -d ' ')"
-    if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 0 )); then
-      ok "фаервол: nftables (строк правил: $count)"
+  if command -v nft >/dev/null 2>&1 || [[ -x /usr/sbin/nft ]]; then
+    if [[ "$CAN_ROOT" == "false" ]]; then
+      ok "фаервол: nftables установлен (правила проверяются под root)"
     else
-      warn "nftables установлен, но набор правил пуст"
+      count="$(nft list ruleset 2>/dev/null | wc -l | tr -d ' ')"
+      if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 0 )); then
+        ok "фаервол: nftables (строк правил: $count)"
+      else
+        warn "nftables установлен, но набор правил пуст"
+      fi
     fi
     return 0
   fi
-  if command -v iptables >/dev/null 2>&1; then
-    count="$(iptables -S 2>/dev/null | wc -l | tr -d ' ')"
-    if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 3 )); then
-      ok "фаервол: iptables (правил: $count)"
+  if command -v iptables >/dev/null 2>&1 || [[ -x /usr/sbin/iptables ]]; then
+    if [[ "$CAN_ROOT" == "false" ]]; then
+      ok "фаервол: iptables установлен (правила проверяются под root)"
     else
-      warn "iptables есть, но активных правил нет"
+      count="$(iptables -S 2>/dev/null | wc -l | tr -d ' ')"
+      if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 3 )); then
+        ok "фаервол: iptables (правил: $count)"
+      else
+        warn "iptables есть, но активных правил нет"
+      fi
     fi
     return 0
   fi
@@ -582,13 +600,17 @@ else
   miss "cgroups не смонтированы — Docker не запустится" "проверить загрузку ядра и /sys/fs/cgroup"
   DOCKER_RESOURCES_OK=false
 fi
-if grep -qi 'overlay' /proc/filesystems 2>/dev/null || modprobe -n -q overlay 2>/dev/null; then
+OVERLAY_MODULE="/lib/modules/$(uname -r)/kernel/fs/overlayfs/overlay.ko"
+if grep -qi 'overlay' /proc/filesystems 2>/dev/null \
+  || command -v modprobe >/dev/null 2>&1 || [[ -x /sbin/modprobe ]] \
+  || [[ -f "$OVERLAY_MODULE" ]]; then
   ok "overlayfs: доступен (модуль может загрузиться при старте Docker)"
 else
   warn "overlayfs недоступен — Docker будет использовать другой storage driver"
   DOCKER_RESOURCES_WARN=true
 fi
-if command -v iptables >/dev/null 2>&1 || command -v iptables-nft >/dev/null 2>&1; then
+if command -v iptables >/dev/null 2>&1 || command -v iptables-nft >/dev/null 2>&1 \
+  || [[ -x /usr/sbin/iptables ]] || [[ -x /usr/sbin/iptables-nft ]]; then
   ok "iptables для Docker NAT: есть"
 else
   miss "iptables не найден — Docker не сможет настроить NAT" "apt install -y iptables"
