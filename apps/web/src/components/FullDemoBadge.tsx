@@ -34,6 +34,12 @@ export function FullDemoBadge() {
           <span className="rounded-full bg-amber-300/70 px-2 py-0.5">
             Демо с бэкендом (тестовые данные)
           </span>
+          <span
+            title="Настоящий звонок не совершается, договор с оператором связи владелец системы заключает самостоятельно"
+            className="rounded-full border border-amber-400 bg-white/80 px-2 py-0.5"
+          >
+            Звонок-сброс: эмуляция
+          </span>
           <button
             type="button"
             onClick={() => void reset()}

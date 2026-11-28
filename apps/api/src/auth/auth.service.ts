@@ -42,17 +42,19 @@ export class AuthService {
     return this.buildAuth(user!);
   }
 
-  /** Запрос звонка-сброса: код печатается в консоли бэкенда (mock-провайдер). */
+  /** Эмуляция звонка-сброса: «входящий» номер и код показываются на экране входа. */
   async requestFlashCall(dto: FlashCallRequestDto): Promise<FlashCallChallenge> {
-    const { expiresAt, requestId } = await this.flashCall.request(dto.phone);
+    const { expiresAt, requestId, incomingPhone } = await this.flashCall.request(dto.phone);
     return {
       requestId,
       expiresInSeconds: Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / 1000)),
+      incomingPhone,
+      emulated: true,
     };
   }
 
   async verifyFlashCall(dto: FlashCallVerifyDto): Promise<AuthResponse> {
-    const valid = await this.flashCall.verify(dto.phone, dto.code);
+    const valid = await this.flashCall.verify(dto.phone, dto.code, dto.requestId);
     if (!valid) throw new UnauthorizedException('Неверный или истёкший код звонка-сброса');
 
     const user = await this.prisma.user.findUnique({

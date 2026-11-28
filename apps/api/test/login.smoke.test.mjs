@@ -97,6 +97,33 @@ test('неверный пароль отклоняется', async () => {
   assert.equal(response.status, 401, 'неверный пароль должен отклоняться');
 });
 
+test('эмуляция звонка-сброса: код из «входящего» номера одноразовый', async () => {
+  const request = await post('flash-call/request', { phone });
+  assert.ok(
+    request.status === 200 || request.status === 201,
+    `запрос вызова вернул ${request.status}`,
+  );
+  const challenge = await request.json();
+  assert.equal(challenge.emulated, true, 'реальный шлюз не должен использоваться');
+  assert.match(challenge.incomingPhone ?? '', /^\+7800\d{7}$/);
+  const code = challenge.incomingPhone.slice(-4);
+
+  const wrongCode = code === '0000' ? '1111' : '0000';
+  const wrong = await post('flash-call/verify', {
+    phone,
+    code: wrongCode,
+    requestId: challenge.requestId,
+  });
+  assert.equal(wrong.status, 401, 'неверный код должен отклоняться');
+
+  const good = await post('flash-call/verify', { phone, code, requestId: challenge.requestId });
+  assert.ok(good.status === 200 || good.status === 201, 'верный код должен пускать в кабинет');
+  assert.equal((await good.json()).user?.id, userId);
+
+  const reused = await post('flash-call/verify', { phone, code, requestId: challenge.requestId });
+  assert.equal(reused.status, 401, 'один и тот же код нельзя использовать дважды');
+});
+
 test('гостевой маршрут доверенности доступен без JWT', async () => {
   const response = await fetch(`${baseUrl}/api/proxy-vote/not-a-real-token`);
   assert.equal(response.status, 404, 'неизвестный токен должен отклоняться без требования входа');

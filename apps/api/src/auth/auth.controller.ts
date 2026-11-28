@@ -39,7 +39,7 @@ export class AuthController {
     return this.auth.loginByEmail(dto);
   }
 
-  /** Способ входа №3: звонок-сброс (Flash Call) через российский шлюз. */
+  /** Способ входа №3: звонок-сброс в режиме эмуляции (реальный шлюз не подключён). */
   @Public()
   @Post('flash-call/request')
   requestFlashCall(
