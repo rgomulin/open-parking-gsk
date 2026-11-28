@@ -22,6 +22,8 @@ const paths: Record<string, string[]> = {
   car: ['M5 16v3', 'M19 16v3', 'M4 16h16v-5l-2-5H6l-2 5z', 'M7 13h2', 'M15 13h2'],
   checklist: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M3 6l1.5 1.5L7 5', 'M3 12l1.5 1.5L7 11', 'M3 18l1.5 1.5L7 17'],
   violation: ['M12 3 2 20h20L12 3z', 'M12 9v5', 'M12 17h.01'],
+  chevronLeft: ['M15 18l-6-6 6-6'],
+  chevronRight: ['M9 18l6-6-6-6'],
 };
 
 interface IconProps extends SVGProps<SVGSVGElement> {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, UserRole, type UserRole as Role } from '@gsk/shared';
 import { DEMO_FULL_MODE, DEMO_MODE } from '../api/demo/flag';
@@ -61,6 +61,36 @@ export function AppLayout() {
   const preferences = useApi<NotificationPreferenceView>(
     consentReady ? '/portal/notifications/preferences' : null,
   );
+  // Горизонтальное меню на десктопе: вкладок больше, чем ширина экрана (особенно у ADMIN).
+  const desktopNavRef = useRef<HTMLDivElement>(null);
+  const [navEdges, setNavEdges] = useState({ left: false, right: false });
+  const syncNavEdges = useCallback(() => {
+    const el = desktopNavRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const next = { left: el.scrollLeft > 2, right: el.scrollLeft < maxScroll - 2 };
+    setNavEdges((prev) =>
+      prev.left === next.left && prev.right === next.right ? prev : next,
+    );
+  }, []);
+  useEffect(() => {
+    syncNavEdges();
+    const el = desktopNavRef.current;
+    if (!el) return;
+    el.addEventListener('scroll', syncNavEdges, { passive: true });
+    window.addEventListener('resize', syncNavEdges);
+    return () => {
+      el.removeEventListener('scroll', syncNavEdges);
+      window.removeEventListener('resize', syncNavEdges);
+    };
+  }, [syncNavEdges]);
+  // Состав вкладок зависит от роли и асинхронных данных (например, мест бухгалтера).
+  useEffect(() => {
+    syncNavEdges();
+  });
+  const scrollNav = (direction: -1 | 1) => {
+    desktopNavRef.current?.scrollBy({ left: direction * 240, behavior: 'smooth' });
+  };
   const [liveUnread, setLiveUnread] = useState<number | null>(null);
   const [maxMessage, setMaxMessage] = useState<string | null>(null);
   const closeMaxChat = useCallback(() => setMaxMessage(null), []);
@@ -187,11 +217,39 @@ export function AppLayout() {
         </div>
 
         <nav className="hidden border-t border-slate-100 md:block">
-          <div className="mx-auto flex max-w-5xl gap-1 px-4">
-            {visibleTabs.map((tab) => (
-              <TabLink key={tab.to} {...tab} />
-            ))}
-            {canAdmin && <TabLink to="/admin" label="Управление" icon="shield" end={false} />}
+          <div className="relative mx-auto max-w-5xl px-4">
+            <div
+              ref={desktopNavRef}
+              onScroll={syncNavEdges}
+              className="no-scrollbar flex gap-1 overflow-x-auto scroll-smooth whitespace-nowrap pr-8"
+            >
+              {visibleTabs.map((tab) => (
+                <TabLink key={tab.to} {...tab} />
+              ))}
+              {canAdmin && <TabLink to="/admin" label="Управление" icon="shield" end={false} />}
+            </div>
+            {navEdges.left && (
+              <button
+                type="button"
+                aria-label="Прокрутить меню влево"
+                title="Прокрутить меню влево"
+                onClick={() => scrollNav(-1)}
+                className="absolute inset-y-0 left-0 flex items-center bg-gradient-to-r from-white via-white to-transparent pl-4 pr-6 text-slate-600 hover:text-brand-700"
+              >
+                <Icon name="chevronLeft" size={16} />
+              </button>
+            )}
+            {navEdges.right && (
+              <button
+                type="button"
+                aria-label="Прокрутить меню вправо"
+                title="Прокрутить меню вправо"
+                onClick={() => scrollNav(1)}
+                className="absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-white via-white to-transparent pr-4 pl-6 text-slate-600 hover:text-brand-700"
+              >
+                <Icon name="chevronRight" size={16} />
+              </button>
+            )}
           </div>
         </nav>
       </header>
@@ -240,7 +298,7 @@ function TabLink({
           ? `flex min-w-[68px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-2 text-[10px] font-medium ${
               isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-500'
             }`
-          : `border-b-2 px-3 py-3 text-sm font-medium ${
+          : `shrink-0 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium ${
               isActive
                 ? 'border-brand-600 text-brand-700'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
