@@ -52,6 +52,24 @@ bash scripts/vps/bootstrap-backend-user.sh
 Повторный запуск идемпотентен: пользователь, ключ, каталоги и sudoers не
 создаются заново и не дублируются.
 
+### Проверка перед установкой
+
+```bash
+./scripts/vps/bootstrap-backend-user.sh --check       # или --vps-report
+./scripts/vps/bootstrap-backend-user.sh --dry-run
+```
+
+- `--check` / `--vps-report` — только читает состояние VPS и печатает отчёт:
+  ОС, CPU/RAM/диск, часовой пояс и NTP, наличие Docker/compose plugin, sudo,
+  curl, ufw, cron, fail2ban, состояние sshd и пользователя, ключ в
+  `authorized_keys`, каталоги и их права, wrapper/sudoers, Docker-контейнеры и
+  порты. В конце — `OK / MISSING / WARN` и список того, что нужно доустановить.
+- `--dry-run` — тот же отчёт плюс план локальных и удалённых действий. Ни
+  локальные ключи, ни VPS не изменяются.
+- Оба режима подключаются под root, если `USE_ROOT_ACCESS=true` и root-ключ
+  есть, иначе под бэкенд-пользователем. Единственное возможное локальное
+  изменение — запись отпечатка хоста в `known_hosts` при первом подключении.
+
 ### Флаг root-доступа
 
 `USE_ROOT_ACCESS` — **локальный** флаг в `.env.local`, а не настройка sshd.
