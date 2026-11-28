@@ -311,7 +311,7 @@ export function ProfilePage() {
                   className="btn-secondary !px-3 !py-1.5 text-xs"
                   onClick={() => void simulate()}
                 >
-                  Смоделировать напоминание
+                  Показать в чате MAX (демо)
                 </button>
               )}
               <button
