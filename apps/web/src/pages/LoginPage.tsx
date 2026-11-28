@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api/client';
-import { DEMO_MODE, DEMO_PASSWORD, DEMO_QUICK_LOGIN } from '../api/demo/flag';
+import { DEMO_FULL_MODE, DEMO_MODE, DEMO_PASSWORD, DEMO_QUICK_LOGIN } from '../api/demo/flag';
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/Icon';
 import { LegalLinks } from '../components/LegalLinks';
@@ -28,6 +28,13 @@ const demoUsers = DEMO_MODE ? DEMO_QUICK_LOGIN : [
 const loginPassword = DEMO_MODE ? DEMO_PASSWORD : LOCAL_DEMO_PASSWORD;
 const defaultPhone = DEMO_MODE ? DEMO_QUICK_LOGIN[3].phone : '+79160000004';
 
+/** Вымышленный «входящий» номер: последние 4 цифры — код подтверждения. */
+function formatIncomingPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length !== 11 || !digits.startsWith('7')) return phone;
+  return `+7 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7, 9)}-${digits.slice(9)}`;
+}
+
 export function LoginPage() {
   const { loginPhone, loginEmail, requestFlashCall, verifyFlashCall, user } = useAuth();
   const navigate = useNavigate();
@@ -38,6 +45,11 @@ export function LoginPage() {
   const [password, setPassword] = useState(loginPassword);
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(false);
+  const [incomingCall, setIncomingCall] = useState<{
+    requestId: string;
+    incomingPhone: string;
+    expiresInSeconds: number;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,12 +94,18 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      if (!challenge) {
+      if (!challenge || !incomingCall) {
         const result = await requestFlashCall(flashPhone);
+        setIncomingCall({
+          requestId: result.requestId,
+          incomingPhone: result.incomingPhone ?? '',
+          expiresInSeconds: result.expiresInSeconds,
+        });
         setChallenge(true);
-        setError(`Код отправлен звонком-сбросом, действует ${result.expiresInSeconds} сек.`);
+        setCode('');
+        setError(null);
       } else {
-        await verifyFlashCall(flashPhone, code);
+        await verifyFlashCall(flashPhone, code, incomingCall.requestId);
         navigate('/', { replace: true });
       }
     } catch (err) {
@@ -123,6 +141,8 @@ export function LoginPage() {
                   setMode(value);
                   setError(null);
                   setChallenge(false);
+                  setIncomingCall(null);
+                  setCode('');
                 }}
                 className={`rounded-lg px-2 py-2 text-xs font-semibold transition-colors ${
                   mode === value ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'
@@ -176,6 +196,11 @@ export function LoginPage() {
             </form>
           ) : (
             <form onSubmit={(event) => void submitFlash(event)} className="space-y-4">
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <strong>Эмуляция входа.</strong> Реальный звонок не совершается и номер никуда не
+                передаётся: «входящий» вызов и его код показываются прямо здесь. Боевой шлюз не
+                подключён — договор с оператором связи владелец системы заключает самостоятельно.
+              </p>
               <div>
                 <label className="label" htmlFor="flash-phone">
                   Номер телефона
@@ -189,10 +214,32 @@ export function LoginPage() {
                   disabled={challenge}
                 />
               </div>
+              {challenge && incomingCall && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-3 rounded-2xl border-2 border-brand-200 bg-brand-50/70 p-4 shadow-sm"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xl text-white">
+                    ☎
+                  </span>
+                  <span>
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-brand-700">
+                      Эмулируемый входящий вызов
+                    </span>
+                    <span className="block font-mono text-lg font-bold text-slate-900">
+                      {formatIncomingPhone(incomingCall.incomingPhone)}
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      Введите последние 4 цифры · {incomingCall.expiresInSeconds} сек.
+                    </span>
+                  </span>
+                </div>
+              )}
               {challenge && (
                 <div>
                   <label className="label" htmlFor="flash-code">
-                    4 цифры из звонка-сброса
+                    Последние 4 цифры номера
                   </label>
                   <input
                     id="flash-code"
@@ -204,19 +251,30 @@ export function LoginPage() {
                     placeholder="0000"
                     autoFocus
                   />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChallenge(false);
+                      setIncomingCall(null);
+                      setCode('');
+                      setError(null);
+                    }}
+                    className="mt-2 text-xs font-medium text-brand-700 underline decoration-brand-300 underline-offset-2"
+                  >
+                    Запросить новый вызов
+                  </button>
                 </div>
               )}
               {error && (
                 <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{error}</p>
               )}
               <button type="submit" className="btn w-full" disabled={busy}>
-                {busy ? 'Проверяем…' : challenge ? 'Подтвердить код' : 'Позвонить мне'}
+                {busy ? 'Проверяем…' : challenge ? 'Войти с кодом' : 'Позвонить мне'}
               </button>
               <p className="flex items-start gap-2 text-xs text-slate-500">
                 <Icon name="bell" size={16} className="mt-0.5 shrink-0" />
-                {DEMO_MODE
-                  ? 'В демо-режиме подойдёт любой 4-значный код — звонок не совершается.'
-                  : 'В локальной разработке 4-значный код выводится в консоли бэкенда (мок-реализация Flash Call).'}
+                Код — последние 4 цифры показанного номера. Никакие данные в реальный шлюз не
+                передаются.
               </p>
             </form>
           )}
@@ -226,7 +284,15 @@ export function LoginPage() {
           <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
             <strong>Все данные вымышленные.</strong> ФИО, телефоны, адреса, номера автомобилей и
             банковские реквизиты созданы только для демонстрации — реальных персональных данных
-            здесь нет. Демо работает полностью в браузере, без бэкенда и базы данных.
+            здесь нет. Демо работает полностью в браузере, без бэкенда и базы данных. Звонок-сброс
+            эмулируется, реальные договоры с операторами связи заключает владелец системы.
+          </p>
+        )}
+        {DEMO_FULL_MODE && (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <strong>Полное демо с бэкендом.</strong> Звонок-сброс тоже эмулируется: «входящий» номер
+            и код приходят от тестового API, настоящий шлюз не используется и договоры не
+            заключаются.
           </p>
         )}
 

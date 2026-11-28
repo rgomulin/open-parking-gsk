@@ -27,6 +27,8 @@ export const flashCallRequestSchema = z.object({
 export const flashCallVerifySchema = z.object({
   phone: phoneSchema,
   code: z.string().regex(/^\d{4}$/, 'Код состоит из 4 цифр'),
+  /** Связывает подтверждение с конкретным запросом (эмуляция или будущий шлюз). */
+  requestId: z.string().optional(),
 });
 
 /** Явное согласие на обработку ПДн (152-ФЗ): чекбокс без предзаполнения. */

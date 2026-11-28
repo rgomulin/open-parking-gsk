@@ -82,6 +82,19 @@ class DemoHttpError extends Error {
   }
 }
 
+/** Эмуляция звонка-сброса живёт только в памяти страницы, как и остальное демо. */
+interface DemoFlashChallenge {
+  phone: string;
+  code: string;
+  requestId: string;
+  incomingPhone: string;
+  expiresAt: number;
+}
+
+const flashChallenges = new Map<string, DemoFlashChallenge>();
+const flashByPhone = new Map<string, string>();
+const FLASH_TTL_MS = 60 * 1000;
+
 function ensure(condition: unknown, message: string, status = 400, code?: string): void {
   if (!condition) throw new DemoHttpError(status, message, code);
 }
@@ -357,10 +370,42 @@ export async function handleDemoRequest(path: string, options: DemoRequest): Pro
       return created({ accessToken: `demo:${found!.id}`, user: publicUser(found!) });
     }
     if (pathname === '/auth/flash-call/request') {
-      return ok({ requestId: demoId('flash'), expiresInSeconds: 60 });
+      const phone = text(dto.phone);
+      const code = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+      const middle = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+      const incomingPhone = `+7800${middle}${code}`;
+      const requestId = demoId('flash');
+      flashChallenges.set(requestId, {
+        phone,
+        code,
+        requestId,
+        incomingPhone,
+        expiresAt: Date.now() + FLASH_TTL_MS,
+      });
+      flashByPhone.set(phone, requestId);
+      return ok({
+        requestId,
+        expiresInSeconds: FLASH_TTL_MS / 1000,
+        incomingPhone,
+        emulated: true,
+      });
     }
     if (pathname === '/auth/flash-call/verify') {
       const phone = text(dto.phone);
+      const requestId = text(dto.requestId) || flashByPhone.get(phone) || '';
+      const challenge = flashChallenges.get(requestId);
+      ensure(
+        challenge && challenge.phone === phone && challenge.expiresAt >= Date.now(),
+        'Код неверный или истёк. Запросите новый вызов.',
+        401,
+      );
+      ensure(
+        text(dto.code) === challenge!.code,
+        'Неверные последние 4 цифры номера входящего вызова.',
+        401,
+      );
+      flashChallenges.delete(requestId);
+      if (flashByPhone.get(phone) === requestId) flashByPhone.delete(phone);
       const found = state.users.find((item) => item.phone === phone);
       ensure(found, 'Демо-телефон не найден. Используйте номер из списка быстрого входа.', 404);
       saveDemoState(state);

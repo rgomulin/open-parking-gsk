@@ -15,7 +15,7 @@ interface AuthContextValue {
   loginPhone: (dto: LoginByPhoneDto) => Promise<void>;
   loginEmail: (dto: LoginByEmailDto) => Promise<void>;
   requestFlashCall: (phone: string) => Promise<FlashCallChallenge>;
-  verifyFlashCall: (phone: string, code: string) => Promise<void>;
+  verifyFlashCall: (phone: string, code: string, requestId?: string) => Promise<void>;
   acceptConsent: () => Promise<void>;
   refreshUser: () => Promise<void>;
   logout: () => void;
@@ -83,11 +83,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           body: { phone },
           token: null,
         }),
-      verifyFlashCall: async (phone, code) => {
+      verifyFlashCall: async (phone, code, requestId) => {
         applyAuth(
           await api<AuthResponse>('/auth/flash-call/verify', {
             method: 'POST',
-            body: { phone, code },
+            body: { phone, code, requestId },
             token: null,
           }),
         );

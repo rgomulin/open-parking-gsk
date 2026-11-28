@@ -18,6 +18,12 @@ export function DemoBadge() {
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5 text-[11px] font-semibold text-amber-900">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-amber-300/70 px-2 py-0.5">Демо-режим (тестовые данные)</span>
+          <span
+            title="Настоящий звонок не совершается, договор с оператором связи владелец системы заключает самостоятельно"
+            className="rounded-full border border-amber-400 bg-white/80 px-2 py-0.5"
+          >
+            Звонок-сброс: эмуляция
+          </span>
           <span className="hidden font-normal sm:inline">Пароль: {DEMO_PASSWORD}</span>
           <Link
             to="/proxy-vote/demo-proxy-token-2026"

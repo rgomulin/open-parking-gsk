@@ -37,9 +37,13 @@ export interface AuthResponse {
 }
 
 export interface FlashCallChallenge {
-  /** requestId нужен только для сопоставления запроса в логах разработки. */
+  /** Идентификатор запроса: передаётся обратно при подтверждении кода. */
   requestId: string;
   expiresInSeconds: number;
+  /** Номер «входящего» вызова в эмуляции; последние 4 цифры — код. */
+  incomingPhone?: string;
+  /** Эмуляция: реальный шлюз звонков-сбросов не используется. */
+  emulated?: boolean;
 }
 
 export interface PortalSummary {
