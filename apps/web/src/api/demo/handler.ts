@@ -4,6 +4,8 @@ import {
   canNotify,
   NotificationChannel,
   normalizePlateNumber,
+  parseRegistryRows,
+  registryImportRowSchema,
   UserRole,
 } from '@gsk/shared';
 import type { NotificationPreferenceView, NotificationType } from '@gsk/shared';
@@ -13,6 +15,7 @@ import { demoPhotoUrl, demoScanUrl } from './data';
 import { DEMO_PASSWORD } from './flag';
 import { xlsxBlob, pdfBlob } from './exportBlob';
 import { demoHash, demoId, getDemoState, saveDemoState } from './store';
+import * as XLSX from 'xlsx';
 import type {
   DemoAlert,
   DemoInvoice,
@@ -880,6 +883,107 @@ export async function handleDemoRequest(path: string, options: DemoRequest): Pro
       if (typeof dto.isStaff === 'boolean') user!.isStaff = dto.isStaff;
       saveDemoState(state);
       return ok({ ...publicUser(user!), _count: { spots: spotsOfUser(state, user!.id).length } });
+    }
+    // ---------------- ИМПОРТ РЕЕСТРА (Спринт 9.4) ----------------
+    if (pathname === '/admin/registry/preview' && method === 'POST') {
+      requireRole(requireUser(state, options.token), ['ADMIN']);
+      const file = body instanceof FormData ? body.get('file') : null;
+      ensure(
+        file && typeof (file as File).arrayBuffer === 'function',
+        'Прикрепите файл .xlsx',
+        400,
+      );
+      const workbook = XLSX.read(await (file as File).arrayBuffer(), { type: 'array' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      ensure(sheet, 'В файле нет листов', 400);
+      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+        defval: '',
+        raw: false,
+      });
+      return ok(parseRegistryRows(raw));
+    }
+    if (pathname === '/admin/registry/import' && method === 'POST') {
+      requireRole(requireUser(state, options.token), ['ADMIN']);
+      const rows = Array.isArray(dto.rows) ? dto.rows : [];
+      ensure(rows.length > 0, 'Нет строк для импорта', 400);
+      const seen = new Set<string>();
+      const result = {
+        createdUsers: 0,
+        updatedUsers: 0,
+        createdSpots: 0,
+        updatedSpots: 0,
+        skippedRows: 0,
+        temporaryPasswords: [] as Array<{ login: string; password: string }>,
+      };
+      for (const raw of rows) {
+        const parsed = registryImportRowSchema.safeParse(raw);
+        if (!parsed.success) {
+          result.skippedRows += 1;
+          continue;
+        }
+        const item = parsed.data;
+        const login = item.phone ?? item.email ?? '';
+        if (seen.has(login)) {
+          result.skippedRows += 1;
+          continue;
+        }
+        seen.add(login);
+
+        let user = state.users.find(
+          (candidate) =>
+            (Boolean(item.phone) && candidate.phone === item.phone) ||
+            (Boolean(item.email) && candidate.email === item.email),
+        );
+        if (!user) {
+          user = {
+            id: demoId('u'),
+            phone: item.phone ?? null,
+            email: item.email ?? null,
+            fullName: item.fullName,
+            role: item.role,
+            isMember: item.isMember,
+            isOwnerNonMember: item.isOwnerNonMember,
+            isStaff: item.isStaff,
+            egrnDetails: item.egrnDetails ?? null,
+            pdnConsentAt: null,
+            createdAt: new Date().toISOString(),
+            password: DEMO_PASSWORD,
+          };
+          state.users.push(user);
+          result.createdUsers += 1;
+          result.temporaryPasswords.push({ login, password: DEMO_PASSWORD });
+        } else {
+          user.fullName = item.fullName;
+          user.role = item.role;
+          user.isMember = item.isMember;
+          user.isOwnerNonMember = item.isOwnerNonMember;
+          user.isStaff = item.isStaff;
+          user.egrnDetails = item.egrnDetails ?? null;
+          result.updatedUsers += 1;
+        }
+
+        if (item.spotNumber) {
+          const area = (item.areaSqm ?? '0').replace(',', '.');
+          const spot = state.spots.find((candidate) => candidate.number === item.spotNumber);
+          if (spot) {
+            spot.ownerId = user.id;
+            spot.level = item.level ?? null;
+            spot.areaSqm = area;
+            result.updatedSpots += 1;
+          } else {
+            state.spots.push({
+              id: demoId('spot'),
+              number: item.spotNumber,
+              level: item.level ?? null,
+              areaSqm: area,
+              ownerId: user.id,
+            });
+            result.createdSpots += 1;
+          }
+        }
+      }
+      saveDemoState(state);
+      return ok(result);
     }
     if (pathname === '/settings' && method === 'GET') {
       requireRole(requireUser(state, options.token), FINANCE_ROLES);

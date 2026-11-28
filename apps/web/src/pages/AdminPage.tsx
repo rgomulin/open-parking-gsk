@@ -17,6 +17,7 @@ import type {
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { EvidenceActions } from '../components/EvidenceActions';
+import { RegistryImportPanel } from '../components/RegistryImportPanel';
 import {
   ErrorBox,
   formatMoney,
@@ -943,6 +944,8 @@ export function AdminPage() {
           </NavLink>
         </div>
       </section>
+
+      {isAdmin && <RegistryImportPanel />}
     </div>
   );
 }

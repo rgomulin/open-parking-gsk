@@ -182,6 +182,10 @@
     в одной транзакции (только `ADMIN`). Работает в полном демо через API и в лёгком демо
     через мок-слой. Реальные MAX/Flash Call не затрагиваются.
   - Промпт: `prompts/09.4-registry-import.md`.
+  - **Реализовано:** `packages/shared/src/registry.ts` (общий разбор строк) и `registry.test.ts`;
+    API — `RegistryService`/`RegistryController` с эндпоинтами `POST /api/admin/registry/preview`
+    и `/import` (только `ADMIN`, транзакция, временные пароли новым пользователям); мок-слой
+    лёгкого демо — те же эндпоинты через `xlsx`; UI — `RegistryImportPanel.tsx` в `/admin`.
 
 - **Спринт 9.5. Финализация PWA:**
   - Кнопка установки PWA (`beforeinstallprompt`), баннер отсутствия сети, уточнённый манифест
