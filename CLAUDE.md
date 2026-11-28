@@ -177,6 +177,18 @@
   - Реальный российский шлюз НЕ подключается: использование внешних сервисов пропущено, владелец системы самостоятельно заключает договор и решает вопросы 152-ФЗ. `FullDemoBadge` и страница входа помечают вход как эмуляцию.
   - **Реализовано:** `FlashCallProvider.request/verify` расширены `incomingPhone` и `requestId`, `AuthService` возвращает `emulated: true`, smoke-тест в `apps/api/test/login.smoke.test.mjs` проверяет неверный/верный/повторный код, `FullDemoBadge` получил плашку.
 
+- **Спринт 9.4. Импорт реестра пайщиков и машино-мест из Excel:**
+  - Загрузка `.xlsx` администратором, предпросмотр с ошибками по строкам и применение импорта
+    в одной транзакции (только `ADMIN`). Работает в полном демо через API и в лёгком демо
+    через мок-слой. Реальные MAX/Flash Call не затрагиваются.
+  - Промпт: `prompts/09.4-registry-import.md`.
+
+- **Спринт 9.5. Финализация PWA:**
+  - Кнопка установки PWA (`beforeinstallprompt`), баннер отсутствия сети, уточнённый манифест
+    (apple-touch-icon, shortcuts) и проверка иконок 192/512; service worker и UpdateBanner
+    остаются на месте.
+  - Промпт: `prompts/09.5-pwa-polish.md`.
+
 - **Спринт 10. Подготовка продакшн-инфраструктуры и развёртывание на VPS в РФ (152-ФЗ):**
   - Multi-stage `Dockerfile` для `apps/api` и `apps/web`, `docker-compose.prod.yml` с автоматическим HTTPS (Caddy/Nginx), закрытыми от внешнего мира PostgreSQL и MinIO.
   - Скрипты ежедневного резервного копирования (`scripts/backup.sh`), настройки безопасности сервера (`scripts/setup-vps.sh`) и пошаговая инструкция `docs/DEPLOY_VPS_RU.md` для развёртывания в РФ (Selectel / Timeweb Cloud / Yandex Cloud).
