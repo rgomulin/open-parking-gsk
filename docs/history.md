@@ -2,6 +2,19 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 02:32:41 +0300 — docs: switch image delivery to docker save over SSH
+
+Вместо registry на VPS выбрана доставка образов через `docker save` и SSH
+(`docker load`). Registry не поднимается, tar-архивы на сервере не хранятся.
+
+- `docs/DEPLOY_VPS_RU.md` обновлён: локальная сборка → `docker save` → SSH →
+  `docker load` через sudo-wrapper → `opengsk-deploy up` → удаление старых тегов.
+- Отмечено, что `docker load` всё равно размещает слои в `/var/lib/docker`;
+  хранится только текущий набор образов, для чистки в wrapper будут добавлены
+  действия `load` и `prune-project` вместе с Dockerfile/compose.
+- Prep-запись от 23:06 про registry оставлена как описание тогдашнего плана.
+  Пуш не делался.
+
 ## 2026-11-29 02:12:30 +0300 — ops: install Docker on VPS without touching other sites
 
 Под root установлены Docker Engine и compose plugin из официального

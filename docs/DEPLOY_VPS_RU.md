@@ -19,8 +19,10 @@
   на `/` (норма 20480 MiB), systemd, cgroups v1/v2, overlayfs и `iptables` для
   NAT. Нехватка RAM/диска или отсутствие cgroups/iptables — `MISSING`,
   пограничные значения — `WARN`.
-- Node.js/pnpm на сервере не нужны: образы собираются локально/в CI и
-  доставляются в registry. В Docker только `api`, `postgres` и `minio`:
+- Node.js/pnpm на сервере не нужны: образы собираются локально, упаковываются
+  через `docker save` и доставляются на VPS по SSH (`docker load`). **Registry на
+  VPS не поднимается**, tar-архивы после загрузки удаляются. В Docker только
+  `api`, `postgres` и `minio`:
   PostgreSQL не публикуется на хост вообще, API и MinIO — только на
   `127.0.0.1` для хостового Caddy. Статика веба лежит на хосте и раздаётся
   тем же Caddy.
@@ -131,3 +133,21 @@ bash scripts/vps/bootstrap-backend-user.sh
 - `scripts/backup.sh` — ежедневный `pg_dump` + снимок volume MinIO в
   `/srv/opengsk/backups/{daily,weekly}`; daily хранится 7 дней, weekly — 4 копии.
   Запуск через cron под `opengsk-backend`.
+
+### Доставка образов без registry
+
+Решение: не поднимать registry и не хранить на VPS образы в виде tar-архивов.
+Схема деплоя:
+
+1. Локально собираются образы API и web (multi-stage `Dockerfile`).
+2. `docker save` → поток через SSH → `docker load` на VPS под
+   `opengsk-backend` через root-owned wrapper `gsk-deploy`.
+3. Архив на VPS не сохраняется; после `load` запускается `opengsk-deploy up`.
+4. Старые теги проекта удаляются targeted-очисткой (только образы с меткой
+   проекта), чтобы в локальном store Docker оставался текущий набор.
+
+Оговорка: `docker load` всё равно раскладывает слои в `/var/lib/docker` — это
+устройство самого Docker, избежать этого нельзя. Мы не держим registry и не
+храним tar, а также чистим старые версии, поэтому постоянно хранится только
+текущий набор образов. Для этого в `gsk-deploy` будут добавлены действия
+`load` и `prune-project`; они появятся вместе с `Dockerfile`/compose.
