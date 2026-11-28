@@ -61,9 +61,10 @@ bash scripts/vps/bootstrap-backend-user.sh
 
 - `--check` / `--vps-report` — только читает состояние VPS и печатает отчёт:
   ОС, CPU/RAM/диск, часовой пояс и NTP, наличие Docker/compose plugin, sudo,
-  curl, ufw, cron, fail2ban, состояние sshd и пользователя, ключ в
-  `authorized_keys`, каталоги и их права, wrapper/sudoers, Docker-контейнеры и
-  порты. В конце — `OK / MISSING / WARN` и список того, что нужно доустановить.
+  curl, ufw, cron, Caddy (бинарник, сервис или контейнер) и fail2ban (клиент и
+  сервис), состояние sshd и пользователя, ключ в `authorized_keys`, каталоги и
+  их права, wrapper/sudoers, Docker-контейнеры и порты. В конце —
+  `OK / MISSING / WARN` и список того, что нужно доустановить.
 - `--dry-run` — тот же отчёт плюс план локальных и удалённых действий. Ни
   локальные ключи, ни VPS не изменяются.
 - Оба режима подключаются под root, если `USE_ROOT_ACCESS=true` и root-ключ

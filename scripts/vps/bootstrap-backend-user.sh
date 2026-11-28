@@ -224,10 +224,26 @@ if command -v docker >/dev/null 2>&1; then
     miss "docker compose plugin" "apt install -y docker-compose-plugin"
   fi
 fi
-if command -v fail2ban-client >/dev/null 2>&1; then
-  ok "fail2ban: установлен"
+if command -v caddy >/dev/null 2>&1; then
+  ok "caddy: $(caddy version 2>/dev/null | head -n 1)"
+  if command -v systemctl >/dev/null 2>&1; then
+    CADDY_SVC="$(systemctl is-active caddy 2>/dev/null || printf 'unknown')"
+    if [[ "$CADDY_SVC" == "active" ]]; then ok "caddy service: active"; else warn "caddy service: $CADDY_SVC"; fi
+  fi
+elif command -v docker >/dev/null 2>&1 && docker ps -a --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -qi caddy; then
+  CADDY_CONT="$(docker ps -a --format '{{.Names}} {{.Status}}' 2>/dev/null | grep -i caddy | head -n 1)"
+  ok "caddy в контейнере: ${CADDY_CONT:-найден}"
 else
-  warn "fail2ban не установлен (рекомендуется)"
+  miss "Caddy (обратный прокси и HTTPS)" "поднять контейнер caddy в docker-compose.prod.yml (80/443) или apt install caddy"
+fi
+if command -v fail2ban-client >/dev/null 2>&1; then
+  ok "fail2ban-client: $(fail2ban-client --version 2>/dev/null | head -n 1)"
+  if command -v systemctl >/dev/null 2>&1; then
+    F2B_SVC="$(systemctl is-active fail2ban 2>/dev/null || printf 'unknown')"
+    if [[ "$F2B_SVC" == "active" ]]; then ok "fail2ban service: active"; else warn "fail2ban service: $F2B_SVC"; fi
+  fi
+else
+  warn "fail2ban не установлен (рекомендуется apt install -y fail2ban)"
 fi
 if command -v git >/dev/null 2>&1; then
   ok "git: $(git --version 2>/dev/null)"
@@ -356,8 +372,9 @@ printf 'OK=%s MISSING=%s WARN=%s\n' "$OK_COUNT" "$MISSING_COUNT" "$WARN_COUNT"
 if (( MISSING_COUNT > 0 )); then
   printf 'Что нужно доустановить/настроить:%b\n' "$MISSING_LIST"
 fi
-printf 'Базовый набор: apt update && apt install -y sudo curl ufw cron tzdata ca-certificates\n'
+printf 'Базовый набор: apt update && apt install -y sudo curl ufw cron tzdata ca-certificates fail2ban\n'
 printf 'Docker: официальный репозиторий Docker Engine 24+ + docker-compose-plugin\n'
+printf 'HTTPS: Caddy в контейнере (80/443, автоматические сертификаты)\n'
 printf 'COMPOSE_REL: %s (проверить после появления docker-compose.prod.yml)\n' "$COMPOSE_REL"
 if [[ "$MODE" == "dry-run" ]]; then
   printf 'Режим --dry-run: изменения на VPS НЕ выполнялись\n'
