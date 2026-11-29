@@ -2,6 +2,15 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:50:23 +0300 — fix: build amd64 image and show upload progress
+
+Первый деплой упал: образ собран на arm64, а VPS — amd64, контейнер API
+уходил в рестарт с `exec format error`. `scripts/deploy.sh` теперь собирает
+`--platform linux/amd64` (переопределяется через `DEPLOY_PLATFORM`).
+
+- При передаче архива через SSH печатаются отправленный/полный размер и ETA.
+- Обновлён `docs/DEPLOY_VPS_RU.md`. Пуш не делался.
+
 ## 2026-11-29 09:44:25 +0300 — chore: add dockerignore for production image
 
 `.dockerignore` исключает `.git`, node_modules, dist, локальные `.env` и

@@ -22,6 +22,7 @@ VPS_BACKEND_USER="${VPS_BACKEND_USER:-opengsk-backend}"
 VPS_BASE_DIR="${VPS_BASE_DIR:-/srv/opengsk}"
 VPS_BACKEND_KEY_PATH="${VPS_BACKEND_KEY_PATH:-}"
 WEB_ORIGIN="${DEPLOY_WEB_ORIGIN:-https://opengsk.ru}"
+DEPLOY_PLATFORM="${DEPLOY_PLATFORM:-linux/amd64}"
 
 [[ -n "$VPS_HOST" ]] || die "Не задан VPS_HOST"
 [[ -f "$ROOT_DIR/Dockerfile.api" ]] || die "Нет Dockerfile.api"
@@ -49,8 +50,8 @@ log "Проверяю конфигурацию на сервере"
 remote "test -f '$VPS_BASE_DIR/config/.env' && test -f '$VPS_BASE_DIR/config/deploy.env' \
   || { echo 'ERROR: нет config/.env или config/deploy.env' >&2; exit 1; }"
 
-log "Собираю API-образ $API_IMAGE"
-docker build -f "$ROOT_DIR/Dockerfile.api" -t "$API_IMAGE" "$ROOT_DIR"
+log "Собираю API-образ $API_IMAGE для $DEPLOY_PLATFORM"
+docker build --platform "$DEPLOY_PLATFORM" -f "$ROOT_DIR/Dockerfile.api" -t "$API_IMAGE" "$ROOT_DIR"
 
 log "Собираю статику веба"
 VITE_API_URL="${WEB_ORIGIN}/api" pnpm --filter @gsk/web build
@@ -65,7 +66,48 @@ remote "tar -xzf - -C '$VPS_BASE_DIR/app/web/dist'" < "$TMP_DIR/web.tar.gz"
 
 log "Отправляю образ через docker save / docker load"
 docker save "$API_IMAGE" | gzip > "$TMP_DIR/api.tar.gz"
-remote "sudo -n /usr/local/sbin/opengsk-deploy load" < "$TMP_DIR/api.tar.gz"
+API_SIZE="$(stat -f '%z' "$TMP_DIR/api.tar.gz" 2>/dev/null || stat -c '%s' "$TMP_DIR/api.tar.gz")"
+log "Размер архива: $(( API_SIZE / 1048576 )) MiB"
+
+# Потоково отдаём архив в ssh, печатая прогресс в stderr.
+python3 - "$TMP_DIR/api.tar.gz" "$API_SIZE" <<'PY' | remote "sudo -n /usr/local/sbin/opengsk-deploy load"
+import sys
+import time
+
+path, total = sys.argv[1], int(sys.argv[2])
+sent = 0
+start = time.time()
+last = 0.0
+
+
+def fmt(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
+
+with open(path, "rb") as archive:
+    while True:
+        chunk = archive.read(1024 * 1024)
+        if not chunk:
+            break
+        sys.stdout.buffer.write(chunk)
+        sys.stdout.buffer.flush()
+        sent += len(chunk)
+        now = time.time()
+        if now - last >= 1 or sent == total:
+            rate = sent / max(now - start, 0.001)
+            eta = (total - sent) / rate if rate > 0 else 0
+            print(
+                f"\r[deploy] отправлено {sent / 1048576:.1f}/{total / 1048576:.1f} MiB, ETA {fmt(eta)}",
+                file=sys.stderr,
+                end="",
+                flush=True,
+            )
+            last = now
+print(file=sys.stderr)
+PY
+
+log "Образ загружен на VPS"
 
 log "Выставляю API_TAG=$TAG и поднимаю стек"
 remote "sed -i 's|^API_TAG=.*|API_TAG=${TAG}|' '$VPS_BASE_DIR/config/deploy.env'"

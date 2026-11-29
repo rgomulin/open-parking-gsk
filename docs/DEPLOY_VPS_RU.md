@@ -160,7 +160,9 @@ bash scripts/vps/bootstrap-backend-user.sh
 - `scripts/deploy.sh [tag]` — локально собирает образ и статику, копирует compose
   и `apps/web/dist`, передаёт образ через `docker save | ssh ... gsk-deploy load`,
   выставляет `API_TAG`, выполняет `up`, `prune-project` и `health`. Root не
-  используется: всё идёт под `opengsk-backend` через sudo-wrapper.
+  используется: всё идёт под `opengsk-backend` через sudo-wrapper. Образ
+  собирается с `--platform linux/amd64` (переопределяется через
+  `DEPLOY_PLATFORM`), при передаче печатаются размер, объём отправки и ETA.
 - `scripts/create-admin.sh` — после деплоя создаёт первого `ADMIN`: пароль
   генерируется локально и передаётся в контейнер только через stdin; повторный
   запуск не меняет пароль уже существующего администратора.
