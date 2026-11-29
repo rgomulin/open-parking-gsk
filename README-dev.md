@@ -701,7 +701,7 @@ Source: GitHub Actions`, затем запушить в `main` (или нажа�
 service worker обрабатывает `SKIP_WAITING` через `self.skipWaiting()`. Данные пользователя
 сохраняются.
 
-## Спринты 9–11 и что осталось
+## Спринты 9–13 и что осталось
 
 - **Реализовано:** 9.1/9.2 — эмуляция звонка-сброса в лёгком и полном демо; 9.4 — импорт
   реестра из `.xlsx`; 9.5 — финализация PWA; 10 — деплой на VPS в РФ, демо с hourly-reset
@@ -712,5 +712,10 @@ service worker обрабатывает `SKIP_WAITING` через `self.skipWait
   GitHub Pages).
 - **Отдельные будущие спринты:** реальная проверка УКЭП (Госключ/ФНС/НУЦ), ЕСИА для привязки
   номера к личности, реальные интеграции MAX/Web Push, звонков-сбросов и СКУД.
-- **Спринт 11:** мобильные приложения iOS и Android на React Native (Expo) поверх REST API
-  и `packages/shared`.
+- **Мобильное приложение (разбито на 3 спринта, React Native/Expo поверх REST API и
+  `packages/shared`):** 11 — каркас, вход, счётчики, квитанции и APK для Android
+  (`prompts/11-mobile-android-foundation.md`); 12 — остальные разделы кабинета и
+  уведомления опросом API (`prompts/12-mobile-portal-modules.md`); 13 — установка на свой
+  iPhone через Personal Team без магазина (`prompts/13-mobile-ios-device.md`). Магазины
+  не используются: для Android достаточно установки APK вручную, для iOS — бесплатная подпись
+  Xcode на 7 дней. Инструкции — `docs/MOBILE_BUILD.md`.
