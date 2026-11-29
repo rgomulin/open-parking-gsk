@@ -163,7 +163,8 @@ bash scripts/vps/bootstrap-backend-user.sh
   используется: всё идёт под `opengsk-backend` через sudo-wrapper.
 - `scripts/init-config.sh` генерирует случайные секреты локально и создаёт оба
   файла под `opengsk-backend`; `--force-config` перезаписывает их с backup.
-- Caddy-блок ставится тем же скриптом через `gsk-deploy caddy-install`: перед
-  изменением Caddyfile делается backup, при неудачной валидации — откат.
-  Существующие сайты не переписываются.
+- Блок Caddy пишется в `/srv/opengsk/app/caddy/opengsk.caddy` под бэкенд-юзером.
+  В root-овый `/etc/caddy/Caddyfile` один раз добавляется строка `import` через
+  `gsk-deploy caddy-include`; перед изменением делается backup, при неудачной
+  валидации — откат. Существующие сайты не переписываются.
 - В `gsk-deploy` добавлены действия `load` и `prune-project`.

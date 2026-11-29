@@ -817,7 +817,7 @@ command -v sudo >/dev/null 2>&1 || { echo 'ERROR: sudo не установлен
 WRAPPER=/usr/local/sbin/opengsk-deploy
 WRAPPER_TMP="$(mktemp)"
 cat > "$WRAPPER_TMP" <<'WRAPPER_EOF'
-#!/bin/sh
+#!/bin/bash
 set -eu
 BASE_DIR='__BASE_DIR__'
 COMPOSE_FILE="$BASE_DIR/app/docker-compose.prod.yml"
@@ -831,30 +831,40 @@ case "$ACTION" in
   ps)      docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" ps ;;
   logs)    docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" logs --tail 200 ;;
   prune-project) docker image prune -f --filter 'label=gsk.project=opengsk' ;;
-  caddy-install)
+  caddy-include)
     CADDY=/etc/caddy/Caddyfile
-    TMP_BLOCK="$(mktemp)"
+    IMPORT_FILE="$BASE_DIR/app/caddy/opengsk.caddy"
+    [[ -f "$IMPORT_FILE" ]] || { echo "ERROR: нет $IMPORT_FILE" >&2; exit 1; }
     BACKUP=""
-    cat > "$TMP_BLOCK"
-    if grep -q '# BEGIN opengsk' "$CADDY"; then
-      echo 'gsk-deploy: блок opengsk уже есть, пропускаю'
-    else
+    CHANGED=false
+    if grep -q '^# BEGIN opengsk$' "$CADDY"; then
       BACKUP="${CADDY}.bak.$(date +%Y%m%d-%H%M%S)"
       cp -a "$CADDY" "$BACKUP"
-      printf '\n\n' >> "$CADDY"
-      cat "$TMP_BLOCK" >> "$CADDY"
+      sed -i '/^# BEGIN opengsk$/,/^# END opengsk$/d' "$CADDY"
+      CHANGED=true
     fi
-    rm -f "$TMP_BLOCK"
-    if ! caddy validate --config "$CADDY" >/dev/null 2>&1; then
-      if [[ -n "$BACKUP" ]]; then cp -a "$BACKUP" "$CADDY"; fi
-      echo 'ERROR: caddy validate не прошёл, конфиг откатан' >&2
-      exit 1
+    if ! grep -Fxq "import $IMPORT_FILE" "$CADDY"; then
+      if [[ -z "$BACKUP" ]]; then
+        BACKUP="${CADDY}.bak.$(date +%Y%m%d-%H%M%S)"
+        cp -a "$CADDY" "$BACKUP"
+      fi
+      printf '\nimport %s\n' "$IMPORT_FILE" >> "$CADDY"
+      CHANGED=true
     fi
-    systemctl reload caddy
-    echo "gsk-deploy: Caddyfile обновлён и перезагружен"
+    if [[ "$CHANGED" == "true" ]]; then
+      if ! caddy validate --config "$CADDY" >/dev/null 2>&1; then
+        cp -a "$BACKUP" "$CADDY"
+        echo 'ERROR: caddy validate не прошёл, конфиг откатан' >&2
+        exit 1
+      fi
+      systemctl reload caddy
+      echo "gsk-deploy: import добавлен, Caddyfile перезагружен"
+    else
+      echo 'gsk-deploy: import уже есть, изменений нет'
+    fi
     ;;
   health)  curl -fsS http://127.0.0.1:__API_PORT__/api/health ;;
-  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|caddy-install|health}' >&2; exit 2 ;;
+  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|caddy-include|health}' >&2; exit 2 ;;
 esac
 WRAPPER_EOF
 sed -i -e "s|__BASE_DIR__|$BASE_DIR|g" -e "s|__API_PORT__|$API_PORT|g" "$WRAPPER_TMP"
