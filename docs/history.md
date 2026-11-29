@@ -2,6 +2,13 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 10:01:30 +0300 — fix: copy shared workspace node_modules into runtime
+
+API падал с `Cannot find module 'zod'`: pnpm хранит зависимости воркспейса
+симлинками в `packages/shared/node_modules`, а runtime-стадия копировала только
+корневой `node_modules`. Добавлено копирование `packages/shared/node_modules`.
+Пуш не делался.
+
 ## 2026-11-29 09:57:54 +0300 — fix: avoid cross-stage FROM in Dockerfile
 
 Стадии Dockerfile теперь наследуются напрямую от `node:22-alpine`, а не друг
