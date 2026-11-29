@@ -58,6 +58,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-gsk_user}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-gsk_parking}?schema=public
       MINIO_ENDPOINT: minio
       MINIO_PORT: "9000"
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-gsk_minio_admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me}
+      MINIO_BUCKET: ${MINIO_BUCKET:-gsk-docs}
       API_PORT: "3001"
     ports:
       - "127.0.0.1:${VPS_API_PORT:-3001}:3001"

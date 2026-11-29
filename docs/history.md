@@ -2,6 +2,13 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:00:05 +0300 — fix: pass MinIO credentials into API container
+
+`StorageService` читает `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`, но compose
+передавал их только в сервис MinIO. Добавлены те же переменные (и `MINIO_BUCKET`)
+в `environment` сервиса `api` из `config/deploy.env`, чтобы не дублировать
+секреты в двух файлах. Пуш не делался.
+
 ## 2026-11-29 08:50:45 +0300 — feat: add deploy script and production compose files
 
 Подготовлены артефакты для деплоя без registry.
