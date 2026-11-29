@@ -121,6 +121,15 @@ remote "sed -i 's|^API_TAG=.*|API_TAG=${TAG}|' '$VPS_BASE_DIR/config/deploy.env'
 remote "sudo -n /usr/local/sbin/opengsk-deploy up"
 remote "sudo -n /usr/local/sbin/opengsk-deploy prune-project"
 
-log "Проверка health"
-remote "sudo -n /usr/local/sbin/opengsk-deploy health"
+log "Проверка health (до 60 секунд)"
+HEALTH_OK=false
+for _ in $(seq 1 30); do
+  if remote "sudo -n /usr/local/sbin/opengsk-deploy health" >/dev/null 2>&1; then
+    HEALTH_OK=true
+    break
+  fi
+  sleep 2
+done
+[[ "$HEALTH_OK" == "true" ]] || die "API не ответил на /api/health за 60 секунд"
+log "health OK"
 log "Готово. Tar-архивы удалены локально; на VPS они не сохранялись."
