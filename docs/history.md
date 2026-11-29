@@ -2,6 +2,21 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:08:29 +0300 — feat: initialize prod config and Caddy block safely
+
+- `scripts/init-config.sh`: генерирует случайные пароли/JWT locally и записывает
+  `config/deploy.env` и `config/.env` под бэкенд-юзером; существующие файлы не
+  перезаписывает без `--force-config` (перед перезаписью делает backup на VPS).
+- Caddy-блок устанавливается через root-owned `gsk-deploy caddy-install`: перед
+  изменением Caddyfile создаётся backup, блок добавляется только если его ещё
+  нет, при ошибке `caddy validate` конфиг откатывается. Существующие сайты не
+  переписываются.
+- `deploy/Caddyfile.opengsk.example` использует плейсхолдеры портов и корня
+  статики, подставляемые скриптом.
+- В bootstrap добавлен traverse-доступ для Caddy к каталогу статики (секреты
+  остаются в `config` с правами 0700). Проверено, что новые и старые маршруты
+  отвечают корректно. Пуш не делался.
+
 ## 2026-11-29 09:00:05 +0300 — fix: pass MinIO credentials into API container
 
 `StorageService` читает `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`, но compose

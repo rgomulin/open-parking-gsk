@@ -1,21 +1,23 @@
-# Добавить в /etc/caddy/Caddyfile НОВЫМ блоком, не переписывая существующие.
-# Проверить: caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+# BEGIN opengsk
+# Добавляется в /etc/caddy/Caddyfile через `gsk-deploy caddy-install`.
+# Существующие блоки сайтов не переписываются.
 
 opengsk.ru {
     encode gzip
 
     handle /api/* {
-        reverse_proxy 127.0.0.1:3003
+        reverse_proxy 127.0.0.1:__API_PORT__
     }
 
     # Подписанные ссылки MinIO идут по пути /<bucket>/<key>?...
     handle /gsk-docs/* {
-        reverse_proxy 127.0.0.1:9000
+        reverse_proxy 127.0.0.1:__MINIO_PORT__
     }
 
     handle {
-        root * /srv/opengsk/app/web/dist
+        root * __WEB_ROOT__
         try_files {path} /index.html
         file_server
     }
 }
+# END opengsk

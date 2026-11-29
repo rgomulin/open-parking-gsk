@@ -807,7 +807,10 @@ for d in app config backups logs data; do
   install -d -m 0750 -o "$USER_NAME" -g "$USER_NAME" "$BASE_DIR/$d"
 done
 chmod 0700 "$BASE_DIR/config" "$BASE_DIR/backups"
-rlog "Каталоги готовы: $BASE_DIR (config и backups — 0700)"
+# Caddy работает под другим пользователем: нужен traverse-доступ к статике,
+# но не к config (там секреты).
+chmod o+x "$BASE_DIR" "$BASE_DIR/app"
+rlog "Каталоги готовы: config/backups — 0700, остальные с проходом для Caddy"
 
 # Деплой под новым пользователем: только whitelist команд через root-owned wrapper.
 command -v sudo >/dev/null 2>&1 || { echo 'ERROR: sudo не установлен — нужен для ограниченного деплоя' >&2; exit 1; }
@@ -828,8 +831,30 @@ case "$ACTION" in
   ps)      docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" ps ;;
   logs)    docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" logs --tail 200 ;;
   prune-project) docker image prune -f --filter 'label=gsk.project=opengsk' ;;
+  caddy-install)
+    CADDY=/etc/caddy/Caddyfile
+    TMP_BLOCK="$(mktemp)"
+    BACKUP=""
+    cat > "$TMP_BLOCK"
+    if grep -q '# BEGIN opengsk' "$CADDY"; then
+      echo 'gsk-deploy: блок opengsk уже есть, пропускаю'
+    else
+      BACKUP="${CADDY}.bak.$(date +%Y%m%d-%H%M%S)"
+      cp -a "$CADDY" "$BACKUP"
+      printf '\n\n' >> "$CADDY"
+      cat "$TMP_BLOCK" >> "$CADDY"
+    fi
+    rm -f "$TMP_BLOCK"
+    if ! caddy validate --config "$CADDY" >/dev/null 2>&1; then
+      if [[ -n "$BACKUP" ]]; then cp -a "$BACKUP" "$CADDY"; fi
+      echo 'ERROR: caddy validate не прошёл, конфиг откатан' >&2
+      exit 1
+    fi
+    systemctl reload caddy
+    echo "gsk-deploy: Caddyfile обновлён и перезагружен"
+    ;;
   health)  curl -fsS http://127.0.0.1:__API_PORT__/api/health ;;
-  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|health}' >&2; exit 2 ;;
+  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|caddy-install|health}' >&2; exit 2 ;;
 esac
 WRAPPER_EOF
 sed -i -e "s|__BASE_DIR__|$BASE_DIR|g" -e "s|__API_PORT__|$API_PORT|g" "$WRAPPER_TMP"
