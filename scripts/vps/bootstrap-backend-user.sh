@@ -831,10 +831,32 @@ case "$ACTION" in
   ps)      docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" ps ;;
   logs)    docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" logs --tail 200 ;;
   prune-project) docker image prune -f --filter 'label=gsk.project=opengsk' ;;
+  caddy-write)
+    TARGET=/etc/caddy/opengsk.caddy
+    CADDY=/etc/caddy/Caddyfile
+    TMP="$(mktemp)"
+    BACKUP=""
+    cat > "$TMP"
+    if [[ -f "$TARGET" ]]; then
+      BACKUP="${TARGET}.bak.$(date +%Y%m%d-%H%M%S)"
+      cp -a "$TARGET" "$BACKUP"
+    fi
+    install -m 0644 -o root -g root "$TMP" "$TARGET"
+    rm -f "$TMP"
+    if ! caddy validate --config "$CADDY" >/dev/null 2>&1; then
+      if [[ -n "$BACKUP" ]]; then cp -a "$BACKUP" "$TARGET"; else rm -f "$TARGET"; fi
+      echo 'ERROR: caddy validate не прошёл, файл откатан' >&2
+      exit 1
+    fi
+    systemctl reload caddy
+    echo "gsk-deploy: Caddy-блок записан от root ($TARGET)"
+    ;;
   caddy-include)
     CADDY=/etc/caddy/Caddyfile
-    IMPORT_FILE="$BASE_DIR/app/caddy/opengsk.caddy"
+    IMPORT_FILE=/etc/caddy/opengsk.caddy
     [[ -f "$IMPORT_FILE" ]] || { echo "ERROR: нет $IMPORT_FILE" >&2; exit 1; }
+    # Старый файл в каталоге бэкенд-юзера больше не используется.
+    rm -f "$BASE_DIR/app/caddy/opengsk.caddy" 2>/dev/null || true
     BACKUP=""
     CHANGED=false
     if grep -q '^# BEGIN opengsk$' "$CADDY"; then
@@ -871,7 +893,7 @@ case "$ACTION" in
       api pnpm exec tsx prisma/create-admin.ts
     ;;
   health)  curl -fsS http://127.0.0.1:__API_PORT__/api/health ;;
-  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|caddy-include|admin-init <email>|health}' >&2; exit 2 ;;
+  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|caddy-write|caddy-include|admin-init <email>|health}' >&2; exit 2 ;;
 esac
 WRAPPER_EOF
 sed -i -e "s|__BASE_DIR__|$BASE_DIR|g" -e "s|__API_PORT__|$API_PORT|g" "$WRAPPER_TMP"

@@ -118,9 +118,7 @@ DEMO_MAX_STORAGE_BYTES=1073741824"
 write_remote_file "$DEPLOY_ENV" "$DEPLOY_CONTENT"
 write_remote_file "$APP_ENV" "$APP_CONTENT"
 
-# --- Caddy: сам блок пишется под бэкенд-юзером, в root-Caddyfile только import ---
-CADDY_DIR="${VPS_BASE_DIR}/app/caddy"
-CADDY_FILE="${CADDY_DIR}/opengsk.caddy"
+# --- Caddy: блок доступен только root; backend не может его изменить ---
 CADDY_TMP="$(mktemp /private/var/folders/sg/3dncfkvn52dbxhltlvhkxj380000gn/T/opencode/caddy.XXXXXX)"
 trap 'rm -f "$CADDY_TMP"' EXIT
 sed -e "s|__API_PORT__|${VPS_API_PORT}|g" \
@@ -128,9 +126,8 @@ sed -e "s|__API_PORT__|${VPS_API_PORT}|g" \
     -e "s|__WEB_ROOT__|${VPS_BASE_DIR}/app/web/dist|g" \
     "$ROOT_DIR/deploy/Caddyfile.opengsk.example" > "$CADDY_TMP"
 
-log "Записываю Caddy-блок в $CADDY_FILE (без root)"
-remote "mkdir -p '$CADDY_DIR'"
-cat "$CADDY_TMP" | remote "cat > '$CADDY_FILE' && chmod 644 '$CADDY_FILE'"
+log "Записываю Caddy-блок от root через gsk-deploy"
+remote 'sudo -n /usr/local/sbin/opengsk-deploy caddy-write' < "$CADDY_TMP"
 
 log "Устанавливаю import в Caddyfile через gsk-deploy (с backup и валидацией)"
 remote 'sudo -n /usr/local/sbin/opengsk-deploy caddy-include'

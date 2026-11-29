@@ -166,8 +166,10 @@ bash scripts/vps/bootstrap-backend-user.sh
   запуск не меняет пароль уже существующего администратора.
 - `scripts/init-config.sh` генерирует случайные секреты локально и создаёт оба
   файла под `opengsk-backend`; `--force-config` перезаписывает их с backup.
-- Блок Caddy пишется в `/srv/opengsk/app/caddy/opengsk.caddy` под бэкенд-юзером.
-  В root-овый `/etc/caddy/Caddyfile` один раз добавляется строка `import` через
-  `gsk-deploy caddy-include`; перед изменением делается backup, при неудачной
-  валидации — откат. Существующие сайты не переписываются.
+- Блок Caddy хранится в `/etc/caddy/opengsk.caddy` с владельцем `root:root` и
+  правами `0644`: бэкенд-пользователь может читать его через Caddy, но не может
+  изменить. Запись идёт через `gsk-deploy caddy-write`, в root-овый Caddyfile
+  один раз добавляется `import` через `gsk-deploy caddy-include`; перед каждым
+  изменением делается backup, при неудачной валидации — откат. Существующие
+  сайты не переписываются.
 - В `gsk-deploy` добавлены действия `load` и `prune-project`.

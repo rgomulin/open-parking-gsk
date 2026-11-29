@@ -2,6 +2,19 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:38:00 +0300 — feat: make imported Caddy file root-owned
+
+Импортируемый Caddy-блок перенесён из каталога бэкенд-юзера в
+`/etc/caddy/opengsk.caddy` с владельцем `root:root` и правами `0644`. Если
+`opengsk-backend` будет скомпрометирован, он не сможет дописать в Caddyfile
+что-то лишнее.
+
+- Добавлено действие `gsk-deploy caddy-write`: пишет файл только от root,
+  делает backup, проверяет `caddy validate` и откатывается при ошибке.
+- `caddy-include` теперь указывает на root-овый файл и удаляет старый
+  backend-файл; строка `import` в Caddyfile остаётся одна.
+- `scripts/init-config.sh` и документация обновлены. Пуш не делался.
+
 ## 2026-11-29 09:28:38 +0300 — feat: add first admin bootstrap script
 
 - `apps/api/prisma/create-admin.ts`: создаёт первого `ADMIN` через Prisma,
