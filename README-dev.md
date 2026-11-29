@@ -718,9 +718,10 @@ service worker обрабатывает `SKIP_WAITING` через `self.skipWait
   GitHub Pages).
 - **Отдельные будущие спринты:** реальная проверка УКЭП (Госключ/ФНС/НУЦ), ЕСИА для привязки
   номера к личности, реальные интеграции MAX/Web Push, звонков-сбросов и СКУД.
-- **Мобильное приложение (разбито на 3 спринта, React Native/Expo поверх REST API и
-  `packages/shared`):** 11 — каркас, вход, счётчики, квитанции и APK для Android
-  (`prompts/11-mobile-android-foundation.md`); 12 — остальные разделы кабинета и
+- **Мобильное приложение (React Native/Expo поверх REST API и `packages/shared`):**
+  11.1 — каркас, вход, счётчики и квитанции, всё на macOS без Android Studio и аккаунтов,
+  проверка на iOS-симуляторе (`prompts/11.1-mobile-core-macos.md`); 11.2 — APK и установка
+  на Android (`prompts/11.2-mobile-android-apk.md`); 12 — остальные разделы кабинета и
   уведомления опросом API (`prompts/12-mobile-portal-modules.md`); 13 — установка на свой
   iPhone через Personal Team без магазина (`prompts/13-mobile-ios-device.md`). Магазины
   не используются: для Android достаточно установки APK вручную, для iOS — бесплатная подпись
