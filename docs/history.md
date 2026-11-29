@@ -2,6 +2,12 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:57:54 +0300 — fix: avoid cross-stage FROM in Dockerfile
+
+Стадии Dockerfile теперь наследуются напрямую от `node:22-alpine`, а не друг
+от друга: это убирает скрытую зависимость от platform-флага buildx между
+стадиями. Пуш не делался.
+
 ## 2026-11-29 09:57:32 +0300 — fix: use buildx for cross-platform image build
 
 Legacy-сборщик не смог применить `--platform linux/amd64` к multi-stage
