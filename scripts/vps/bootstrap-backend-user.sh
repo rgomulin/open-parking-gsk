@@ -865,14 +865,18 @@ case "$ACTION" in
       sed -i '/^# BEGIN opengsk$/,/^# END opengsk$/d' "$CADDY"
       CHANGED=true
     fi
-    if ! grep -Fxq "import $IMPORT_FILE" "$CADDY"; then
+    TMP_CADDY="$(mktemp)"
+    grep -v '^import .*opengsk\.caddy$' "$CADDY" > "$TMP_CADDY" || true
+    if ! cmp -s "$TMP_CADDY" "$CADDY" || ! grep -Fxq "import $IMPORT_FILE" "$CADDY"; then
       if [[ -z "$BACKUP" ]]; then
         BACKUP="${CADDY}.bak.$(date +%Y%m%d-%H%M%S)"
         cp -a "$CADDY" "$BACKUP"
       fi
+      cat "$TMP_CADDY" > "$CADDY"
       printf '\nimport %s\n' "$IMPORT_FILE" >> "$CADDY"
       CHANGED=true
     fi
+    rm -f "$TMP_CADDY"
     if [[ "$CHANGED" == "true" ]]; then
       if ! caddy validate --config "$CADDY" >/dev/null 2>&1; then
         cp -a "$BACKUP" "$CADDY"
