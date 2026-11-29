@@ -2,6 +2,12 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 10:22:46 +0300 — fix: ship seed imports in API image
+
+Демо-seed падал с `Cannot find module '../src/voting/protocol-pdf'`: в runtime
+копировался только `dist`, а `seed.ts` импортирует исходник генератора протокола.
+Добавлено копирование `apps/api/src`. Пуш не делался.
+
 ## 2026-11-29 10:18:10 +0300 — feat: add demo seed, hourly reset and header timer
 
 - Режимы деплоя: `scripts/deploy.sh --demo` включает `DEMO_MODE=true`,
