@@ -2,6 +2,17 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 10:34:29 +0300 — fix: make PWA update button activate new worker
+
+Кнопка «Обновить» в баннере PWA не срабатывала: в `injectManifest` кастомном
+service worker не было обработчика `SKIP_WAITING`, поэтому обновление оставалось
+в состоянии `waiting`. Добавлен обработчик с `self.skipWaiting()`.
+
+- Исключена двойная регистрация SW: `registerSW` убран из `main.tsx`, остался
+  один `useRegisterSW({ immediate: true })` в `UpdateBanner`.
+- Обновлены комментарии в `vite.config.ts`. Проверено: в сборке `sw.js` содержит
+  `SKIP_WAITING` и `skipWaiting`. Пуш не делался.
+
 ## 2026-11-29 10:22:46 +0300 — fix: ship seed imports in API image
 
 Демо-seed падал с `Cannot find module '../src/voting/protocol-pdf'`: в runtime

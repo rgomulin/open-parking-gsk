@@ -15,6 +15,15 @@ precacheAndRoute(self.__WB_MANIFEST);
 // Precache-записи относительны каталога service worker, поэтому базу не добавляем.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')));
 
+// registerType: 'prompt' — новая версия ждёт нажатия «Обновить» в баннере.
+// vite-plugin-pwa отправляет SKIP_WAITING, без этого обработчика worker остаётся
+// в состоянии waiting и кнопка ничего не делает.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 interface PushPayload {
   title?: string;
   body?: string;

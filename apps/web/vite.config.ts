@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
         filename: 'sw.ts',
         // Обновления предлагаем пользователю баннером, а не перезагружаем страницу сами.
         registerType: 'prompt',
-        // Регистрацию вызываем в main.tsx через useRegisterSW, чтобы показывать баннер.
+        // Регистрацию вызывает UpdateBanner через useRegisterSW (один вызов).
         injectRegister: false,
         includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
         manifest: {
@@ -51,8 +51,7 @@ export default defineConfig(({ mode }) => {
             },
           ],
         },
-        // Свой service worker: precache + обработка push/notificationclick.
-        // registerType: 'prompt' и ручной registerSW в main.tsx сохраняем без изменений.
+        // Свой service worker: precache + push/notificationclick + SKIP_WAITING из src/sw.ts.
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
           // pdfmake с шрифтами — отдельный ленивый чанк, он больше 2 MiB.

@@ -10,7 +10,7 @@ export function UpdateBanner() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({ immediate: true });
   const [updating, setUpdating] = useState(false);
 
   if (!needRefresh) return null;
