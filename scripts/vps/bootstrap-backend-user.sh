@@ -836,6 +836,7 @@ case "$ACTION" in
     CADDY=/etc/caddy/Caddyfile
     TMP="$(mktemp)"
     BACKUP=""
+    BACKUP_CADDY=""
     cat > "$TMP"
     if [[ -f "$TARGET" ]]; then
       BACKUP="${TARGET}.bak.$(date +%Y%m%d-%H%M%S)"
@@ -843,9 +844,20 @@ case "$ACTION" in
     fi
     install -m 0644 -o root -g root "$TMP" "$TARGET"
     rm -f "$TMP"
+    # Нормализуем import: ровно одна строка на root-файл.
+    TMP_CADDY="$(mktemp)"
+    grep -v '^import .*opengsk\.caddy$' "$CADDY" > "$TMP_CADDY" || true
+    if ! cmp -s "$TMP_CADDY" "$CADDY" || ! grep -Fxq "import $TARGET" "$CADDY"; then
+      BACKUP_CADDY="${CADDY}.bak.$(date +%Y%m%d-%H%M%S)"
+      cp -a "$CADDY" "$BACKUP_CADDY"
+      cat "$TMP_CADDY" > "$CADDY"
+      printf '\nimport %s\n' "$TARGET" >> "$CADDY"
+    fi
+    rm -f "$TMP_CADDY"
     if ! caddy validate --config "$CADDY" >/dev/null 2>&1; then
+      if [[ -n "$BACKUP_CADDY" ]]; then cp -a "$BACKUP_CADDY" "$CADDY"; fi
       if [[ -n "$BACKUP" ]]; then cp -a "$BACKUP" "$TARGET"; else rm -f "$TARGET"; fi
-      echo 'ERROR: caddy validate не прошёл, файл откатан' >&2
+      echo 'ERROR: caddy validate не прошёл, изменения откатаны' >&2
       exit 1
     fi
     systemctl reload caddy

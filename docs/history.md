@@ -2,6 +2,12 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:40:14 +0300 — fix: normalize Caddy import inside caddy-write
+
+`caddy-write` теперь сам нормализует строку `import` перед валидацией и
+откатывает и Caddyfile, и imp-файл при ошибке. Это убирает зависимость от
+порядка вызовов `caddy-write`/`caddy-include`. Пуш не делался.
+
 ## 2026-11-29 09:39:01 +0300 — fix: replace old Caddy import instead of appending
 
 При переходе на root-овый файл `caddy-include` добавлял новую строку `import`,
