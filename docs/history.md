@@ -2,6 +2,13 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:57:32 +0300 — fix: use buildx for cross-platform image build
+
+Legacy-сборщик не смог применить `--platform linux/amd64` к multi-stage
+Dockerfile (`No such image` после `FROM`). `scripts/deploy.sh` теперь
+использует `docker buildx build --load` с активным builder, если buildx
+доступен, и fallback на legacy-сборку иначе. Пуш не делался.
+
 ## 2026-11-29 09:50:23 +0300 — fix: build amd64 image and show upload progress
 
 Первый деплой упал: образ собран на arm64, а VPS — amd64, контейнер API

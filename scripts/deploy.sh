@@ -51,7 +51,14 @@ remote "test -f '$VPS_BASE_DIR/config/.env' && test -f '$VPS_BASE_DIR/config/dep
   || { echo 'ERROR: нет config/.env или config/deploy.env' >&2; exit 1; }"
 
 log "Собираю API-образ $API_IMAGE для $DEPLOY_PLATFORM"
-docker build --platform "$DEPLOY_PLATFORM" -f "$ROOT_DIR/Dockerfile.api" -t "$API_IMAGE" "$ROOT_DIR"
+if docker buildx version >/dev/null 2>&1; then
+  BUILDER="$(docker buildx ls 2>/dev/null | awk '/\*/{sub(/\*/, "", $1); print $1; exit}')"
+  docker buildx build --builder "${BUILDER:-default}" --platform "$DEPLOY_PLATFORM" \
+    --load -f "$ROOT_DIR/Dockerfile.api" -t "$API_IMAGE" "$ROOT_DIR"
+else
+  docker build --platform "$DEPLOY_PLATFORM" -f "$ROOT_DIR/Dockerfile.api" \
+    -t "$API_IMAGE" "$ROOT_DIR"
+fi
 
 log "Собираю статику веба"
 VITE_API_URL="${WEB_ORIGIN}/api" pnpm --filter @gsk/web build

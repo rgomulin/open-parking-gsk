@@ -162,7 +162,8 @@ bash scripts/vps/bootstrap-backend-user.sh
   выставляет `API_TAG`, выполняет `up`, `prune-project` и `health`. Root не
   используется: всё идёт под `opengsk-backend` через sudo-wrapper. Образ
   собирается с `--platform linux/amd64` (переопределяется через
-  `DEPLOY_PLATFORM`), при передаче печатаются размер, объём отправки и ETA.
+  `DEPLOY_PLATFORM`) через buildx, если он доступен; при передаче печатаются
+  размер, объём отправки и ETA.
 - `scripts/create-admin.sh` — после деплоя создаёт первого `ADMIN`: пароль
   генерируется локально и передаётся в контейнер только через stdin; повторный
   запуск не меняет пароль уже существующего администратора.
