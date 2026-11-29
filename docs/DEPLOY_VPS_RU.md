@@ -161,6 +161,9 @@ bash scripts/vps/bootstrap-backend-user.sh
   и `apps/web/dist`, передаёт образ через `docker save | ssh ... gsk-deploy load`,
   выставляет `API_TAG`, выполняет `up`, `prune-project` и `health`. Root не
   используется: всё идёт под `opengsk-backend` через sudo-wrapper.
+- `scripts/create-admin.sh` — после деплоя создаёт первого `ADMIN`: пароль
+  генерируется локально и передаётся в контейнер только через stdin; повторный
+  запуск не меняет пароль уже существующего администратора.
 - `scripts/init-config.sh` генерирует случайные секреты локально и создаёт оба
   файла под `opengsk-backend`; `--force-config` перезаписывает их с backup.
 - Блок Caddy пишется в `/srv/opengsk/app/caddy/opengsk.caddy` под бэкенд-юзером.

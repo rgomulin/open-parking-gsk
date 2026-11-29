@@ -863,8 +863,15 @@ case "$ACTION" in
       echo 'gsk-deploy: import уже есть, изменений нет'
     fi
     ;;
+  admin-init)
+    EMAIL="${2:-}"
+    if [[ -z "$EMAIL" ]]; then echo 'ERROR: нужен ADMIN_EMAIL' >&2; exit 1; fi
+    docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" exec -T \
+      -e ADMIN_EMAIL="$EMAIL" \
+      api pnpm exec tsx prisma/create-admin.ts
+    ;;
   health)  curl -fsS http://127.0.0.1:__API_PORT__/api/health ;;
-  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|caddy-include|health}' >&2; exit 2 ;;
+  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|caddy-include|admin-init <email>|health}' >&2; exit 2 ;;
 esac
 WRAPPER_EOF
 sed -i -e "s|__BASE_DIR__|$BASE_DIR|g" -e "s|__API_PORT__|$API_PORT|g" "$WRAPPER_TMP"

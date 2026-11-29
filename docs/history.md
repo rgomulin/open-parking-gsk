@@ -2,6 +2,17 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:28:38 +0300 — feat: add first admin bootstrap script
+
+- `apps/api/prisma/create-admin.ts`: создаёт первого `ADMIN` через Prisma,
+  пароль читается только из stdin и хешируется bcrypt; если пользователь с
+  таким email уже есть — пароль не меняется.
+- `scripts/create-admin.sh`: генерирует пароль локально, передаёт его в контейнер
+  через sudo-wrapper `gsk-deploy admin-init`, печатает логин/пароль один раз.
+- В `gsk-deploy` добавлено действие `admin-init` с `--env-file` и `exec -T`.
+- Обновлён `docs/DEPLOY_VPS_RU.md`. Скрипт выполняется **после** деплоя; до этого
+  запускать нельзя. Проверено `bash -n`/`shellcheck`. Пуш не делался.
+
 ## 2026-11-29 09:15:34 +0300 — feat: move Caddy site block to an imported file
 
 Вместо вставки блока напрямую в root-овый Caddyfile теперь используется
