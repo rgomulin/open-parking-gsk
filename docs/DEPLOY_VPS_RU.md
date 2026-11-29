@@ -161,9 +161,9 @@ bash scripts/vps/bootstrap-backend-user.sh
   и `apps/web/dist`, передаёт образ через `docker save | ssh ... gsk-deploy load`,
   выставляет `API_TAG`, выполняет `up`, `prune-project` и `health`. Root не
   используется: всё идёт под `opengsk-backend` через sudo-wrapper.
-- Перед деплоем на VPS должны существовать `/srv/opengsk/config/.env`
-  (шаблон `deploy/.env.prod.example`) и `config/deploy.env`
-  (шаблон `deploy/deploy.env.example`), оба с правами `0600`.
-- `deploy/Caddyfile.opengsk.example` — новый блок для хостового Caddy;
-  добавляется вручную, существующие сайты не переписываются.
+- `scripts/init-config.sh` генерирует случайные секреты локально и создаёт оба
+  файла под `opengsk-backend`; `--force-config` перезаписывает их с backup.
+- Caddy-блок ставится тем же скриптом через `gsk-deploy caddy-install`: перед
+  изменением Caddyfile делается backup, при неудачной валидации — откат.
+  Существующие сайты не переписываются.
 - В `gsk-deploy` добавлены действия `load` и `prune-project`.

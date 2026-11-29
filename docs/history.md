@@ -2,6 +2,11 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 09:08:58 +0300 — docs: describe config initialization in deploy guide
+
+`docs/DEPLOY_VPS_RU.md` дополнен описанием `scripts/init-config.sh` и безопасной
+установки Caddy-блока с backup/валидацией/откатом. Пуш не делался.
+
 ## 2026-11-29 09:08:29 +0300 — feat: initialize prod config and Caddy block safely
 
 - `scripts/init-config.sh`: генерирует случайные пароли/JWT locally и записывает
