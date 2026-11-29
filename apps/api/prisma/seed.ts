@@ -525,7 +525,18 @@ async function main(): Promise<void> {
   console.log('   🚗 автомобилей: 4');
 
   const poll = await prisma.poll.findFirst({ where: { title: 'Утверждение сметы на текущий год' } });
-  if (!poll) {
+  if (poll) {
+    // При повторном seed (каждый час в демо) обновляем сроки, иначе голосование
+    // остаётся «активным» только в статусе, но с прошедшей датой окончания.
+    await prisma.poll.update({
+      where: { id: poll.id },
+      data: {
+        status: 'ACTIVE',
+        startsAt: new Date(Date.now() - 2 * 864e5),
+        endsAt: new Date(Date.now() + 12 * 864e5),
+      },
+    });
+  } else {
     await prisma.poll.create({
       data: {
         title: 'Утверждение сметы на текущий год',
@@ -549,7 +560,16 @@ async function main(): Promise<void> {
   const membersPoll = await prisma.poll.findFirst({
     where: { title: 'Выборы членов правления' },
   });
-  if (!membersPoll) {
+  if (membersPoll) {
+    await prisma.poll.update({
+      where: { id: membersPoll.id },
+      data: {
+        status: 'ACTIVE',
+        startsAt: new Date(Date.now() - 864e5),
+        endsAt: new Date(Date.now() + 7 * 864e5),
+      },
+    });
+  } else {
     await prisma.poll.create({
       data: {
         title: 'Выборы членов правления',

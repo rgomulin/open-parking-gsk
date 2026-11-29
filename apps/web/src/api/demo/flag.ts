@@ -8,6 +8,8 @@ export const DEMO_FULL_MODE = import.meta.env.VITE_DEMO_BADGE === 'true';
 export const DEMO_BASE_PATH = import.meta.env.BASE_URL || '/';
 export const DEMO_STORAGE_KEY = 'gsk_demo_state_v1';
 export const DEMO_PASSWORD = 'Demo12345!';
+/** Лёгкое демо на GitHub Pages — запасной адрес, если полный стенд недоступен. */
+export const LIGHT_DEMO_URL = 'https://rgomulin.github.io/opengsk/';
 
 /** Вымышленные логины страницы быстрого входа (не содержат реальных ПДн). */
 export const DEMO_QUICK_LOGIN = [

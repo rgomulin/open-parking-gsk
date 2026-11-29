@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AppLayout } from './components/AppLayout';
 import { DemoBadge } from './components/DemoBadge';
 import { FullDemoBadge } from './components/FullDemoBadge';
+import { FullDemoHealthGate } from './components/FullDemoFallback';
 import { UpdateBanner } from './components/UpdateBanner';
 import { InstallPrompt } from './components/InstallPrompt';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -80,8 +81,9 @@ export function App() {
   const base = import.meta.env.BASE_URL;
   return (
     <BrowserRouter basename={base === '/' ? undefined : base}>
-      <DemoBadge />
-      <FullDemoBadge />
+      <FullDemoHealthGate>
+        <DemoBadge />
+        <FullDemoBadge />
       <UpdateBanner />
       <InstallPrompt />
       <OfflineBanner />
@@ -263,7 +265,8 @@ export function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </AuthProvider>
+        </AuthProvider>
+      </FullDemoHealthGate>
     </BrowserRouter>
   );
 }
