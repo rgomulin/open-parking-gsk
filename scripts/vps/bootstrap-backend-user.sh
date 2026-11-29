@@ -818,15 +818,18 @@ cat > "$WRAPPER_TMP" <<'WRAPPER_EOF'
 set -eu
 BASE_DIR='__BASE_DIR__'
 COMPOSE_FILE="$BASE_DIR/app/docker-compose.prod.yml"
+DEPLOY_ENV="$BASE_DIR/config/deploy.env"
 ACTION="${1:-}"
 case "$ACTION" in
-  pull)    docker compose -f "$COMPOSE_FILE" pull ;;
-  up)      docker compose -f "$COMPOSE_FILE" up -d --remove-orphans ;;
-  restart) docker compose -f "$COMPOSE_FILE" restart ;;
-  ps)      docker compose -f "$COMPOSE_FILE" ps ;;
-  logs)    docker compose -f "$COMPOSE_FILE" logs --tail 200 ;;
+  load)    docker load ;;
+  pull)    docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" pull ;;
+  up)      docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" up -d --remove-orphans ;;
+  restart) docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" restart ;;
+  ps)      docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" ps ;;
+  logs)    docker compose --env-file "$DEPLOY_ENV" -f "$COMPOSE_FILE" logs --tail 200 ;;
+  prune-project) docker image prune -f --filter 'label=gsk.project=opengsk' ;;
   health)  curl -fsS http://127.0.0.1:__API_PORT__/api/health ;;
-  *) echo 'Usage: opengsk-deploy {pull|up|restart|ps|logs|health}' >&2; exit 2 ;;
+  *) echo 'Usage: opengsk-deploy {load|pull|up|restart|ps|logs|prune-project|health}' >&2; exit 2 ;;
 esac
 WRAPPER_EOF
 sed -i -e "s|__BASE_DIR__|$BASE_DIR|g" -e "s|__API_PORT__|$API_PORT|g" "$WRAPPER_TMP"

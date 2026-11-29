@@ -149,5 +149,21 @@ bash scripts/vps/bootstrap-backend-user.sh
 Оговорка: `docker load` всё равно раскладывает слои в `/var/lib/docker` — это
 устройство самого Docker, избежать этого нельзя. Мы не держим registry и не
 храним tar, а также чистим старые версии, поэтому постоянно хранится только
-текущий набор образов. Для этого в `gsk-deploy` будут добавлены действия
-`load` и `prune-project`; они появятся вместе с `Dockerfile`/compose.
+текущий набор образов.
+
+### Практический деплой
+
+- `Dockerfile.api` — multi-stage сборка из корня монорепозитория (shared + API +
+  Prisma). Миграции применяются при старте контейнера.
+- `docker-compose.prod.yml` — `api`, `postgres`, `minio`; образ API помечен
+  `gsk.project=opengsk` для targeted-очистки.
+- `scripts/deploy.sh [tag]` — локально собирает образ и статику, копирует compose
+  и `apps/web/dist`, передаёт образ через `docker save | ssh ... gsk-deploy load`,
+  выставляет `API_TAG`, выполняет `up`, `prune-project` и `health`. Root не
+  используется: всё идёт под `opengsk-backend` через sudo-wrapper.
+- Перед деплоем на VPS должны существовать `/srv/opengsk/config/.env`
+  (шаблон `deploy/.env.prod.example`) и `config/deploy.env`
+  (шаблон `deploy/deploy.env.example`), оба с правами `0600`.
+- `deploy/Caddyfile.opengsk.example` — новый блок для хостового Caddy;
+  добавляется вручную, существующие сайты не переписываются.
+- В `gsk-deploy` добавлены действия `load` и `prune-project`.

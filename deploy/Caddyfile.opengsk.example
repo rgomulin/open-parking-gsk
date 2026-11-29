@@ -1,0 +1,21 @@
+# Добавить в /etc/caddy/Caddyfile НОВЫМ блоком, не переписывая существующие.
+# Проверить: caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+
+opengsk.ru {
+    encode gzip
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:3003
+    }
+
+    # Подписанные ссылки MinIO идут по пути /<bucket>/<key>?...
+    handle /gsk-docs/* {
+        reverse_proxy 127.0.0.1:9000
+    }
+
+    handle {
+        root * /srv/opengsk/app/web/dist
+        try_files {path} /index.html
+        file_server
+    }
+}

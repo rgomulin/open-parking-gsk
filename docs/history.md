@@ -2,6 +2,24 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 08:50:45 +0300 — feat: add deploy script and production compose files
+
+Подготовлены артефакты для деплоя без registry.
+
+- `Dockerfile.api`: multi-stage сборка из корня монорепозитория (shared + API +
+  Prisma), образ помечен `gsk.project=opengsk`; миграции применяются при старте.
+- `docker-compose.prod.yml`: `api`, `postgres`, `minio`; API и MinIO только на
+  loopback, БД во внутренней сети, healthchecks и ограничение логов.
+- `scripts/deploy.sh [tag]`: локальная сборка API и статики веба, передача образа
+  через `docker save`/SSH/`docker load`, копирование compose и `dist`, выставление
+  `API_TAG`, `up`, `prune-project` и `health`. Root не используется.
+- `deploy/`: шаблоны `deploy.env.example`, `.env.prod.example` и
+  `Caddyfile.opengsk.example` (новый блок без переписывания существующих сайтов).
+- В `gsk-deploy` добавлены действия `load` и `prune-project`, compose-команды
+  получают `--env-file config/deploy.env`.
+- Обновлён `docs/DEPLOY_VPS_RU.md`. Проверено `bash -n` и `shellcheck`. Пуш не
+  делался.
+
 ## 2026-11-29 02:32:41 +0300 — docs: switch image delivery to docker save over SSH
 
 Вместо registry на VPS выбрана доставка образов через `docker save` и SSH
