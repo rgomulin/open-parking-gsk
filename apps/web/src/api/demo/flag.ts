@@ -10,6 +10,8 @@ export const DEMO_STORAGE_KEY = 'gsk_demo_state_v1';
 export const DEMO_PASSWORD = 'Demo12345!';
 /** Лёгкое демо на GitHub Pages — запасной адрес, если полный стенд недоступен. */
 export const LIGHT_DEMO_URL = 'https://rgomulin.github.io/opengsk/';
+/** Контакт для заказа персонального сайта ГСК и обратной связи. */
+export const CONTACT_EMAIL = 'opengsk@yandex.ru';
 
 /** Вымышленные логины страницы быстрого входа (не содержат реальных ПДн). */
 export const DEMO_QUICK_LOGIN = [

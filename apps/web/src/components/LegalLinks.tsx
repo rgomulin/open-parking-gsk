@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
-import { DEMO_MODE } from '../api/demo/flag';
+import { CONTACT_EMAIL } from '../api/demo/flag';
 
 const linkClass = 'underline decoration-slate-300 underline-offset-2 hover:text-brand-700 hover:decoration-brand-600';
 
 /**
- * Сквозные ссылки на публичные документы по 152-ФЗ: политику и отдельное согласие.
- * Открываются в новой вкладке, чтобы не терять заполненную форму или сессию.
+ * Сквозные ссылки на публичные документы по 152-ФЗ, контакт для заказа сайта
+ * и репозиторий. Открываются в новой вкладке, чтобы не терять форму или сессию.
  */
 export function LegalLinks({ className = '' }: { className?: string }) {
   return (
@@ -16,16 +16,17 @@ export function LegalLinks({ className = '' }: { className?: string }) {
       <Link to="/consent" target="_blank" rel="noopener noreferrer" className={linkClass}>
         Согласие на обработку персональных данных
       </Link>
-      {DEMO_MODE && (
-        <a
-          href="https://github.com/rgomulin/opengsk"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={linkClass}
-        >
-          GitHub проекта
-        </a>
-      )}
+      <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
+        Свой сайт для ГСК: {CONTACT_EMAIL}
+      </a>
+      <a
+        href="https://github.com/rgomulin/opengsk"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={linkClass}
+      >
+        GitHub проекта
+      </a>
     </div>
   );
 }

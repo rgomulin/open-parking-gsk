@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api/client';
-import { DEMO_FULL_MODE, DEMO_MODE, DEMO_PASSWORD, DEMO_QUICK_LOGIN } from '../api/demo/flag';
+import { CONTACT_EMAIL, DEMO_FULL_MODE, DEMO_MODE, DEMO_PASSWORD, DEMO_QUICK_LOGIN } from '../api/demo/flag';
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/Icon';
 import { LegalLinks } from '../components/LegalLinks';
@@ -127,6 +127,13 @@ export function LoginPage() {
         </div>
 
         <div className="card">
+          <p className="mb-4 rounded-xl border border-brand-100 bg-brand-50 p-3 text-xs text-slate-700">
+            Хотите персональный сайт для своего ГСК? Напишите на{' '}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2">
+              {CONTACT_EMAIL}
+            </a>{' '}
+            — расскажем, как подключить сервис для вашего кооператива.
+          </p>
           <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
             {(
               [
