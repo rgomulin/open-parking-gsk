@@ -168,6 +168,17 @@ export const SECURITY_ROLES: UserRole[] = [UserRole.SECURITY];
 export const MAINTENANCE_EDITOR_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.CHAIRMAN];
 
 /**
+ * Обходы ведутся не «для охраны», а для контроля состояния паркинга: журнал обходов,
+ * чек-листы и созданные по итогам проверки заявки читает руководство.
+ * Редактирование чек-листов остаётся за MAINTENANCE_EDITOR_ROLES.
+ */
+export const MAINTENANCE_LOG_VIEWER_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.BOARD_MEMBER,
+];
+
+/**
  * Спринт 7: предупреждение о блокировке утверждает правление. Охрана только
  * фиксирует нарушение, бухгалтер и рядовой пайщик не участвуют в решении.
  */

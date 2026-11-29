@@ -7,7 +7,7 @@ import {
   BOARD_MEETING_ROLES,
   FINANCE_ROLES,
   GOVERNANCE_MANAGER_ROLES,
-  MAINTENANCE_EDITOR_ROLES,
+  MAINTENANCE_LOG_VIEWER_ROLES,
   OWNER_PORTAL_ROLES,
   SECURITY_ROLES,
   TICKET_MODERATOR_ROLES,
@@ -241,7 +241,7 @@ export function App() {
             <Route
               path="admin/maintenance"
               element={
-                <RequireRole roles={MAINTENANCE_EDITOR_ROLES}>
+                <RequireRole roles={MAINTENANCE_LOG_VIEWER_ROLES}>
                   <AdminMaintenancePage />
                 </RequireRole>
               }

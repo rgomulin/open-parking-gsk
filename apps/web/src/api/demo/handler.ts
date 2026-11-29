@@ -147,6 +147,7 @@ function requireRole(user: DemoUser, roles: string[]): void {
 const PANEL_ROLES = ['ADMIN', 'CHAIRMAN', 'ACCOUNTANT', 'BOARD_MEMBER'];
 const FINANCE_ROLES = ['ADMIN', 'CHAIRMAN', 'ACCOUNTANT'];
 const GOVERNANCE_ROLES = ['ADMIN', 'CHAIRMAN', 'BOARD_MEMBER'];
+const MAINTENANCE_VIEWER_ROLES = ['ADMIN', 'CHAIRMAN', 'BOARD_MEMBER'];
 const ALERT_VIEWER_ROLES = ['ADMIN', 'CHAIRMAN', 'BOARD_MEMBER'];
 const OWNER_ROLES = ['USER', 'BOARD_MEMBER', 'CHAIRMAN', 'ADMIN', 'ACCOUNTANT'];
 
@@ -1642,10 +1643,12 @@ export async function handleDemoRequest(path: string, options: DemoRequest): Pro
 
     // ---------------- СПРИНТ 7: ПАНЕЛЬ ПРАВЛЕНИЯ ----------------
     if (segments[0] === 'admin' && segments[1] === 'maintenance' && segments[2] === 'tasks') {
-      requireRole(requireUser(state, options.token), ['ADMIN', 'CHAIRMAN']);
+      const actor = requireUser(state, options.token);
       if (pathname === '/admin/maintenance/tasks' && method === 'GET') {
+        requireRole(actor, MAINTENANCE_VIEWER_ROLES);
         return ok(state.maintenanceTasks.map(maintenanceTaskView));
       }
+      requireRole(actor, ['ADMIN', 'CHAIRMAN']);
       if (pathname === '/admin/maintenance/tasks' && method === 'POST') {
         const rawItems = Array.isArray(dto.items) ? dto.items : [];
         const task = {
@@ -1676,6 +1679,22 @@ export async function handleDemoRequest(path: string, options: DemoRequest): Pro
         }
         saveDemoState(state);
         return ok(maintenanceTaskView(task!));
+      }
+    }
+    if (segments[0] === 'admin' && segments[1] === 'maintenance' && segments[2] === 'logs') {
+      requireRole(requireUser(state, options.token), MAINTENANCE_VIEWER_ROLES);
+      if (pathname === '/admin/maintenance/logs' && method === 'GET') {
+        const taskId = params.get('taskId');
+        const status = params.get('status');
+        const from = params.get('from');
+        const to = params.get('to');
+        return ok(state.maintenanceLogs
+          .filter((log) => !taskId || log.taskId === taskId)
+          .filter((log) => !status || status === 'ALL' || log.status === status)
+          .filter((log) => !from || log.completedAt >= from)
+          .filter((log) => !to || log.completedAt <= to)
+          .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+          .map((log) => maintenanceLogView(state, log)));
       }
     }
     if (segments[0] === 'admin' && segments[1] === 'violations') {

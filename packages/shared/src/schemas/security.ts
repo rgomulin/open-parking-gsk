@@ -55,6 +55,7 @@ export const createMaintenanceLogSchema = z.object({
 
 export const maintenanceLogQuerySchema = z.object({
   taskId: z.string().uuid().optional(),
+  status: maintenanceLogStatusSchema.optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
 });

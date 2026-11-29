@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { MAINTENANCE_EDITOR_ROLES, MAINTENANCE_LOG_VIEWER_ROLES, UserRole } from '../roles';
 import {
   approveViolationSchema,
   createMaintenanceLogSchema,
   createMaintenanceTaskSchema,
   createViolationSchema,
+  maintenanceLogQuerySchema,
   resolveViolationSchema,
 } from './security';
 
@@ -52,6 +54,32 @@ describe('createMaintenanceLogSchema', () => {
         photoKeys: ['a', 'b', 'c', 'd'],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('maintenanceLogQuerySchema', () => {
+  it('принимает фильтр по статусу и чек-листу', () => {
+    const query = maintenanceLogQuerySchema.parse({ taskId: spotId, status: 'ISSUE_FOUND' });
+    expect(query.status).toBe('ISSUE_FOUND');
+    expect(query.taskId).toBe(spotId);
+  });
+
+  it('отклоняет неизвестный статус обхода', () => {
+    expect(maintenanceLogQuerySchema.safeParse({ status: 'UNKNOWN' }).success).toBe(false);
+  });
+});
+
+describe('права на журнал обходов', () => {
+  it('журнал читают админ, председатель и правление, но не охрана и бухгалтер', () => {
+    expect(MAINTENANCE_LOG_VIEWER_ROLES).toEqual(
+      expect.arrayContaining([UserRole.ADMIN, UserRole.CHAIRMAN, UserRole.BOARD_MEMBER]),
+    );
+    expect(MAINTENANCE_LOG_VIEWER_ROLES).not.toContain(UserRole.SECURITY);
+    expect(MAINTENANCE_LOG_VIEWER_ROLES).not.toContain(UserRole.ACCOUNTANT);
+  });
+
+  it('редактирование чек-листов остаётся за админом и председателем', () => {
+    expect(MAINTENANCE_EDITOR_ROLES).toEqual([UserRole.ADMIN, UserRole.CHAIRMAN]);
   });
 });
 

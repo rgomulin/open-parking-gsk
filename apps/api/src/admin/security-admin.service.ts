@@ -3,10 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type {
   ApproveViolationDto,
   ConfirmViolationDto,
   CreateMaintenanceTaskDto,
+  MaintenanceLogQueryDto,
+  MaintenanceLogView,
   MaintenanceTaskView,
   RejectViolationDto,
   UpdateMaintenanceTaskDto,
@@ -17,8 +20,10 @@ import { NotificationType } from '@gsk/shared';
 import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  maintenanceLogView,
   maintenanceTaskView,
   violationView,
+  withCheckItemLabels,
 } from '../security/security.views';
 import { expireOverdueViolations, findOwnerIdForViolation } from '../security/violation-status';
 import { GovernanceStorageService } from '../storage/storage.service';
@@ -40,6 +45,36 @@ export class SecurityAdminService {
       orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
     });
     return tasks.map(maintenanceTaskView);
+  }
+
+  /** Журнал обходов для правления: те же записи, что видит охрана, без права редактирования. */
+  async maintenanceLogs(query: MaintenanceLogQueryDto): Promise<MaintenanceLogView[]> {
+    const where: Prisma.MaintenanceLogWhereInput = {
+      ...(query.taskId ? { taskId: query.taskId } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.from || query.to
+        ? {
+            completedAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lte: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
+    };
+    const logs = await this.prisma.maintenanceLog.findMany({
+      where,
+      include: {
+        task: { select: { title: true, items: true } },
+        performer: { select: { fullName: true } },
+      },
+      orderBy: { completedAt: 'desc' },
+      take: 200,
+    });
+    return Promise.all(
+      logs.map(async (log) =>
+        withCheckItemLabels(await maintenanceLogView(log, this.storage), log.task.items),
+      ),
+    );
   }
 
   async createMaintenanceTask(dto: CreateMaintenanceTaskDto): Promise<MaintenanceTaskView> {

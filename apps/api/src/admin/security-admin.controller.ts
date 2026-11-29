@@ -12,6 +12,8 @@ import {
   confirmViolationSchema,
   createMaintenanceTaskSchema,
   MAINTENANCE_EDITOR_ROLES,
+  MAINTENANCE_LOG_VIEWER_ROLES,
+  maintenanceLogQuerySchema,
   rejectViolationSchema,
   updateMaintenanceTaskSchema,
   VIOLATION_APPROVER_ROLES,
@@ -21,6 +23,7 @@ import type {
   ApproveViolationDto,
   ConfirmViolationDto,
   CreateMaintenanceTaskDto,
+  MaintenanceLogQueryDto,
   RejectViolationDto,
   UpdateMaintenanceTaskDto,
   ViolationQueryDto,
@@ -36,9 +39,16 @@ export class SecurityAdminController {
   constructor(private readonly admin: SecurityAdminService) {}
 
   @Get('maintenance/tasks')
-  @Roles(...MAINTENANCE_EDITOR_ROLES)
+  @Roles(...MAINTENANCE_LOG_VIEWER_ROLES)
   maintenanceTasks() {
     return this.admin.maintenanceTasks();
+  }
+
+  /** Журнал обходов целиком доступен председателю и правлению. */
+  @Get('maintenance/logs')
+  @Roles(...MAINTENANCE_LOG_VIEWER_ROLES)
+  maintenanceLogs(@Query(new ZodPipe(maintenanceLogQuerySchema)) query: MaintenanceLogQueryDto) {
+    return this.admin.maintenanceLogs(query);
   }
 
   @Post('maintenance/tasks')

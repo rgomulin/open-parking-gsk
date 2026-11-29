@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   kopecksToRubles,
-  MAINTENANCE_EDITOR_ROLES,
+  MAINTENANCE_LOG_VIEWER_ROLES,
   UserRole,
   VEHICLE_ALERT_VIEWER_ROLES,
   VIOLATION_APPROVER_ROLES,
@@ -44,7 +44,7 @@ export function AdminPage() {
   const canFullSettings = isAdmin || isAccountant || isChairman; // тарифы, реквизиты, срок сдачи
   const canViewRegistry = !isAccountant;
   const canViewAlerts = Boolean(user && VEHICLE_ALERT_VIEWER_ROLES.includes(user.role));
-  const canManageMaintenance = Boolean(user && MAINTENANCE_EDITOR_ROLES.includes(user.role));
+  const canViewMaintenance = Boolean(user && MAINTENANCE_LOG_VIEWER_ROLES.includes(user.role));
   const canViewViolations = Boolean(user && VIOLATION_APPROVER_ROLES.includes(user.role));
   const users = useApi<RegistryUser[]>(canViewRegistry ? '/users' : null);
   const settings = useApi<SystemSettings>(canFullSettings ? '/settings' : null);
@@ -257,7 +257,7 @@ export function AdminPage() {
             Нарушения
           </NavLink>
         )}
-        {canManageMaintenance && (
+        {canViewMaintenance && (
           <NavLink
             to="/admin/maintenance"
             className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600"
@@ -900,10 +900,12 @@ export function AdminPage() {
               </p>
             </NavLink>
           )}
-          {canManageMaintenance && (
+          {canViewMaintenance && (
             <NavLink to="/admin/maintenance" className="card block hover:border-brand-300">
               <p className="font-bold text-slate-900">Обходы и ППР</p>
-              <p className="mt-1 text-xs text-slate-500">Чек-листы ворот, дренажа и пожарной безопасности</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Чек-листы, журнал обходов охраны и заявки по ним
+              </p>
             </NavLink>
           )}
         </div>

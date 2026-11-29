@@ -157,7 +157,8 @@ Do not use: Telegram, WhatsApp, Google Auth, Apple ID, зарубежные S3/C
 фондами и настройками — не только в UI, но и на уровне API).
 
 - `USER` — свои места, счётчики, квитанции, заявки, объявления, автомобили, доступные голосования.
-- `BOARD_MEMBER` — плюс реестр, доверенности, документы, сводка счётчиков, обработка всех заявок,
+- `BOARD_MEMBER` — плюс реестр, доверенности, документы, сводка счётчиков, обработка всех заявок
+  (включая созданные охраной «Обход охраны»), журнал обходов (`/admin/maintenance/logs`),
   модерация объявлений и доступ к журналу обращений по авто (`/admin/vehicle-alerts`).
 - `CHAIRMAN` (председатель правления) — те же права, что у правления, плюс ручной ввод
   показаний и (с Спринта 3) настройка тарифов/реквизитов, генерация начислений, сверка оплат
@@ -183,6 +184,7 @@ Do not use: Telegram, WhatsApp, Google Auth, Apple ID, зарубежные S3/C
 - `SECURITY` — обработка заявок категорий `GATES`/`PASS` через `/api/admin/tickets` и страницу
   `/admin/tickets`; экстренная связь по госномеру «Мешает выехать», свой раздел «Авто» и с
   Спринта 7 рабочее место `/security`: обходы по чек-листам и фиксация нарушений с фото.
+  Обходы ведутся для паркинга: их журнал и заявки по ним читают председатель и правление.
   Обрабатывать заявки других категорий, модерировать объявления, читать общий журнал обращений
   по авто и утверждать предупреждения (`/api/admin/violations`) нельзя. Нет доступа к показаниям
   счётчиков, финансам и общей панели управления.
@@ -190,8 +192,9 @@ Do not use: Telegram, WhatsApp, Google Auth, Apple ID, зарубежные S3/C
 Группы прав в `packages/shared/src/roles.ts`: `TICKET_MODERATOR_ROLES` (админ, председатель,
 правление, охрана), `AD_MODERATOR_ROLES` (админ, председатель, правление),
 `SECURITY_TICKET_CATEGORIES = [GATES, PASS]`, `GOVERNANCE_MANAGER_ROLES`, `OWNER_PORTAL_ROLES`,
-а с Спринта 7 — `SECURITY_ROLES`, `MAINTENANCE_EDITOR_ROLES = [ADMIN, CHAIRMAN]` и
-`VIOLATION_APPROVER_ROLES = [ADMIN, CHAIRMAN, BOARD_MEMBER]`.
+а с Спринта 7 — `SECURITY_ROLES`, `MAINTENANCE_EDITOR_ROLES = [ADMIN, CHAIRMAN]`,
+`MAINTENANCE_LOG_VIEWER_ROLES = [ADMIN, CHAIRMAN, BOARD_MEMBER]` (журнал обходов и чек-листы
+на чтение) и `VIOLATION_APPROVER_ROLES = [ADMIN, CHAIRMAN, BOARD_MEMBER]`.
 Проверки дублируются бэкендом через `@Roles(...)`; ограничения по категориям — в сервисе.
 
 Правило 338-ФЗ: `BOARD_MEMBER` нельзя назначить пользователю с `isMember = false` —
@@ -371,7 +374,10 @@ Do not use: Telegram, WhatsApp, Google Auth, Apple ID, зарубежные S3/C
   JPG/PNG/WebP/HEIC, до 5 МБ). При `ISSUE_FOUND` с флагом `createTicket` создаётся **ровно одна**
   заявка категории `MAINTENANCE` («Обход охраны») с теми же фото; повторное сохранение лога
   заявку не дублирует. Чек-листами управляют `ADMIN`/`CHAIRMAN` через
-  `GET/POST/PATCH /api/admin/maintenance/tasks`; страницы — `/security` и `/admin/maintenance`.
+  `POST/PATCH /api/admin/maintenance/tasks`; полный журнал обходов и чек-листы читают
+  `ADMIN`/`CHAIRMAN`/`BOARD_MEMBER` через `GET /api/admin/maintenance/logs?status=&taskId=&from=&to=`
+  и `GET /api/admin/maintenance/tasks`. Заявки «Обход охраны» доступны правлению в общем журнале
+  `/admin/tickets?category=MAINTENANCE`. Страницы — `/security` и `/admin/maintenance`.
 - **Нарушения.** Модель `Violation` привязана к `ParkingSpot` или каноническому `plateNumber`
   (через `normalizePlateNumber`), хранит категорию, описание, фото в MinIO и статус. Охрана
   фиксирует нарушение через `POST /api/security/violations` и видит свой журнал

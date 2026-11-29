@@ -65,6 +65,7 @@ export class SecurityService {
   async maintenanceLogs(query: MaintenanceLogQueryDto): Promise<MaintenanceLogView[]> {
     const where: Prisma.MaintenanceLogWhereInput = {};
     if (query.taskId) where.taskId = query.taskId;
+    if (query.status) where.status = query.status;
     if (query.from || query.to) {
       where.completedAt = {
         ...(query.from ? { gte: new Date(query.from) } : {}),
