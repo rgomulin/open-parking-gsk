@@ -164,9 +164,18 @@ bash scripts/vps/bootstrap-backend-user.sh
   собирается с `--platform linux/amd64` (переопределяется через
   `DEPLOY_PLATFORM`) через buildx, если он доступен; при передаче печатаются
   размер, объём отправки и ETA.
-- `scripts/create-admin.sh` — после деплоя создаёт первого `ADMIN`: пароль
-  генерируется локально и передаётся в контейнер только через stdin; повторный
-  запуск не меняет пароль уже существующего администратора.
+- `scripts/deploy.sh --demo` — демо-деплой: включает `DEMO_MODE=true`,
+  собирает фронт с `VITE_DEMO_BADGE=true`, после `up` применяет `prisma db seed`
+  через публичный `/api/demo/reset` и ставит hourly-cron сброса. Все изменения
+  демо-данных сбрасываются к чистому seed раз в час.
+- `scripts/setup-demo-cron.sh` — идемпотентно добавляет в crontab
+  `opengsk-backend` строку `0 * * * *` с вызовом `/api/demo/reset` и логом в
+  `logs/demo-reset.log`. Root не нужен.
+- В шапке всех страниц полного демо показывается обратный отсчёт до сброса:
+  frontend читает `/api/demo/status` (`nextResetAt`, `serverNow`) и обновляет
+  счётчик каждую секунду; при обнулении страница перезагружается.
+- `scripts/deploy.sh --real` (по умолчанию) — боевой режим: без seed и cron;
+  первого `ADMIN` создаёт `scripts/create-admin.sh` отдельно после деплоя.
 - `scripts/init-config.sh` генерирует случайные секреты локально и создаёт оба
   файла под `opengsk-backend`; `--force-config` перезаписывает их с backup.
 - Блок Caddy хранится в `/etc/caddy/opengsk.caddy` с владельцем `root:root` и

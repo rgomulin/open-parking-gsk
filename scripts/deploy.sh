@@ -5,16 +5,47 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${VPS_ENV_FILE:-${ROOT_DIR}/scripts/vps/.env.local}"
+PORT_FILE="${VPS_PORT_FILE:-${ROOT_DIR}/scripts/vps/.env.ports.local}"
 VPS_HOST=""
 VPS_BACKEND_USER=""
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 log() { printf '[deploy] %s\n' "$*"; }
+usage() {
+  cat <<'USAGE'
+Использование: scripts/deploy.sh [--demo|--real] [tag]
+
+  --demo  демо-база: seed, hourly reset по cron, бейдж и таймер в шапке
+  --real  боевой режим: без seed и cron (по умолчанию)
+  tag     тег образа (по умолчанию короткий хеш HEAD)
+USAGE
+}
+
+MODE=real
+TAG=""
+for arg in "$@"; do
+  case "$arg" in
+    --demo) MODE=demo ;;
+    --real) MODE=real ;;
+    --help|-h) usage; exit 0 ;;
+    *)
+      if [[ -z "$TAG" ]]; then
+        TAG="$arg"
+      else
+        die "Слишком много тегов: $arg"
+      fi
+      ;;
+  esac
+done
 
 [[ -f "$ENV_FILE" ]] || die "Нет $ENV_FILE"
 set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
+if [[ -f "$PORT_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$PORT_FILE"
+fi
 set +a
 
 VPS_HOST="${VPS_HOST:-}"
@@ -23,6 +54,7 @@ VPS_BASE_DIR="${VPS_BASE_DIR:-/srv/opengsk}"
 VPS_BACKEND_KEY_PATH="${VPS_BACKEND_KEY_PATH:-}"
 WEB_ORIGIN="${DEPLOY_WEB_ORIGIN:-https://opengsk.ru}"
 DEPLOY_PLATFORM="${DEPLOY_PLATFORM:-linux/amd64}"
+VPS_API_PORT="${VPS_API_PORT:-3001}"
 
 [[ -n "$VPS_HOST" ]] || die "Не задан VPS_HOST"
 [[ -f "$ROOT_DIR/Dockerfile.api" ]] || die "Нет Dockerfile.api"
@@ -37,7 +69,7 @@ expand_path() {
 BACKEND_KEY="$(expand_path "$VPS_BACKEND_KEY_PATH")"
 [[ -f "$BACKEND_KEY" ]] || die "Нет приватного ключа: $BACKEND_KEY"
 
-TAG="${1:-$(git -C "$ROOT_DIR" rev-parse --short HEAD)}"
+TAG="${TAG:-$(git -C "$ROOT_DIR" rev-parse --short HEAD)}"
 API_IMAGE="opengsk-api:${TAG}"
 TMP_DIR="$(mktemp -d /private/var/folders/sg/3dncfkvn52dbxhltlvhkxj380000gn/T/opencode/deploy.XXXXXX)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -50,6 +82,15 @@ log "Проверяю конфигурацию на сервере"
 remote "test -f '$VPS_BASE_DIR/config/.env' && test -f '$VPS_BASE_DIR/config/deploy.env' \
   || { echo 'ERROR: нет config/.env или config/deploy.env' >&2; exit 1; }"
 
+DEMO_VALUE=false
+[[ "$MODE" == "demo" ]] && DEMO_VALUE=true
+log "Режим деплоя: $MODE (DEMO_MODE=$DEMO_VALUE)"
+remote "if grep -q '^DEMO_MODE=' '$VPS_BASE_DIR/config/.env'; then \
+  sed -i 's|^DEMO_MODE=.*|DEMO_MODE=${DEMO_VALUE}|' '$VPS_BASE_DIR/config/.env'; \
+else \
+  printf 'DEMO_MODE=${DEMO_VALUE}\n' >> '$VPS_BASE_DIR/config/.env'; \
+fi"
+
 log "Собираю API-образ $API_IMAGE для $DEPLOY_PLATFORM"
 if docker buildx version >/dev/null 2>&1; then
   BUILDER="$(docker buildx ls 2>/dev/null | awk '/\*/{sub(/\*/, "", $1); print $1; exit}')"
@@ -61,7 +102,11 @@ else
 fi
 
 log "Собираю статику веба"
-VITE_API_URL="${WEB_ORIGIN}/api" pnpm --filter @gsk/web build
+if [[ "$MODE" == "demo" ]]; then
+  VITE_API_URL="${WEB_ORIGIN}/api" VITE_DEMO_BADGE=true pnpm --filter @gsk/web build
+else
+  VITE_API_URL="${WEB_ORIGIN}/api" pnpm --filter @gsk/web build
+fi
 [[ -d "$ROOT_DIR/apps/web/dist" ]] || die "Не собрался apps/web/dist"
 
 log "Копирую compose и статику"
@@ -132,4 +177,22 @@ for _ in $(seq 1 30); do
 done
 [[ "$HEALTH_OK" == "true" ]] || die "API не ответил на /api/health за 60 секунд"
 log "health OK"
+
+if [[ "$MODE" == "demo" ]]; then
+  log "Применяю демо-seed через /api/demo/reset"
+  SEED_OK=false
+  for _ in $(seq 1 10); do
+    if remote "curl -fsS -X POST http://127.0.0.1:${VPS_API_PORT}/api/demo/reset" >/dev/null 2>&1; then
+      SEED_OK=true
+      break
+    fi
+    sleep 3
+  done
+  [[ "$SEED_OK" == "true" ]] || die "Не удалось применить демо-seed"
+  log "Демо-seed применён"
+  "${ROOT_DIR}/scripts/setup-demo-cron.sh"
+else
+  log "Боевой режим: seed и cron не нужны; создайте ADMIN через scripts/create-admin.sh"
+fi
+
 log "Готово. Tar-архивы удалены локально; на VPS они не сохранялись."

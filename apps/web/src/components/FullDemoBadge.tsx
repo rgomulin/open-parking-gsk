@@ -1,6 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api/client';
 import { DEMO_FULL_MODE } from '../api/demo/flag';
+
+interface DemoStatus {
+  demoMode: boolean;
+  dataVersion: string;
+  maxEmulation: boolean;
+  nextResetAt: string | null;
+  resetIntervalMinutes: number;
+  serverNow: string;
+}
+
+function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
+}
 
 /**
  * Маркер полноценного демо с настоящим бэкендом: данные идут через REST,
@@ -9,6 +27,55 @@ import { DEMO_FULL_MODE } from '../api/demo/flag';
 export function FullDemoBadge() {
   const [status, setStatus] = useState('');
   const [resetting, setResetting] = useState(false);
+  const [nextResetAt, setNextResetAt] = useState<string | null>(null);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+  const reloaded = useRef(false);
+
+  useEffect(() => {
+    if (!DEMO_FULL_MODE) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const data = await api<DemoStatus>('/demo/status');
+        if (cancelled) return;
+        const serverNow = Date.parse(data.serverNow);
+        setClockOffsetMs(Number.isFinite(serverNow) ? serverNow - Date.now() : 0);
+        setNextResetAt(data.nextResetAt);
+      } catch {
+        // Статус необязателен: демо продолжает работать и без таймера.
+      }
+    };
+    void load();
+    const interval = window.setInterval(() => void load(), 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!nextResetAt) {
+      setRemainingMs(null);
+      return;
+    }
+    const target = Date.parse(nextResetAt);
+    if (!Number.isFinite(target)) {
+      setRemainingMs(null);
+      return;
+    }
+    const tick = () => {
+      const left = target - (Date.now() + clockOffsetMs);
+      setRemainingMs(Math.max(0, left));
+      if (left <= 0 && !reloaded.current) {
+        reloaded.current = true;
+        window.setTimeout(() => window.location.reload(), 1500);
+      }
+    };
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [nextResetAt, clockOffsetMs]);
 
   if (!DEMO_FULL_MODE) return null;
 
@@ -40,6 +107,14 @@ export function FullDemoBadge() {
           >
             Звонок-сброс: эмуляция
           </span>
+          {remainingMs !== null && (
+            <span
+              title="Все изменения демо-данных сбрасываются автоматически, поэтому не храните здесь важные данные"
+              className="rounded-full border border-amber-400 bg-white/80 px-2 py-0.5 tabular-nums"
+            >
+              {remainingMs > 0 ? `Сброс базы через ${formatCountdown(remainingMs)}` : 'Сброс базы…'}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => void reset()}

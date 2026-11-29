@@ -15,6 +15,12 @@ export interface DemoStatus {
   demoMode: boolean;
   dataVersion: string;
   maxEmulation: boolean;
+  /** Ближайший автоматический сброс демо-базы (ISO), если он включён. */
+  nextResetAt: string | null;
+  /** Период автоматического сброса в минутах. */
+  resetIntervalMinutes: number;
+  /** Серверное время в момент ответа — нужно фронтенду для точного отсчёта. */
+  serverNow: string;
 }
 
 /**
@@ -29,12 +35,37 @@ export class DemoService {
 
   getStatus(): DemoStatus {
     const demoMode = this.isDemoMode();
+    const intervalMinutes = this.resetIntervalMinutes();
     return {
       demoMode,
       dataVersion: this.config.get<string>('DEMO_DATA_VERSION')?.trim() || '1',
       // Реальные MAX/Web Push в демо не вызываются; мок чата рисует фронтенд (Спринт 8.2).
       maxEmulation: demoMode,
+      nextResetAt: demoMode ? this.nextResetDate(intervalMinutes).toISOString() : null,
+      resetIntervalMinutes: intervalMinutes,
+      serverNow: new Date().toISOString(),
     };
+  }
+
+  private resetIntervalMinutes(): number {
+    const raw = Number(this.config.get<string>('DEMO_RESET_INTERVAL_MINUTES') ?? '60');
+    return Number.isFinite(raw) && raw > 0 ? raw : 60;
+  }
+
+  /**
+   * Смещение от UTC для часового пояса cron-сброса. Europe/Moscow = +180 минут
+   * и не меняется по DST, поэтому фиксированное смещение корректно.
+   */
+  private moscowOffsetMinutes(): number {
+    const raw = Number(this.config.get<string>('DEMO_RESET_TZ_OFFSET_MINUTES') ?? '180');
+    return Number.isFinite(raw) ? raw : 180;
+  }
+
+  private nextResetDate(intervalMinutes: number): Date {
+    const step = intervalMinutes * 60_000;
+    const offset = this.moscowOffsetMinutes() * 60_000;
+    const shifted = Date.now() + offset;
+    return new Date(Math.floor(shifted / step) * step + step - offset);
   }
 
   async reset(token?: string): Promise<{ ok: true }> {

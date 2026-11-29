@@ -2,6 +2,19 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-29 10:18:10 +0300 — feat: add demo seed, hourly reset and header timer
+
+- Режимы деплоя: `scripts/deploy.sh --demo` включает `DEMO_MODE=true`,
+  собирает фронт с `VITE_DEMO_BADGE=true`, применяет seed через
+  `/api/demo/reset` и ставит cron; `--real` (по умолчанию) оставляет чистый
+  прод-стенд без seed/cron — админа создаёт `scripts/create-admin.sh`.
+- `scripts/setup-demo-cron.sh` идемпотентно добавляет hourly-сброс демо-базы
+  в crontab бэкенд-юзера (без root).
+- `GET /api/demo/status` теперь возвращает `nextResetAt`, `resetIntervalMinutes`
+  и `serverNow`; `FullDemoBadge` показывает обратный отсчёт во всех страницах
+  полного демо и перезагружает страницу в момент сброса.
+- Обновлены `.env.example` и `docs/DEPLOY_VPS_RU.md`. Пуш не делался.
+
 ## 2026-11-29 10:05:16 +0300 — fix: wait for API health after deploy
 
 Стек поднимается успешно, но первая проверка `/api/health` выполнялась сразу
