@@ -2,9 +2,22 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 14:55:39 +0300 — fix: name Xcode project mydemoparking
+
+Чтобы в CI больше не появлялось транслитерированное имя из русского заголовка, техническое имя Expo-проекта задано явно.
+
+- `apps/mobile/app.config.js`: `name: 'mydemoparking'` — Expo теперь создаёт
+  `mydemoparking.xcodeproj` / `mydemoparking.xcworkspace` и такой же scheme.
+- Отображаемое имя сохранено через `ios.infoPlist.CFBundleDisplayName` и
+  `android.app_name` — оба равны `«мой демо-паркинг»` из `brand.json`.
+- Проверено: `npx expo config --type prebuild`, `npx expo prebuild --platform ios
+  --clean --no-install` (создан `ios/mydemoparking.xcodeproj`, в Info.plist — нужный
+  display name) и `pnpm --filter @gsk/mobile typecheck`. Воркфлоу находят workspace
+  динамически, поэтому правки в них не нужны. Пуш не делался.
+
 ## 2026-11-30 14:43:55 +0300 — docs: use mydemoparking name in history
 
-В записи об исправлении воркфлоу транслитерированное имя `mojdemoparking` заменено на
+В записи об исправлении воркфлоу транслитерированное имя из русского заголовка заменено на
 `mydemoparking`. В коде и конфигурации этого имени нет: Expo генерирует Xcode-проект
 из названия приложения, а воркфлоу находят workspace и scheme динамически через `find`.
 Пуш не делался.

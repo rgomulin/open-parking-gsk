@@ -13,7 +13,9 @@ const build = Number.isInteger(buildRaw) && buildRaw > 0 ? buildRaw : 1;
 
 module.exports = {
   expo: {
-    name: appName,
+    // Expo derives the Xcode project and scheme from `name`; keep it ASCII
+    // so CI always gets `mydemoparking.xcworkspace`. Display name is set below.
+    name: 'mydemoparking',
     slug: 'gsk-parking-mobile',
     version,
     orientation: 'portrait',
@@ -25,10 +27,12 @@ module.exports = {
       bundleIdentifier: 'ru.opengsk.mobile',
       buildNumber: String(build),
       supportsTablet: false,
+      infoPlist: { CFBundleDisplayName: appName },
     },
     android: {
       package: 'ru.opengsk.mobile',
       versionCode: build,
+      app_name: appName,
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#2563EB',
