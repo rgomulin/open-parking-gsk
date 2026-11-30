@@ -2,6 +2,20 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 13:09:15 +0300 — fix: repair mobile release workflows
+
+Первый релиз `v1.0.0` запустил три воркфлоу, и все три упали.
+
+- Причина Android: Metro не находил `@gsk/shared/dist/index.cjs` — в CI не собирался
+  workspace `packages/shared`. Во все три воркфлоу добавлен шаг
+  `pnpm --filter @gsk/shared build` перед `expo prebuild`.
+- Причина iOS: после переименования приложения Expo стал генерировать
+  `mojdemoparking.xcworkspace` и scheme `mojdemoparking`, а воркфлоу искали
+  hardcoded `GSKParking`. Теперь workspace и scheme находятся через `find`, а путь
+  к `.app` — через `find` по `Release-iphonesimulator` / `Release-iphoneos`.
+- Новых тегов и релизов не создавалось; исправление пушится в `main`, сборки
+  перезапускаются вручную через `workflow_dispatch`.
+
 ## 2026-11-30 11:26:19 +0300 — feat: rename mobile app to «мой демо-паркинг»
 
 Мобильное приложение приведено к тому же демо-названию, что и оба демо-сайта, с кавычками.

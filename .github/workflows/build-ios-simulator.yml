@@ -33,6 +33,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build shared workspace
+        run: pnpm --filter @gsk/shared build
+
       - name: Resolve release metadata
         id: meta
         env:
@@ -65,9 +68,13 @@ jobs:
           RELEASE_VERSION: ${{ steps.meta.outputs.version }}
           RELEASE_BUILD: ${{ steps.meta.outputs.build }}
         run: |
+          WORKSPACE="$(find ios -maxdepth 1 -type d -name '*.xcworkspace' -print -quit)"
+          SCHEME="$(find ios -name '*.xcscheme' -print -quit | sed 's#.*/##; s/\.xcscheme$//')"
+          test -n "$WORKSPACE" && test -n "$SCHEME"
+          echo "Workspace: $WORKSPACE, scheme: $SCHEME"
           xcodebuild \
-            -workspace ios/GSKParking.xcworkspace \
-            -scheme GSKParking \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
@@ -77,8 +84,8 @@ jobs:
 
       - name: Archive simulator app
         run: |
-          APP_PATH="apps/mobile/ios/derived-data/Build/Products/Release-iphonesimulator/GSKParking.app"
-          test -d "$APP_PATH/main.jsbundle" || test -f "$APP_PATH/main.jsbundle"
+          APP_PATH="$(find apps/mobile/ios/derived-data -type d -path '*Release-iphonesimulator/*.app' -print -quit)"
+          test -n "$APP_PATH" && test -f "$APP_PATH/main.jsbundle"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" opengsk-ios-simulator.zip
 
       - name: Upload simulator archive artifact

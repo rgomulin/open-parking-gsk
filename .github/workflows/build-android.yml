@@ -35,6 +35,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build shared workspace
+        run: pnpm --filter @gsk/shared build
+
       - name: Resolve release metadata
         id: meta
         env:
