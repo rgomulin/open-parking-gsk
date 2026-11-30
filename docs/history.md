@@ -2,6 +2,23 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 09:56:10 +0300 — ci: build mobile binaries on GitHub release
+
+Добавлены два воркфлоу, которые запускаются при публикации релиза (`release: published`)
+и вручную (`workflow_dispatch`):
+
+- `.github/workflows/build-android.yml`: `ubuntu-latest`, JDK 17, `expo prebuild --platform android`
+  и `./gradlew assembleRelease`; APK загружается как артефакт и прикрепляется к релизу
+  через `gh release upload`.
+- `.github/workflows/build-ios-simulator.yml`: `macos-15`, `expo prebuild --platform ios --clean`
+  и `xcodebuild` с `CODE_SIGNING_ALLOWED=NO` для generic iOS Simulator; архив `.app`
+  прикрепляется к релизу. Подпись и Apple-аккаунт не нужны.
+- Команда `xcodebuild` проверена локально: Release-сборка для симулятора прошла,
+  `GSKParking.app` содержит `main.jsbundle`.
+- `docs/MOBILE_BUILD.md` дополнен описанием воркфлоу и двумя способами создания релиза
+  (веб-интерфейс и `gh release create`); `README-dev.md` обновлён.
+- Пуш не делался.
+
 ## 2026-11-30 08:34:40 +0300 — docs: rename product to opengsk in README
 
 Заголовок и основное описание в `README.md` используют имя продукта `opengsk` вместо

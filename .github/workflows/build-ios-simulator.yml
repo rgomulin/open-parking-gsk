@@ -1,0 +1,72 @@
+name: Build iOS simulator app
+
+# Unsigned simulator build on a free public-repo macOS runner. No Apple ID,
+# no signing certificate, no TestFlight and no App Store connect needed.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios-simulator:
+    runs-on: macos-15
+    env:
+      CI: true
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+      EXPO_PUBLIC_API_URL: https://opengsk.ru/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.17.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.5
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate iOS native project and install pods
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build unsigned simulator app
+        working-directory: apps/mobile
+        run: |
+          xcodebuild \
+            -workspace ios/GSKParking.xcworkspace \
+            -scheme GSKParking \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath ios/derived-data \
+            build
+
+      - name: Archive simulator app
+        run: |
+          APP_PATH="apps/mobile/ios/derived-data/Build/Products/Release-iphonesimulator/GSKParking.app"
+          test -d "$APP_PATH/main.jsbundle" || test -f "$APP_PATH/main.jsbundle"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" opengsk-ios-simulator.zip
+
+      - name: Upload simulator archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: opengsk-ios-simulator-${{ github.event.release.tag_name || format('manual-{0}', github.run_number) }}
+          path: opengsk-ios-simulator.zip
+          if-no-files-found: error
+
+      - name: Attach simulator archive to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            opengsk-ios-simulator.zip --clobber

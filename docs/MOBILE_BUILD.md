@@ -52,6 +52,34 @@ xcrun simctl launch booted ru.opengsk.mobile \
 Важно: `localhost` внутри симулятора — это сам симулятор, поэтому API и Metro нужно
 указывать по сетевому IP машины (или публичному домену), а не `127.0.0.1`.
 
+## Сборка в GitHub Actions при публикации релиза
+
+Два воркфлоу запускаются на событии `release: published` и вручную через `workflow_dispatch`:
+
+- `.github/workflows/build-android.yml` — `ubuntu-latest`, JDK 17, `expo prebuild --platform android`
+  и `./gradlew assembleRelease`. Готовый `app-release.apk` загружается как артефакт и
+  прикрепляется к релизу через `gh release upload`.
+- `.github/workflows/build-ios-simulator.yml` — `macos-15` (Xcode 16.2/16.4 на образе),
+  `expo prebuild --platform ios --clean`, затем `xcodebuild` с
+  `-destination 'generic/platform=iOS Simulator'` и `CODE_SIGNING_ALLOWED=NO`. Подпись,
+  Apple ID и TestFlight не нужны. Архив `.app` (`opengsk-ios-simulator.zip`) тоже
+  прикрепляется к релизу.
+
+Для обоих воркфлоу важны `nodeLinker: hoisted` (уже в `pnpm-workspace.yaml`), Node 20.19.5,
+`LANG=en_US.UTF-8` на macOS и `EXPO_PUBLIC_API_URL=https://opengsk.ru/api`.
+
+Как создать релиз:
+
+- **Через веб:** репозиторий → **Releases** → **Draft a new release** → выбрать существующий
+  тег или создать новый (например `mobile-1.0.0`) → заполнить описание → **Publish release**.
+- **Через CLI:** `gh release create mobile-1.0.0 --title "Mobile 1.0.0" --generate-notes`
+  (команда создаст тег от текущей ветки и запушит его). Если тег уже запушен:
+  `gh release create mobile-1.0.0 --verify-tag --generate-notes`.
+
+Пока изменения не запушены в `main`, релиз соберёт старую версию кода — перед созданием
+релиза нужно запросить пуш. Симуляторный `.app` нельзя установить на физический iPhone
+(для этого нужен спринт 13 с личной подписью на 7 дней).
+
 ## Android: APK без аккаунта разработчика (спринт 11.2)
 
 ### Вариант A — EAS Build (нужен только бесплатный аккаунт Expo)
