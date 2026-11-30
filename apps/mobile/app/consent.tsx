@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import brand from '../brand.json';
 import { useAuth } from '../src/context/AuthContext';
 import { Button, ErrorText, Muted, Title } from '../src/components/ui';
 import { errorMessage } from '../src/lib/api';
@@ -44,9 +45,9 @@ export default function ConsentScreen() {
       )}
 
       <Text style={styles.paragraph}>
-        Даю согласие на обработку моих персональных данных для работы личного кабинета ГСК
-        Паркинг: контакты, номера машино-мест, показания счётчиков, квитанции, обращения и
-        уведомлений. Согласие фиксируется в базе данных с указанием даты и времени.
+        Даю согласие на обработку моих персональных данных для работы личного кабинета{' '}
+        {brand.appName}: контакты, номера машино-мест, показания счётчиков, квитанции,
+        обращения и уведомления. Согласие фиксируется в базе данных с указанием даты и времени.
       </Text>
       <Text style={styles.paragraph}>
         Я ознакомлен(а) с Политикой обработки персональных данных и отдельным документом

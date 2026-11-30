@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import brand from '../brand.json';
 import type { FlashCallChallenge } from '@gsk/shared';
 import { useAuth } from '../src/context/AuthContext';
 import { Button, Card, ErrorText, Field, Muted, Title } from '../src/components/ui';
@@ -76,7 +77,7 @@ export default function LoginScreen() {
         <View style={styles.logo}>
           <Text style={styles.logoText}>P</Text>
         </View>
-        <Title>ГСК Паркинг</Title>
+        <Title>{brand.appName}</Title>
         <Muted>Личный кабинет пайщика</Muted>
       </View>
 

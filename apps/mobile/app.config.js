@@ -4,6 +4,8 @@
  * scripts/release.sh writes the tag `vMAJOR.MINOR.PATCH` and a build marker
  * into the release body; the workflows pass both as environment variables.
  */
+const { appName } = require('./brand.json');
+
 const rawVersion = process.env.RELEASE_VERSION ?? '1.0.0';
 const version = rawVersion.replace(/^v/, '');
 const buildRaw = Number.parseInt(process.env.RELEASE_BUILD ?? '1', 10);
@@ -11,7 +13,7 @@ const build = Number.isInteger(buildRaw) && buildRaw > 0 ? buildRaw : 1;
 
 module.exports = {
   expo: {
-    name: 'ГСК Паркинг',
+    name: appName,
     slug: 'gsk-parking-mobile',
     version,
     orientation: 'portrait',

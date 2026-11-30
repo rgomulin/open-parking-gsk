@@ -1,6 +1,7 @@
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import { Button, Card, Chip, ErrorText, Muted, Title } from '../../src/components/ui';
+import brand from '../../brand.json';
 import { useAuth } from '../../src/context/AuthContext';
 import { theme } from '../../src/theme';
 
@@ -58,7 +59,7 @@ export default function ProfileScreen() {
       </Card>
 
       <Button title="Выйти" variant="secondary" onPress={() => void logout()} />
-      <Text style={styles.version}>ГСК Паркинг · мобильная версия 1.0.0</Text>
+      <Text style={styles.version}>{brand.appName} · мобильная версия 1.0.0</Text>
     </ScrollView>
   );
 }

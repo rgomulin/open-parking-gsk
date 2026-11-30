@@ -1,4 +1,5 @@
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import brand from '../brand.json';
 import { Button, Muted, Title } from '../src/components/ui';
 import { legalOperator, operatorNeedsSetup } from '../src/legal/operator';
 import { API_URL } from '../src/lib/api';
@@ -20,7 +21,7 @@ export default function ConsentDocumentScreen() {
         </View>
       )}
       <Text style={styles.text}>
-        Я, пользователь личного кабинета ГСК Паркинг, даю согласие оператору —{' '}
+        Я, пользователь личного кабинета {brand.appName}, даю согласие оператору —{' '}
         {legalOperator.fullName} (ИНН {legalOperator.inn}, адрес: {legalOperator.address}) — на
         обработку моих персональных данных на условиях этого документа.
       </Text>
