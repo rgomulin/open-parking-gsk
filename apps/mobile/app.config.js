@@ -16,11 +16,11 @@ module.exports = {
     // Expo derives the Xcode project and scheme from `name`; keep it ASCII
     // so CI always gets `mydemoparking.xcworkspace`. Display name is set below.
     name: 'mydemoparking',
-    slug: 'gsk-parking-mobile',
+    slug: 'opengsk-mobile',
     version,
     orientation: 'portrait',
     userInterfaceStyle: 'light',
-    scheme: 'gskparking',
+    scheme: 'opengsk',
     plugins: ['expo-router', 'expo-secure-store', 'expo-image-picker', 'expo-web-browser'],
     experiments: { typedRoutes: false },
     ios: {

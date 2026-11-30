@@ -2,6 +2,18 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 14:59:44 +0300 — chore: rename package and Expo ids to opengsk
+
+Остатки старого имени `gsk-parking` переименованы:
+
+- `package.json`: имя корневого pnpm-пакета `gsk-parking` → `opengsk`.
+- `apps/mobile/app.config.js`: `slug` → `opengsk-mobile`, deep-link scheme → `opengsk`
+  (вместо `gskparking`). Техническое имя Xcode-проекта осталось `mydemoparking`,
+  отображаемое — `«мой демо-паркинг»`.
+- Проверено: `npx expo config --type prebuild`, `pnpm install --frozen-lockfile`,
+  `pnpm --filter @gsk/mobile typecheck`; в отслеживаемых файлах подстрок
+  `gsk-parking` и `gskparking` не осталось. Пуш не делался.
+
 ## 2026-11-30 14:55:39 +0300 — fix: name Xcode project mydemoparking
 
 Чтобы в CI больше не появлялось транслитерированное имя из русского заголовка, техническое имя Expo-проекта задано явно.
