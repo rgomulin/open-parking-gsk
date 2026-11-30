@@ -35,12 +35,37 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Resolve release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          BODY: ${{ github.event.release.body }}
+        run: |
+          if [[ "$EVENT_NAME" == "release" ]]; then
+            version="${TAG#v}"
+            build="$(printf '%s\n' "$BODY" | sed -n 's/.*<!-- gsk-build: \([0-9][0-9]*\) -->.*/\1/p' | head -n 1)"
+          else
+            version="1.0.0"
+            build="1"
+          fi
+          [[ -n "$version" ]] || version="1.0.0"
+          [[ -n "$build" ]] || build="1"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
       - name: Generate Android native project
         working-directory: apps/mobile
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_BUILD: ${{ steps.meta.outputs.build }}
         run: npx expo prebuild --platform android --clean
 
       - name: Build release APK
         working-directory: apps/mobile/android
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_BUILD: ${{ steps.meta.outputs.build }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon

@@ -2,6 +2,24 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 11:06:51 +0300 — feat: introduce release numbering scheme
+
+Внедрена схема нумерации релизов без создания нового тега: тег `vMAJOR.MINOR.PATCH`,
+монотонно растущий build number в скрытом маркере тела релиза.
+
+- `scripts/release.sh [commit-or-tag] [version]`: создаёт аннотированный тег на указанном
+  коммите, спрашивает подтверждение, пушает только тег и публикует GitHub Release.
+  По умолчанию версия = следующий minor от последнего `v*` релиза, build = предыдущий + 1;
+  явная версия принимается в формате `1.2.0` или `v1.2.0`. Старые теги `sprint-*` игнорируются.
+- `apps/mobile/app.json` заменён на `app.config.js`: версия и build number приходят из
+  `RELEASE_VERSION` / `RELEASE_BUILD` и записываются в `version`, `ios.buildNumber` и
+  `android.versionCode`. Исходники при создании релиза не меняются.
+- Три воркфлоу сборки получили шаг `Resolve release metadata`: из тега и маркера тела
+  релиза достаются версия и build, затем передаются в `expo prebuild` и сборку.
+- Обновлены `docs/MOBILE_BUILD.md`, `README-dev.md`, `CLAUDE.md`, `.cursorrules`.
+- Проверено: `bash -n`, YAML-синтаксис воркфлоу, `npx expo config` с env и без,
+  `pnpm typecheck`. Новый релизный тег не создавался, пуш не делался.
+
 ## 2026-11-30 10:47:24 +0300 — docs: align README with sprint-11.2 and sprint-13 tags
 
 После расстановки тегов `sprint-11`, `sprint-11.1`, `sprint-11.2` и `sprint-13` документация

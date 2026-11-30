@@ -763,4 +763,6 @@ service worker обрабатывает `SKIP_WAITING` через `self.skipWait
   (`prompts/12-mobile-portal-modules.md`); 13 — неподписанный device-билд и локальная подпись
   Personal Team (`prompts/13-mobile-ios-device.md`), установка на телефон ещё не проверялась.
   Магазины не используются: для Android достаточно установки APK вручную, для iOS — бесплатная
-  подпись на 7 дней. Инструкции — `docs/MOBILE_BUILD.md`.
+  подпись на 7 дней. Релизы нумеруются `vMAJOR.MINOR.PATCH`, build number хранится в маркере
+  тела релиза и подставляется в `app.config.js`; создать релиз помогает `scripts/release.sh`.
+  Инструкции — `docs/MOBILE_BUILD.md`.
