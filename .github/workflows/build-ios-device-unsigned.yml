@@ -1,0 +1,73 @@
+name: Build unsigned iOS device app
+
+# Builds an iphoneos binary with no signing. It is NOT a simulator build:
+# after download, scripts/sign-ios-device.sh signs it with a Personal Team
+# provisioning profile and installs it on the owner's iPhone.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios-device-unsigned:
+    runs-on: macos-15
+    env:
+      CI: true
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+      EXPO_PUBLIC_API_URL: https://opengsk.ru/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.17.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.5
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate iOS native project and install pods
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build unsigned device app
+        working-directory: apps/mobile
+        run: |
+          xcodebuild \
+            -workspace ios/GSKParking.xcworkspace \
+            -scheme GSKParking \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath ios/derived-data-iphoneos \
+            build
+
+      - name: Archive unsigned device app
+        run: |
+          APP_PATH="apps/mobile/ios/derived-data-iphoneos/Build/Products/Release-iphoneos/GSKParking.app"
+          test -f "$APP_PATH/main.jsbundle"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" opengsk-ios-device-unsigned.zip
+
+      - name: Upload unsigned app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: opengsk-ios-device-unsigned-${{ github.event.release.tag_name || format('manual-{0}', github.run_number) }}
+          path: opengsk-ios-device-unsigned.zip
+          if-no-files-found: error
+
+      - name: Attach unsigned app to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            opengsk-ios-device-unsigned.zip --clobber

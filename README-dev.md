@@ -538,8 +538,10 @@ Do not use: Telegram, WhatsApp, Google Auth, Apple ID, зарубежные S3/C
 - При публикации релиза на GitHub два воркфлоу собирают APK (`ubuntu-latest`) и
   неподписанное приложение для iOS-симулятора (`macos-15`, Xcode 16.x), прикрепляя
   артефакты к релизу: `.github/workflows/build-android.yml` и
-  `.github/workflows/build-ios-simulator.yml`. Публичный репозиторий использует
-  бесплатные macOS-раннеры без лимита минут.
+  `.github/workflows/build-ios-simulator.yml`. Третий воркфлоу
+  (`build-ios-device-unsigned.yml`) собирает неподписанный device-билд, который
+  `scripts/sign-ios-device.sh` подписывает локально через Personal Team и ставит
+  на телефон. Публичный репозиторий использует бесплатные macOS-раннеры без лимита минут.
 - Подробности — `docs/MOBILE_BUILD.md`. В спринт 11.1 не входят Android APK (11.2),
   остальные разделы кабинета (12) и установка на физический iPhone (13).
 

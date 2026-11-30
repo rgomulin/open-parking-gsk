@@ -68,6 +68,32 @@ xcrun simctl launch booted ru.opengsk.mobile \
 Для обоих воркфлоу важны `nodeLinker: hoisted` (уже в `pnpm-workspace.yaml`), Node 20.19.5,
 `LANG=en_US.UTF-8` на macOS и `EXPO_PUBLIC_API_URL=https://opengsk.ru/api`.
 
+### Установка на свой iPhone без локальной сборки
+
+Третий воркфлоу `.github/workflows/build-ios-device-unsigned.yml` собирает **device**-билд
+(`-sdk iphoneos`, `CODE_SIGNING_ALLOWED=NO`, без подписи) и прикрепляет к релизу
+`opengsk-ios-device-unsigned.zip`. Симуляторный `.app` для этой цели не подходит: он
+скомпилирован под `iphonesimulator`, и подпись не меняет архитектуру и SDK.
+
+Локальная подпись и установка (без сборки на Mac):
+
+```bash
+export IOS_DEVICE_UDID='<UDID телефона из xcrun devicectl list devices>'
+scripts/sign-ios-device.sh mobile-1.0.0
+```
+
+Скрипт скачивает архив через `gh release download`, копирует provisioning profile в
+`.app`, извлекает entitlements из профиля, подписывает `codesign --force --deep`
+и ставит приложение через `xcrun devicectl device install app`.
+
+Одноразовая подготовка Personal Team (бесплатный Apple ID): войдите в Xcode под своим
+Apple ID и один раз запустите любое приложение на телефоне — Xcode создаст сертификат
+`Apple Development` и provisioning profile для `ru.opengsk.mobile` с UDID устройства.
+Профили Personal Team живут 7 дней, поэтому раз в неделю нужно обновлять профиль
+в Xcode и повторять подпись. На телефоне ещё раз нужно доверить сертификат:
+**Settings → General → VPN & Device Management**. Remote push с личным аккаунтом
+недоступен.
+
 Как создать релиз:
 
 - **Через веб:** репозиторий → **Releases** → **Draft a new release** → выбрать существующий

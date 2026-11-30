@@ -2,6 +2,24 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 10:24:15 +0300 — ci: add unsigned iOS device build and local signing script
+
+Симуляторный `.app` нельзя переподписать для iPhone: он собран под `iphonesimulator`.
+Добавлен отдельный путь — CI собирает device-билд без подписи, локальный скрипт его подписывает.
+
+- `.github/workflows/build-ios-device-unsigned.yml`: `macos-15`, `expo prebuild --platform ios`,
+  `xcodebuild -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`.
+  Архив `opengsk-ios-device-unsigned.zip` загружается как артефакт и прикрепляется к релизу.
+- `scripts/sign-ios-device.sh`: скачивает архив через `gh release download`, находит
+  `Apple Development`-identity в keychain и provisioning profile для `ru.opengsk.mobile`,
+  извлекает entitlements через `PlistBuddy`, копирует profile в `.app`, подписывает
+  `codesign --force --deep` и устанавливает через `xcrun devicectl device install app`.
+- Команда `xcodebuild` для device-билда проверена локально: `BUILD SUCCEEDED`,
+  `GSKParking.app` содержит `main.jsbundle`. Синтаксис воркфлоу и скрипта проверен.
+- `docs/MOBILE_BUILD.md` и `README-dev.md` дополнены инструкцией по одноразовой подготовке
+  Personal Team и еженедельному обновлению профиля (7 дней).
+- Пуш не делался.
+
 ## 2026-11-30 09:56:10 +0300 — ci: build mobile binaries on GitHub release
 
 Добавлены два воркфлоу, которые запускаются при публикации релиза (`release: published`)
