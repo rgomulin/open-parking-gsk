@@ -2,6 +2,13 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 14:43:55 +0300 — docs: use mydemoparking name in history
+
+В записи об исправлении воркфлоу транслитерированное имя `mojdemoparking` заменено на
+`mydemoparking`. В коде и конфигурации этого имени нет: Expo генерирует Xcode-проект
+из названия приложения, а воркфлоу находят workspace и scheme динамически через `find`.
+Пуш не делался.
+
 ## 2026-11-30 13:09:15 +0300 — fix: repair mobile release workflows
 
 Первый релиз `v1.0.0` запустил три воркфлоу, и все три упали.
@@ -10,7 +17,7 @@
   workspace `packages/shared`. Во все три воркфлоу добавлен шаг
   `pnpm --filter @gsk/shared build` перед `expo prebuild`.
 - Причина iOS: после переименования приложения Expo стал генерировать
-  `mojdemoparking.xcworkspace` и scheme `mojdemoparking`, а воркфлоу искали
+  `mydemoparking.xcworkspace` и scheme `mydemoparking`, а воркфлоу искали
   hardcoded `GSKParking`. Теперь workspace и scheme находятся через `find`, а путь
   к `.app` — через `find` по `Release-iphonesimulator` / `Release-iphoneos`.
 - Новых тегов и релизов не создавалось; исправление пушится в `main`, сборки
