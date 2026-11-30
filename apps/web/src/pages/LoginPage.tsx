@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api/client';
-import { CONTACT_EMAIL, DEMO_FULL_MODE, DEMO_MODE, DEMO_PASSWORD, DEMO_QUICK_LOGIN } from '../api/demo/flag';
+import { APP_NAME, CONTACT_EMAIL, DEMO_FULL_MODE, DEMO_MODE, DEMO_PASSWORD, DEMO_QUICK_LOGIN } from '../api/demo/flag';
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/Icon';
 import { LegalLinks } from '../components/LegalLinks';
@@ -122,7 +122,7 @@ export function LoginPage() {
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-2xl font-bold text-white shadow-lg">
             P
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">ГСК Паркинг</h1>
+          <h1 className="text-2xl font-bold text-slate-900">{APP_NAME}</h1>
           <p className="mt-1 text-sm text-slate-500">Личный кабинет пайщика</p>
         </div>
 

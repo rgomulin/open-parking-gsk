@@ -1,3 +1,4 @@
+import { APP_NAME } from '../api/demo/flag';
 import { LegalDocument, LegalSection } from '../components/LegalDocument';
 import { legalOperator } from '../legal/operator';
 
@@ -20,7 +21,7 @@ export function ConsentPage() {
 
       <LegalSection title="1. Кто даёт и кто получает согласие">
         <p>
-          Я, пользователь личного кабинета ГСК Паркинг, прошедший авторизацию по номеру телефона,
+          Я, пользователь личного кабинета {APP_NAME}, прошедший авторизацию по номеру телефона,
           адресу электронной почты или звонку-сбросу, даю согласие Оператору —{' '}
           {legalOperator.fullName} (ИНН {legalOperator.inn}, адрес: {legalOperator.address}) — на
           обработку моих персональных данных на условиях настоящего документа.

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { APP_NAME, DEMO_FULL_MODE, DEMO_MODE } from '../api/demo/flag';
 import { Icon } from './Icon';
 
 const AUTO_HIDE_MS = 8_000;
@@ -31,10 +32,10 @@ export function MaxChatMock({
     >
       <div className="flex items-center gap-3 rounded-t-2xl bg-gradient-to-r from-[#7b4dff] to-[#2f80ed] px-4 py-3 text-white">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-sm font-bold">
-          ГСК
+          {DEMO_MODE || DEMO_FULL_MODE ? 'ДП' : 'ГСК'}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">ГСК Паркинг</p>
+          <p className="truncate text-sm font-bold">{APP_NAME}</p>
           <p className="text-[11px] text-white/80">чат-бот · демо</p>
         </div>
         <button

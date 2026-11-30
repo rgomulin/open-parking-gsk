@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ADMIN_PANEL_ROLES, BOARD_MEETING_ROLES, UserRole, type UserRole as Role } from '@gsk/shared';
-import { DEMO_FULL_MODE, DEMO_MODE } from '../api/demo/flag';
+import { APP_NAME, DEMO_FULL_MODE, DEMO_MODE } from '../api/demo/flag';
 import { useAuth } from '../auth/AuthContext';
 import { ConsentModal } from './ConsentModal';
 import { Icon } from './Icon';
@@ -177,7 +177,7 @@ export function AppLayout() {
             P
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-slate-900">ГСК Паркинг</p>
+            <p className="truncate text-sm font-bold text-slate-900">{APP_NAME}</p>
             <p className="truncate text-xs text-slate-500">{user.fullName}</p>
           </div>
           <RolePill role={user.role} />

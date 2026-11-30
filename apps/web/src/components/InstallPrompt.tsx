@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { APP_NAME } from '../api/demo/flag';
 
 /** Спринт 9.5: предложение установить PWA через нативное событие браузера. */
 interface BeforeInstallPromptEvent extends Event {
@@ -57,7 +58,7 @@ export function InstallPrompt() {
       role="status"
       className="fixed inset-x-3 bottom-36 z-30 rounded-2xl border border-brand-200 bg-white p-3 shadow-xl md:bottom-20 md:left-auto md:right-4 md:w-80"
     >
-      <p className="text-sm font-bold text-slate-900">Установить ГСК Паркинг?</p>
+      <p className="text-sm font-bold text-slate-900">Установить {APP_NAME}?</p>
       <p className="mt-1 text-xs text-slate-600">
         Приложение будет доступно с домашнего экрана и работает офлайн.
       </p>

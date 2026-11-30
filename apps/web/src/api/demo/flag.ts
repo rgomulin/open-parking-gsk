@@ -5,6 +5,10 @@
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 /** Маркер полноценного демо с настоящим бэкендом (VITE_DEMO_BADGE=true). */
 export const DEMO_FULL_MODE = import.meta.env.VITE_DEMO_BADGE === 'true';
+/** Название в лёгком и полном демо; в кавычках — везде, где показывается пользователю. */
+export const DEMO_APP_NAME = '«мой демо-паркинг»';
+/** Боевое название сохраняем только вне демо-сборок. */
+export const APP_NAME = DEMO_MODE || DEMO_FULL_MODE ? DEMO_APP_NAME : 'ГСК Паркинг';
 export const DEMO_BASE_PATH = import.meta.env.BASE_URL || '/';
 export const DEMO_STORAGE_KEY = 'gsk_demo_state_v1';
 export const DEMO_PASSWORD = 'Demo12345!';

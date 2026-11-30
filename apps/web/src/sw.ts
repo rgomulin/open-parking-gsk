@@ -2,6 +2,7 @@
 
 import { createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { APP_NAME } from './api/demo/flag';
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
@@ -40,7 +41,7 @@ self.addEventListener('push', (event) => {
       payload = {};
     }
   }
-  const title = payload.title || 'ГСК Паркинг';
+  const title = payload.title || APP_NAME;
   const body = payload.body || 'Новое уведомление ГСК. Подробности в личном кабинете.';
   const url = payload.url || base;
   event.waitUntil(

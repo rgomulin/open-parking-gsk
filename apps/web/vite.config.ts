@@ -7,11 +7,18 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
   const rawBase = env.VITE_BASE_PATH || '/';
   const base = rawBase === '/' ? '/' : `${rawBase.replace(/\/+$/, '')}/`;
+  const isDemo = env.VITE_DEMO_MODE === 'true' || env.VITE_DEMO_BADGE === 'true';
+  const appName = isDemo ? '«мой демо-паркинг»' : 'ГСК Паркинг';
 
   return {
     base,
     plugins: [
       react(),
+      {
+        name: 'demo-page-title',
+        transformIndexHtml: (html) =>
+          html.replace('<title>ГСК Паркинг — личный кабинет</title>', `<title>${appName} — личный кабинет</title>`),
+      },
       VitePWA({
         // Кастомный service worker: precache + push/notificationclick из src/sw.ts.
         strategies: 'injectManifest',
@@ -23,8 +30,8 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
         manifest: {
-          name: 'Личный кабинет пайщика ГСК',
-          short_name: 'ГСК Паркинг',
+          name: isDemo ? `Личный кабинет ${appName}` : 'Личный кабинет пайщика ГСК',
+          short_name: appName,
           description: 'Личный кабинет пайщика и система управления подземным паркингом',
           lang: 'ru',
           start_url: base,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
-import { DEMO_FULL_MODE, DEMO_MODE } from '../api/demo/flag';
+import { APP_NAME, DEMO_FULL_MODE, DEMO_MODE } from '../api/demo/flag';
 import { useAuth } from '../auth/AuthContext';
 import { ErrorBox, formatDate, Loading, PageHeader, RolePill, SuccessNote } from '../components/ui';
 import { useApi } from '../hooks/useApi';
@@ -470,7 +470,7 @@ export function ProfilePage() {
                     rel="noreferrer"
                     className="mt-2 inline-block text-sm font-semibold text-brand-700 underline"
                   >
-                    Открыть бота ГСК Паркинг
+                    Открыть бота {APP_NAME}
                   </a>
                 ) : (
                   <p className="mt-2 text-xs text-slate-500">
