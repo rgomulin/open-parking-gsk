@@ -1,15 +1,57 @@
 import { Tabs } from 'expo-router';
 import { Text } from 'react-native';
+import { BOARD_MEETING_ROLES, OWNER_PORTAL_ROLES } from '@gsk/shared';
+import { useAuth } from '../../src/context/AuthContext';
 import { theme } from '../../src/theme';
 
 const icons: Record<string, string> = {
   index: '⌂',
   meters: '◉',
   invoices: '₽',
+  polls: '✓',
+  proxies: '✎',
+  tickets: '!',
+  ads: '▤',
+  vehicles: '▣',
+  violations: '⚑',
+  documents: '▧',
+  meetings: '◫',
+  notifications: '♢',
   profile: '◯',
 };
 
+const titles: Record<string, string> = {
+  index: 'Главная',
+  meters: 'Счётчики',
+  invoices: 'Квитанции',
+  polls: 'Голосования',
+  proxies: 'Доверенности',
+  tickets: 'Заявки',
+  ads: 'Объявления',
+  vehicles: 'Авто',
+  violations: 'Нарушения',
+  documents: 'Документы',
+  meetings: 'Заседания',
+  notifications: 'Уведомления',
+  profile: 'Профиль',
+};
+
 export default function TabsLayout() {
+  const { user } = useAuth();
+  const isOwner = !!user && OWNER_PORTAL_ROLES.includes(user.role);
+  const isBoard = !!user && BOARD_MEETING_ROLES.includes(user.role);
+  const visible = [
+    'index',
+    ...(isOwner ? ['meters', 'invoices', 'polls', 'proxies', 'documents'] : []),
+    'tickets',
+    'ads',
+    'vehicles',
+    'violations',
+    ...(isBoard ? ['meetings'] : []),
+    'notifications',
+    'profile',
+  ];
+
   return (
     <Tabs
       screenOptions={({ route }: { route: { name: string } }) => ({
@@ -24,10 +66,9 @@ export default function TabsLayout() {
         ),
       })}
     >
-      <Tabs.Screen name="index" options={{ title: 'Главная' }} />
-      <Tabs.Screen name="meters" options={{ title: 'Счётчики' }} />
-      <Tabs.Screen name="invoices" options={{ title: 'Квитанции' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Профиль' }} />
+      {visible.map((name) => (
+        <Tabs.Screen key={name} name={name} options={{ title: titles[name] }} />
+      ))}
     </Tabs>
   );
 }

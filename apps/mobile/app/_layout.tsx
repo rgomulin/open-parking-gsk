@@ -33,6 +33,7 @@ function RootNavigator() {
         <Stack.Screen name="privacy" options={{ headerShown: true, title: 'Политика ПДн' }} />
         <Stack.Screen name="consent-document" options={{ headerShown: true, title: 'Согласие на ПДн' }} />
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="proxy-vote/[token]" options={{ headerShown: true, title: 'Голосование по доверенности' }} />
       </Stack>
     </>
   );

@@ -67,6 +67,15 @@ export default function DashboardScreen() {
         <Link href="/(tabs)/invoices" style={styles.action}>
           Посмотреть квитанции →
         </Link>
+        <Link href="/(tabs)/polls" style={styles.action}>
+          Голосования →
+        </Link>
+        <Link href="/(tabs)/tickets" style={styles.action}>
+          Заявки →
+        </Link>
+        <Link href="/(tabs)/violations" style={styles.action}>
+          Нарушения →
+        </Link>
       </Card>
 
       <Muted>
