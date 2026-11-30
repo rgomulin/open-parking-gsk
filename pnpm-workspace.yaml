@@ -1,3 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Expo/Metro assumes a flat node_modules layout; pnpm's isolated layout breaks
+# @expo/cli's lookup of `metro/src/lib/TerminalReporter`.
+nodeLinker: hoisted

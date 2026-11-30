@@ -2,6 +2,31 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 04:42:58 +0300 — feat: add mobile app core for iOS simulator (sprint 11.1)
+
+Реализован спринт 11.1: приложение на macOS без Android Studio и аккаунтов разработчиков.
+
+- Добавлен `apps/mobile` на Expo SDK 53 / React Native 0.79 с `expo-router` и нижними
+  вкладками. SDK 53 выбран из-за Xcode 16.2 на машине: SDK 56+ требует Xcode 26.4.
+- `src/lib/api.ts`: JWT в `expo-secure-store`, `EXPO_PUBLIC_API_URL`, обработка
+  `PDN_CONSENT_REQUIRED`/`REVOKED` через внутреннюю шину вместо `window.dispatchEvent`.
+- Экраны: вход по телефону/email и эмуляция звонка-сброса с демо-учётками
+  (`app/login.tsx`), модалка согласия 152-ФЗ (`app/consent.tsx`), краткие версии
+  документов с реквизитами из веб-слоя (`app/privacy.tsx`, `app/consent-document.tsx`),
+  главная с `/portal/summary`, счётчики с валидацией и фото, квитанции с ГОСТ-QR
+  через `qrcode` + `react-native-svg` (`app/(tabs)`).
+- `pnpm-workspace.yaml`: `nodeLinker: hoisted` — Metro/`@expo/cli` не работают с
+  изолированной раскладкой pnpm; после смены выполнен `pnpm db:generate`.
+- Добавлены `apps/mobile/.env.example`, иконки и `.gitignore` (нативные `ios/`/`android/`
+  в Git не попадают). `docs/MOBILE_BUILD.md` дополнен командами сборки на macOS,
+  требованиями к `LANG=en_US.UTF-8` для CocoaPods и запуском через `simctl` с
+  `-EXDevMenuScriptURL`, если нет прав на автоматизацию Xcode.
+- Проверено: `pnpm typecheck`, `pnpm test`, `pnpm build`; iOS-симулятор собирается
+  и отображает экран входа; `curl` по эндпоинтам входа, `/auth/me`, `/portal/summary`,
+  `/portal/meters`, `/portal/meters/settings`, `/portal/billing/invoices` вернул 200
+  (для пользователя без согласия — ожидаемый 403 `PDN_CONSENT_REQUIRED`).
+- Пуш не делался.
+
 ## 2026-11-30 02:42:21 +0300 — docs: split sprint 11 into macOS core and Android APK
 
 Спринт 11 разделён на два: сначала всё, что можно сделать на Mac без Android Studio

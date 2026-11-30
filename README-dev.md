@@ -511,6 +511,33 @@ Do not use: Telegram, WhatsApp, Google Auth, Apple ID, зарубежные S3/C
   задаются в `.env`. В шапке полного демо показывается обратный отсчёт до сброса.
 - Подробный порядок установки и шаги перед выводом в эксплуатацию — `docs/DEPLOY_VPS_RU.md`.
 
+## Мобильное приложение (Спринт 11.1)
+
+- `apps/mobile` — приложение на Expo SDK 53 / React Native 0.79 с `expo-router`, нижними
+  вкладками и общим слоем `@gsk/shared`. SDK 53 выбран потому, что на машине Xcode 16.2:
+  SDK 56+ требует Xcode 26.4 и Swift 6.2.
+- `pnpm-workspace.yaml` использует `nodeLinker: hoisted`: Metro/`@expo/cli` assume плоский
+  `node_modules`. После смены nodeLinker нужно один раз выполнить `pnpm db:generate`, иначе Prisma
+  Client будет без типов.
+- `src/lib/api.ts` — обёртка над `fetch`: `EXPO_PUBLIC_API_URL`, JWT в `expo-secure-store`,
+  обработка `PDN_CONSENT_REQUIRED`/`PDN_CONSENT_REVOKED` через внутреннюю шину событий
+  (вместо `window.dispatchEvent`). Файл `.env.example` задаёт адрес публичного демо-API.
+- `app/login.tsx` — вход по телефону/email и эмуляция звонка-сброса, список демо-учёток;
+  `app/consent.tsx` — модалка явного согласия 152-ФЗ с чекбоксом без предзаполнения;
+  `app/privacy.tsx` и `app/consent-document.tsx` — краткие версии документов с реквизитами
+  из `apps/web/src/legal/operator.ts` и ссылкой на полный текст на сайте.
+- `app/(tabs)` — главная (`greetingName` и `/portal/summary`), счётчики (валидация
+  `validateMeterValues`, фото через `expo-image-picker`, загрузка в MinIO через API) и
+  квитанции (детализация, ГОСТ-QR через `qrcode` + `react-native-svg`, «Я оплатил»).
+  Типы приходят из `@gsk/shared`, деньги показываются в рублях из копеек.
+- Запуск на macOS: `pnpm --filter @gsk/mobile typecheck`, затем
+  `cd apps/mobile && npx expo run:ios --port 8082`. Для CocoaPods нужен `LANG=en_US.UTF-8`.
+  Если порт 8081 занят, указывайте `--port 8082`. Для проверки без Xcode-автоматизации:
+  поднять Metro отдельно (`CI=1 npx expo start --port 8082`) и запустить приложение с
+  `-EXDevMenuScriptURL http://<ip>:8082` через `xcrun simctl launch`.
+- Подробности — `docs/MOBILE_BUILD.md`. В спринт 11.1 не входят Android APK (11.2),
+  остальные разделы кабинета (12) и установка на физический iPhone (13).
+
 ## Заседания правления
 
 - В личном кабинете есть вкладка «Заседания» для `CHAIRMAN`, `BOARD_MEMBER` и `ADMIN`.
@@ -711,7 +738,9 @@ service worker обрабатывает `SKIP_WAITING` через `self.skipWait
 
 - **Реализовано:** 9.1/9.2 — эмуляция звонка-сброса в лёгком и полном демо; 9.4 — импорт
   реестра из `.xlsx`; 9.5 — финализация PWA; 10 — деплой на VPS в РФ, демо с hourly-reset
-  и обратным отсчётом в шапке. Настоящий бот MAX и реальный шлюз звонков-сбросов не подключаются.
+  и обратным отсчётом в шапке; 11.1 — мобильное ядро на macOS (Expo, вход, счётчики,
+  квитанции), проверенное на iOS-симуляторе. Настоящий бот MAX и реальный шлюз
+  звонков-сбросов не подключаются.
 - **Остаётся перед выводом в эксплуатацию:** перевести VPS с демо на боевой режим, создать
   первого `ADMIN`, заменить `PLACEHOLDER` в `apps/web/src/legal/operator.ts`, проверить
   восстановление из бэкапа и добавить CI/CD для полного деплоя (сейчас автоматизирован только
@@ -720,7 +749,7 @@ service worker обрабатывает `SKIP_WAITING` через `self.skipWait
   номера к личности, реальные интеграции MAX/Web Push, звонков-сбросов и СКУД.
 - **Мобильное приложение (React Native/Expo поверх REST API и `packages/shared`):**
   11.1 — каркас, вход, счётчики и квитанции, всё на macOS без Android Studio и аккаунтов,
-  проверка на iOS-симуляторе (`prompts/11.1-mobile-core-macos.md`); 11.2 — APK и установка
+  проверено на iOS-симуляторе (`prompts/11.1-mobile-core-macos.md`); 11.2 — APK и установка
   на Android (`prompts/11.2-mobile-android-apk.md`); 12 — остальные разделы кабинета и
   уведомления опросом API (`prompts/12-mobile-portal-modules.md`); 13 — установка на свой
   iPhone через Personal Team без магазина (`prompts/13-mobile-ios-device.md`). Магазины

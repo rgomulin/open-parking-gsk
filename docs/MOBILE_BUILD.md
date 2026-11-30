@@ -11,22 +11,46 @@
 - Bundle/package identifier задаётся до первой установки и больше не меняется: для Android
   это `android.package`, для iOS — `ios.bundleIdentifier`. Смена идентификатора означает
   для системы новое приложение.
-- При каждом новой сборке для установки увеличивайте `version` и `buildNumber` в `app.json`.
+- При каждой новой сборке для установки увеличивайте `version` и `buildNumber` в `app.json`.
 - Уведомления приходят опросом API; Web Push и SSE в нативном приложении не работают.
+- Приложение использует Expo SDK 53 / React Native 0.79: на машине с Xcode 16.2 SDK 56+
+  не собирается (ему нужен Xcode 26.4 и Swift 6.2).
+- `pnpm-workspace.yaml` задаёт `nodeLinker: hoisted` — Metro и `@expo/cli` рассчитывают на
+  плоский `node_modules`. После смены nodeLinker один раз выполните `pnpm db:generate`,
+  иначе Prisma Client окажется без сгенерированных типов.
 
-## macOS: разработка и проверка без Android Studio (спринт 11.1)
+## macOS: разработка и проверка без Android Studio (спринт 11.1, реализовано)
 
 Весь код приложения пишется и проверяется на Mac. Xcode нужен только для iOS-симулятора;
 Android Studio, Gradle, `adb` и аккаунты разработчиков на этом этапе не нужны.
 
 ```bash
+cp apps/mobile/.env.example apps/mobile/.env   # задать EXPO_PUBLIC_API_URL
+pnpm --filter @gsk/mobile typecheck
 cd apps/mobile
-npx expo run:ios          # собрать и запустить на iOS-симуляторе
+LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 npx expo run:ios --port 8082
 ```
 
-Симуляторная сборка **не подписывается**, поэтому Apple-аккаунт не требуется — это
-отличается от установки на физический iPhone (спринт 13). Проверяются вход, счётчики,
-квитанции и ГОСТ-QR; подключение к готовому API идёт через `EXPO_PUBLIC_API_URL`.
+`LANG` необходим CocoaPods: без UTF-8 `pod install` падает с `Encoding::CompatibilityError`.
+Порт 8082 используется, если 8081 уже занят другим сервером. Симуляторная сборка
+**не подписывается**, поэтому Apple-аккаунт не требуется — это отличается от установки
+на физический iPhone (спринт 13). Проверяются вход, счётчики, квитанции и ГОСТ-QR;
+подключение к готовому API идёт через `EXPO_PUBLIC_API_URL`.
+
+Если `expo run:ios` завершился ошибкой `osascript` при активации окна Симулятора (нет
+прав на автоматизацию), приложение уже установлено. Можно поднять Metro отдельно:
+
+```bash
+cd apps/mobile
+CI=1 npx expo start --port 8082
+# в другом терминале, с правильным UDID симулятора:
+xcrun simctl launch booted ru.opengsk.mobile \
+  -EXDevMenuIsOnboardingFinished 1 -EXDevMenuShowsAtLaunch 0 \
+  -EXDevMenuScriptURL 'http://<ip-машины>:8082'
+```
+
+Важно: `localhost` внутри симулятора — это сам симулятор, поэтому API и Metro нужно
+указывать по сетевому IP машины (или публичному домену), а не `127.0.0.1`.
 
 ## Android: APK без аккаунта разработчика (спринт 11.2)
 
