@@ -2,6 +2,20 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 16:25:55 +0300 — fix: copy workspace root files into API runtime
+
+Второй деплой дошёл до подъёма стека, но API ушёл в crash-loop:
+`pnpm exec prisma migrate deploy` отвечал `Command "prisma" not found`.
+
+- Причина: в runtime-слое `Dockerfile.api` не было корневых `package.json` и
+  `pnpm-workspace.yaml`, поэтому `pnpm exec` не определял workspace и не видел
+  бинарники в корневом `node_modules` (при `nodeLinker: hoisted` они только там).
+- Добавлены `COPY --from=build` обоих файлов в `/app` перед копированием
+  `node_modules`; symlink `@gsk/shared` в `apps/api/node_modules` сохраняется.
+- Проверено: `docker build --platform linux/amd64 -f Dockerfile.api`,
+  `pnpm exec prisma --version` внутри образа и старт `node dist/main.js`.
+  Пуш не делался.
+
 ## 2026-11-30 16:16:47 +0300 — fix: build API image with hoisted pnpm layout
 
 Деплой на opengsk.ru падал на сборке API-образа: `Dockerfile.api` копировал

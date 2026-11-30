@@ -25,6 +25,10 @@ FROM node:22-alpine AS runtime
 ENV NODE_ENV=production
 RUN apk add --no-cache openssl && corepack enable && corepack prepare pnpm@10.17.0 --activate
 WORKDIR /app
+# pnpm exec ищет бинарники через корень workspace — без этих файлов
+# `pnpm exec prisma migrate deploy` падает с Command "prisma" not found.
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=build /app/node_modules ./node_modules
 # nodeLinker: hoisted — symlink @gsk/shared лежит в apps/api/node_modules,
 # остальные зависимости (включая zod) — в корневом node_modules.
