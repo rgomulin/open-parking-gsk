@@ -2,6 +2,19 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-11-30 16:16:47 +0300 — fix: build API image with hoisted pnpm layout
+
+Деплой на opengsk.ru падал на сборке API-образа: `Dockerfile.api` копировал
+`packages/shared/node_modules` из стадии `deps`, но после включения
+`nodeLinker: hoisted` в `pnpm-workspace.yaml` этот каталог больше не создаётся.
+
+- Удалены копии `packages/shared/node_modules` в стадиях `build` и `runtime`:
+  все зависимости (включая `zod`) теперь лежат в корневом `node_modules`,
+  а symlink `@gsk/shared` остаётся в `apps/api/node_modules`.
+- Комментарий в `runtime` обновлён под текущую hoisted-раскладку.
+- Проверено: `docker build --platform linux/amd64 -f Dockerfile.api` прошёл
+  полностью, включая `prisma:generate` и `nest build`. Пуш не делался.
+
 ## 2026-11-30 15:26:59 +0300 — feat: add remaining portal modules to mobile app (sprint 12)
 
 Реализован спринт 12: кабинет пайщика в мобильном приложении покрывает все портальные разделы.
