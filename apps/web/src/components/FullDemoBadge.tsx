@@ -96,39 +96,36 @@ export function FullDemoBadge() {
 
   return (
     <div className="sticky top-0 z-50 border-b border-amber-200 bg-amber-100 shadow-sm">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5 text-[11px] font-semibold text-amber-900">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-amber-300/70 px-2 py-0.5">
-            Демо с бэкендом (тестовые данные)
-          </span>
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-2 px-3 py-1.5 text-[11px] font-semibold text-amber-900">
+        <span className="rounded-full bg-amber-300/70 px-2 py-0.5">
+          Демо с бэкендом (тестовые данные)
+        </span>
+        <span
+          title="Настоящий звонок не совершается, договор с оператором связи владелец системы заключает самостоятельно"
+          className="rounded-full border border-amber-400 bg-white/80 px-2 py-0.5"
+        >
+          Звонок-сброс: эмуляция
+        </span>
+        {remainingMs !== null && (
           <span
-            title="Настоящий звонок не совершается, договор с оператором связи владелец системы заключает самостоятельно"
-            className="rounded-full border border-amber-400 bg-white/80 px-2 py-0.5"
+            title="Все изменения демо-данных сбрасываются автоматически, поэтому не храните здесь важные данные"
+            className="rounded-full border border-amber-400 bg-white/80 px-2 py-0.5 tabular-nums"
           >
-            Звонок-сброс: эмуляция
+            {remainingMs > 0 ? `Сброс базы через ${formatCountdown(remainingMs)}` : 'Сброс базы…'}
           </span>
-          {remainingMs !== null && (
-            <span
-              title="Все изменения демо-данных сбрасываются автоматически, поэтому не храните здесь важные данные"
-              className="rounded-full border border-amber-400 bg-white/80 px-2 py-0.5 tabular-nums"
-            >
-              {remainingMs > 0 ? `Сброс базы через ${formatCountdown(remainingMs)}` : 'Сброс базы…'}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => void reset()}
-            disabled={resetting}
-            className="rounded-lg border border-amber-400 bg-white/80 px-2 py-0.5 font-semibold hover:bg-white disabled:opacity-60"
-          >
-            {resetting ? 'Сброс…' : 'Сбросить демо-данные'}
-          </button>
-          <span role="status" aria-live="polite" className="font-normal">
-            {status}
-          </span>
-        </div>
-        {/* Индикатор в правом верхнем углу: данные живут в БД и отдаются API. */}
-        <span className="ml-auto rounded-full border border-amber-400 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+        )}
+        <button
+          type="button"
+          onClick={() => void reset()}
+          disabled={resetting}
+          className="rounded-lg border border-amber-400 bg-white/80 px-2 py-0.5 font-semibold hover:bg-white disabled:opacity-60"
+        >
+          {resetting ? 'Сброс…' : 'Сбросить демо-данные'}
+        </button>
+        <span role="status" aria-live="polite" className="font-normal">
+          {status}
+        </span>
+        <span className="rounded-full border border-amber-400 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
           Полное демо · PostgreSQL + API
         </span>
       </div>
