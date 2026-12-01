@@ -19,13 +19,14 @@ export function LegalLinks({ className = '' }: { className?: string }) {
       <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
         Свой сайт для ГСК: {CONTACT_EMAIL}
       </a>
+      <span>Автор проекта: rgomulin ·</span>
       <a
         href="https://github.com/rgomulin/opengsk"
         target="_blank"
         rel="noopener noreferrer"
         className={linkClass}
       >
-        GitHub проекта
+        GitHub
       </a>
     </div>
   );

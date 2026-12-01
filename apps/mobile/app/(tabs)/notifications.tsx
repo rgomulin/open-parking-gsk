@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import type {
   NotificationPreferenceView,
   NotificationView,
@@ -149,6 +149,13 @@ export default function NotificationsScreen() {
           ))}
         <Muted>MAX в демо показывает мок чата; Web Push работает только в браузере.</Muted>
       </Card>
+
+      <Text style={styles.attribution}>
+        Автор проекта: rgomulin ·{' '}
+        <Text style={styles.link} onPress={() => void Linking.openURL('https://github.com/rgomulin/opengsk')}>
+          GitHub
+        </Text>
+      </Text>
     </ScrollView>
   );
 }
@@ -160,4 +167,6 @@ const styles = StyleSheet.create({
   body: { fontSize: 14, color: theme.ink, marginVertical: 6 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
   switchLabel: { flex: 1, fontSize: 13, color: theme.ink, paddingRight: 12 },
+  attribution: { textAlign: 'center', color: theme.muted, fontSize: 12, marginTop: 12 },
+  link: { color: theme.primary, fontWeight: '600' },
 });

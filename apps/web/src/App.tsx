@@ -17,6 +17,7 @@ import {
 } from '@gsk/shared';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { AppLayout } from './components/AppLayout';
+import { AuthorCredit } from './components/AuthorCredit';
 import { DemoBadge } from './components/DemoBadge';
 import { FullDemoBadge } from './components/FullDemoBadge';
 import { FullDemoHealthGate } from './components/FullDemoFallback';
@@ -266,6 +267,9 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </AuthProvider>
+        <footer className="mx-auto max-w-5xl px-4 py-4">
+          <AuthorCredit />
+        </footer>
       </FullDemoHealthGate>
     </BrowserRouter>
   );

@@ -62,6 +62,12 @@ export default function ProfileScreen() {
 
       <Button title="Выйти" variant="secondary" onPress={() => void logout()} />
       <Text style={styles.version}>{brand.appName} · мобильная версия 1.0.0</Text>
+      <Text style={styles.attribution}>
+        Автор проекта: rgomulin ·{' '}
+        <Text style={styles.link} onPress={() => void Linking.openURL('https://github.com/rgomulin/opengsk')}>
+          GitHub
+        </Text>
+      </Text>
     </ScrollView>
   );
 }
@@ -72,4 +78,5 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   link: { color: theme.primary, fontSize: 14, fontWeight: '600', paddingVertical: 8 },
   version: { textAlign: 'center', color: theme.muted, fontSize: 12, marginTop: 20 },
+  attribution: { textAlign: 'center', color: theme.muted, fontSize: 12, marginTop: 8 },
 });

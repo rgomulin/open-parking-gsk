@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'expo-router';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { PortalSummary } from '@gsk/shared';
 import { greetingName } from '@gsk/shared';
 import { Card, ErrorText, Muted, Title } from '../../src/components/ui';
@@ -82,6 +82,13 @@ export default function DashboardScreen() {
         Полный функционал правления, бухгалтера и охраны доступен в веб-кабинете. Здесь —
         кабинет пайщика.
       </Muted>
+
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>Автор проекта: rgomulin · </Text>
+        <Text style={styles.footerLink} onPress={() => void Linking.openURL('https://github.com/rgomulin/opengsk')}>
+          GitHub
+        </Text>
+      </View>
     </ScrollView>
   );
 }
@@ -94,4 +101,7 @@ const styles = StyleSheet.create({
   rowLabel: { flex: 1, fontSize: 14, color: theme.ink },
   rowValue: { fontSize: 16, fontWeight: '700', color: theme.ink },
   action: { fontSize: 14, color: theme.primary, fontWeight: '600', paddingVertical: 9 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 16, paddingVertical: 8 },
+  footerText: { fontSize: 12, color: theme.muted },
+  footerLink: { fontSize: 12, color: theme.primary, fontWeight: '600' },
 });

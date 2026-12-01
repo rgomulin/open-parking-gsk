@@ -1,6 +1,7 @@
 {
   "name": "opengsk",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "packageManager": "pnpm@10.17.0",
   "scripts": {
     "build": "turbo run build",
