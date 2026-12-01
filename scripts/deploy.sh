@@ -92,21 +92,53 @@ else \
 fi"
 
 log "Собираю API-образ $API_IMAGE для $DEPLOY_PLATFORM"
-if docker buildx version >/dev/null 2>&1; then
-  BUILDER="$(docker buildx ls 2>/dev/null | awk '/\*/{sub(/\*/, "", $1); print $1; exit}')"
-  docker buildx build --builder "${BUILDER:-default}" --platform "$DEPLOY_PLATFORM" \
-    --load -f "$ROOT_DIR/Dockerfile.api" -t "$API_IMAGE" "$ROOT_DIR"
-else
-  docker build --platform "$DEPLOY_PLATFORM" -f "$ROOT_DIR/Dockerfile.api" \
-    -t "$API_IMAGE" "$ROOT_DIR"
-fi
+build_api_image() {
+  local attempt=1
+  local max_attempts=3
+  while [[ $attempt -le $max_attempts ]]; do
+    log "Попытка сборки API-образа $attempt/$max_attempts"
+    if docker buildx version >/dev/null 2>&1; then
+      BUILDER="$(docker buildx ls 2>/dev/null | awk '/\*/{sub(/\*/, "", $1); print $1; exit}')"
+      if docker buildx build --builder "${BUILDER:-colima}" --platform "$DEPLOY_PLATFORM" \
+        --load -f "$ROOT_DIR/Dockerfile.api" -t "$API_IMAGE" "$ROOT_DIR"; then
+        return 0
+      fi
+      log "buildx завершился с ошибкой, переключаюсь на legacy builder"
+    fi
+    if docker build --platform "$DEPLOY_PLATFORM" -f "$ROOT_DIR/Dockerfile.api" \
+      -t "$API_IMAGE" "$ROOT_DIR"; then
+      return 0
+    fi
+    log "Сборка API-образа не удалась (попытка $attempt/$max_attempts)"
+    attempt=$((attempt + 1))
+    sleep 5
+  done
+  return 1
+}
+build_api_image || die "Не удалось собрать API-образ $API_IMAGE после $max_attempts попыток"
 
 log "Собираю статику веба"
-if [[ "$MODE" == "demo" ]]; then
-  VITE_API_URL="${WEB_ORIGIN}/api" VITE_DEMO_BADGE=true pnpm --filter @gsk/web build
-else
-  VITE_API_URL="${WEB_ORIGIN}/api" pnpm --filter @gsk/web build
-fi
+build_web() {
+  local attempt=1
+  local max_attempts=3
+  while [[ $attempt -le $max_attempts ]]; do
+    log "Попытка сборки веба $attempt/$max_attempts"
+    if [[ "$MODE" == "demo" ]]; then
+      if VITE_API_URL="${WEB_ORIGIN}/api" VITE_DEMO_BADGE=true pnpm --filter @gsk/web build; then
+        return 0
+      fi
+    else
+      if VITE_API_URL="${WEB_ORIGIN}/api" pnpm --filter @gsk/web build; then
+        return 0
+      fi
+    fi
+    log "Сборка веба не удалась (попытка $attempt/$max_attempts)"
+    attempt=$((attempt + 1))
+    sleep 5
+  done
+  return 1
+}
+build_web || die "Не удалось собрать веб-статику после $max_attempts попыток"
 [[ -d "$ROOT_DIR/apps/web/dist" ]] || die "Не собрался apps/web/dist"
 
 log "Копирую compose и статику"

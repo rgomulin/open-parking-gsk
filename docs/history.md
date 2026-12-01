@@ -2,6 +2,13 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-12-01 03:50:02 +0300 — chore(deploy): add automatic retry and fallback for image/web builds
+
+В `scripts/deploy.sh` сборка API-образа и веб-статики обёрнута в цикл с 3 попытками:
+при сбое buildx (например, RPC EOF от buildkit) скрипт автоматически повторяет сборку
+и переключается на legacy `docker build`. Health-check и применение seed уже имели
+повторные попытки; теперь сборка тоже самовосстанавливается без ручного вмешательства.
+
 ## 2026-12-01 03:18:00 +0300 — fix(web): center demo badges and wrap evenly on narrow screens
 
 Плашки в шапке демо-сборок (`DemoBadge`, `FullDemoBadge`) переведены на один flex-контейнер
