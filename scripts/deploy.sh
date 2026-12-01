@@ -97,19 +97,21 @@ build_api_image() {
   local max_attempts=3
   while [[ $attempt -le $max_attempts ]]; do
     log "Попытка сборки API-образа $attempt/$max_attempts"
-    if docker buildx version >/dev/null 2>&1; then
-      BUILDER="$(docker buildx ls 2>/dev/null | awk '/\*/{sub(/\*/, "", $1); print $1; exit}')"
-      if docker buildx build --builder "${BUILDER:-colima}" --platform "$DEPLOY_PLATFORM" \
-        --load -f "$ROOT_DIR/Dockerfile.api" -t "$API_IMAGE" "$ROOT_DIR"; then
-        return 0
-      fi
-      log "buildx завершился с ошибкой, переключаюсь на legacy builder"
+    if ! docker buildx version >/dev/null 2>&1; then
+      die "Docker Buildx недоступен — без него сборка multi-platform образа невозможна"
     fi
-    if docker build --platform "$DEPLOY_PLATFORM" -f "$ROOT_DIR/Dockerfile.api" \
-      -t "$API_IMAGE" "$ROOT_DIR"; then
+    BUILDER="$(docker buildx ls 2>/dev/null | awk '/\*/{sub(/\*/, "", $1); print $1; exit}')"
+    BUILDER="${BUILDER:-colima}"
+    # Между попытками очищаем кэш buildkit, чтобы сбросить зависший RPC-контекст.
+    if [[ $attempt -gt 1 ]]; then
+      docker buildx prune -f >/dev/null 2>&1 || true
+      sleep 3
+    fi
+    if docker buildx build --builder "$BUILDER" --platform "$DEPLOY_PLATFORM" \
+      --load -f "$ROOT_DIR/Dockerfile.api" -t "$API_IMAGE" "$ROOT_DIR"; then
       return 0
     fi
-    log "Сборка API-образа не удалась (попытка $attempt/$max_attempts)"
+    log "buildx завершился с ошибкой (попытка $attempt/$max_attempts)"
     attempt=$((attempt + 1))
     sleep 5
   done

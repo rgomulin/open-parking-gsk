@@ -2,6 +2,13 @@
 
 Новые записи добавляются в начало файла. Формат: дата коммита, краткое название, подробное описание.
 
+## 2026-12-01 03:51:19 +0300 — fix(deploy): drop unsafe legacy docker build fallback
+
+Legacy `docker build` не умеет multi-platform сборку образа и ломает деплой, поэтому
+fallback на него убран. Вместо этого `deploy.sh` повторяет сборку через buildx до 3 раз,
+между попытками очищая кэш buildkit (`docker buildx prune`), чтобы сбросить зависший
+RPC-контекст. Без buildx скрипт теперь явно останавливается с ошибкой.
+
 ## 2026-12-01 03:50:02 +0300 — chore(deploy): add automatic retry and fallback for image/web builds
 
 В `scripts/deploy.sh` сборка API-образа и веб-статики обёрнута в цикл с 3 попытками:
